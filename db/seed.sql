@@ -80,10 +80,10 @@ INSERT INTO contact (contact_id, email, first_name, last_name, phone, org_id, ro
 ALTER TABLE contact ENABLE TRIGGER contact_status_log;
 
 INSERT INTO alert (alert_id, rule_id, entity_type, entity_id, message, created_at, resolved_at, resolved_by) VALUES
-  (1, 1, 'business', '3', 'Gizo Coconut Oil has no August metrics.', '2026-09-05 08:00', NULL, NULL),
-  (2, 2, 'consent_record', 'c3a5e7f9-1b2d-4f60-a8c1-2d3e4f5a6b03', 'Consent withdrawn; photo removed from the site.', '2026-09-15 09:00', '2026-09-15 09:05', 1),
-  (3, 3, 'inquiry', '5', 'No staff response to Tom Reed after 5 business days.', '2026-09-17 08:00', NULL, NULL),
-  (4, 3, 'inquiry', '2', 'No staff response to Sarah Nguyen after 5 business days.', '2026-09-19 08:00', '2026-09-19 10:00', 2);
+  (1, 8, 'field_entry', '7c1e4a2b-3d5f-4a81-9b2c-0e1f2a3b4c03', 'Grace''s Auki Water Tanks entry has waited more than 3 days for review.', '2026-09-14 08:00', NULL, NULL),
+  (2, 4, 'sync_conflict', '1', 'Two versions of the Auki Water Tanks entry; an admin needs to choose one.', '2026-09-11 19:21', '2026-09-12 09:45', 2),
+  (3, 1, 'inquiry', '5', 'No staff response to Tom Reed after 5 business days.', '2026-09-17 08:00', NULL, NULL),
+  (4, 1, 'inquiry', '2', 'No staff response to Sarah Nguyen after 5 business days.', '2026-09-19 08:00', '2026-09-19 10:00', 2);
 
 INSERT INTO ai_digest (digest_id, period_start, period_end, summary_text, model_id, requested_by, created_at) VALUES
   (1, '2026-09-01', '2026-09-07', '3 new inquiries; 1 entry approved; bakery revenue SBD 18,400.', 'claude-haiku-4-5', 1, '2026-09-08 07:00'),
@@ -262,9 +262,9 @@ INSERT INTO email_log (email_id, template, to_address, contact_id, entry_id, sub
   (6, 'entry_review', 'ruth.kelly@srca.org', NULL, '7c1e4a2b-3d5f-4a81-9b2c-0e1f2a3b4c03', 'Field entry waiting for review', NULL, NULL, NULL, 'Grace Tuhaika submitted a people-served entry for Auki Water Tanks.', '0100018f-ad03', 'sent', false, NULL, NULL, '2026-09-10 18:30', NULL);
 
 INSERT INTO entry_ai (entry_id, summary, newsletter_score, model_id, call_id, created_at) VALUES
-  ('7c1e4a2b-3d5f-4a81-9b2c-0e1f2a3b4c01', '42 students used the new library; 120 books delivered.', 9, 'claude-haiku-4-5', NULL, '2026-09-08 17:45'),
-  ('7c1e4a2b-3d5f-4a81-9b2c-0e1f2a3b4c02', 'Bakery earned SBD 18,400 in August with 6 staff.', 7, 'claude-haiku-4-5', NULL, '2026-09-01 18:05'),
-  ('7c1e4a2b-3d5f-4a81-9b2c-0e1f2a3b4c06', '12 roofs measured for cyclone repairs in Gizo.', 6, 'claude-haiku-4-5', NULL, '2026-09-13 16:10');
+  ('7c1e4a2b-3d5f-4a81-9b2c-0e1f2a3b4c01', '42 students used the new library; 120 books delivered.', 9, 'claude-haiku-4-5', NULL, '2026-09-09 14:06'),
+  ('7c1e4a2b-3d5f-4a81-9b2c-0e1f2a3b4c02', 'Bakery earned SBD 18,400 in August with 6 staff.', 7, 'claude-haiku-4-5', NULL, '2026-09-02 09:31'),
+  ('7c1e4a2b-3d5f-4a81-9b2c-0e1f2a3b4c06', '12 roofs measured for cyclone repairs in Gizo.', 6, 'claude-haiku-4-5', NULL, '2026-09-14 10:01');
 
 INSERT INTO newsletter_source (newsletter_id, entry_id) VALUES
   (1, '7c1e4a2b-3d5f-4a81-9b2c-0e1f2a3b4c01'),
@@ -272,10 +272,9 @@ INSERT INTO newsletter_source (newsletter_id, entry_id) VALUES
   (2, '7c1e4a2b-3d5f-4a81-9b2c-0e1f2a3b4c06');
 
 INSERT INTO ai_job (job_id, job_type, entry_id, question_id, newsletter_id, status, attempts, run_after, requested_by, created_at, started_at, finished_at, error) VALUES
-  (1, 'entry_summary', '7c1e4a2b-3d5f-4a81-9b2c-0e1f2a3b4c01', NULL, NULL, 'done', 1, '2026-09-08 17:41', NULL, '2026-09-08 17:41', '2026-09-08 17:44', '2026-09-08 17:45', NULL),
+  (1, 'entry_summary', '7c1e4a2b-3d5f-4a81-9b2c-0e1f2a3b4c01', NULL, NULL, 'done', 1, '2026-09-09 14:05', 2, '2026-09-09 14:05', '2026-09-09 14:05', '2026-09-09 14:06', NULL),
   (2, 'coach_answer', NULL, '9e8d7c6b-5a49-4382-a1b0-c9d8e7f6a501', NULL, 'done', 2, '2026-09-11 19:21', 5, '2026-09-11 08:30', '2026-09-11 19:21', '2026-09-11 19:22', 'First try failed: phone offline.'),
-  (3, 'newsletter_draft', NULL, NULL, 1, 'done', 1, '2026-09-15 09:00', 2, '2026-09-15 09:00', '2026-09-15 09:00', '2026-09-15 09:01', NULL),
-  (4, 'entry_summary', '7c1e4a2b-3d5f-4a81-9b2c-0e1f2a3b4c03', NULL, NULL, 'queued', 0, '2026-09-12 09:45', NULL, '2026-09-12 09:45', NULL, NULL, NULL);
+  (3, 'newsletter_draft', NULL, NULL, 1, 'done', 1, '2026-09-15 09:00', 2, '2026-09-15 09:00', '2026-09-15 09:00', '2026-09-15 09:01', NULL);
 
 INSERT INTO coach_question_card (question_id, card_id) VALUES
   ('9e8d7c6b-5a49-4382-a1b0-c9d8e7f6a501', 1),
