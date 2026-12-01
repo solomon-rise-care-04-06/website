@@ -12,7 +12,7 @@
     "dev": "node --watch app.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "db:init": "psql \"$DATABASE_URL\" -f db/schema.sql && psql \"$DATABASE_URL\" -f db/seed.sql"
+    "db:init": "psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -f db/schema.sql -f db/seed.sql"
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "^3.1183.0",

@@ -1,8 +1,9 @@
 // Rebuilds the test database before each `npx vitest run` (plan §8).
 //
-// Order: base schema (Frankie) -> field app additions (Michael) -> test seed.
-// This is the same order as `npm run db:init`, so a schema bug shows up here
-// first instead of on Beanstalk.
+// Order: db/schema.sql (the whole database, incl. reference data and views)
+// -> test/fixtures/seed-test.sql (tiny test data). Same shape as
+// `npm run db:init` (schema, then seed), so a schema bug shows up here first
+// instead of on RDS.
 //
 // It uses pg from Node instead of the psql command line on purpose: psql
 // stops and waits for a password if the URL doesn't include one, which hangs
@@ -14,7 +15,6 @@ const { Client } = require('pg');
 const DB_DIR = path.join(__dirname, '..', '..', 'db');
 const FILES = [
   path.join(DB_DIR, 'schema.sql'),
-  path.join(DB_DIR, 'field_app_schema_additions.sql'),
   path.join(__dirname, '..', 'fixtures', 'seed-test.sql'),
 ];
 
@@ -36,9 +36,10 @@ module.exports = async function setup() {
   const client = new Client({ connectionString: url, connectionTimeoutMillis: 5000 });
   await client.connect();
   try {
+    // schema.sql creates the citext extension inside public, so dropping the
+    // schema also drops the extension and the next run recreates it cleanly.
     await client.query('DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;');
     for (const file of FILES) {
-      if (!fs.existsSync(file)) continue;
       const sql = fs.readFileSync(file, 'utf8');
       try {
         // A query with no parameters may contain many statements (pg's

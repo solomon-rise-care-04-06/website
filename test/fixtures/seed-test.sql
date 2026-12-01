@@ -1,0 +1,32 @@
+-- Minimal data for the automated tests. Runs after db/schema.sql, which has
+-- already inserted the reference data (pillars, provinces, alert rules), so
+-- this file looks those up by name instead of hard-coding ids.
+-- Never real people: example.org addresses and made-up names only.
+-- (Frankie's db/seed.sql is the full demo data set; this is deliberately tiny
+-- so each test can reason about exactly what's in the database.)
+
+-- password_hash / mfa_secret_enc are filled in by Phase 1, once the
+-- verifyPasswordAndTotp format is settled with Heidi.
+INSERT INTO app_user (email, full_name, role) VALUES
+  ('agent@example.org',  'Test Field Agent', 'field'),
+  ('editor@example.org', 'Test Editor',      'editor');
+
+-- Two projects in different pillars and provinces, so tests can check that
+-- the pillar shown on the phone comes from the place, not from the entry.
+INSERT INTO project (pillar_id, name, slug, province_id, latitude, longitude, status) VALUES
+  ((SELECT pillar_id FROM pillar WHERE slug = 'education'),
+   'Test School Literacy', 'test-school-literacy',
+   (SELECT province_id FROM province WHERE name = 'Honiara'), -9.433000, 159.950000, 'active'),
+  ((SELECT pillar_id FROM pillar WHERE slug = 'jobs'),
+   'Test Market Vendors', 'test-market-vendors',
+   (SELECT province_id FROM province WHERE name = 'Malaita'), -8.770000, 160.700000, 'active');
+
+-- Two businesses; business_metrics entries point at these (and the
+-- same_business_month conflict test needs two entries on one of them).
+INSERT INTO business (pillar_id, name, slug, province_id, latitude, longitude, status) VALUES
+  ((SELECT pillar_id FROM pillar WHERE slug = 'jobs'),
+   'Test Bakery', 'test-bakery',
+   (SELECT province_id FROM province WHERE name = 'Honiara'), -9.431000, 159.955000, 'active'),
+  ((SELECT pillar_id FROM pillar WHERE slug = 'jobs'),
+   'Test Sewing Group', 'test-sewing-group',
+   (SELECT province_id FROM province WHERE name = 'Malaita'), -8.772000, 160.702000, 'active');
