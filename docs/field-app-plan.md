@@ -2,23 +2,49 @@
 
 Owner: Michael · Written Tue Dec 1 2026 · Everything due Thu Dec 3, 11:59 PM
 
-Put this file in the repo at `docs/field-app-plan.md`. Put the SQL file at `db/field_app_schema_additions.sql`. Decisions are numbered (#1–#17) to match `claude/Field app decisions` in the project.
+Put this file in the repo at `docs/field-app-plan.md`. The database is one file, `db/schema.sql`. It's generated from the Surrogate Keys tab of Michael's normalization workbook and matches the Lucid ERD; it holds all 50 tables, reference data, the public views and the contact-status trigger. Decisions are numbered (#1–#17) to match `claude/Field app decisions` in the project.
+
+---
+
+## 0. Scope: what Michael builds, and what he doesn't
+
+**Michael builds:**
+- the field app at `/field`: offline recording, photos with consent, GPS, the sync engine and the Coach (offline playbook + Q&A)
+- the field API at `/field/api/*`: sign-in, bootstrap, sync, photo upload
+- two admin pages that share the sync logic: **`/admin/review`** and **`/admin/conflicts`**. Heidi links them into her navigation (#15)
+- the field app's tests, plus its section of the README, admin guide, runbook and threat model
+
+**Teammates build (don't touch their code):**
+- **Heidi (`/admin`):** login/MFA, roles, CRM, dashboard, the email helper (SES), and the AI features that run after an entry is approved: entry summaries, supporter email drafts, the weekly digest and the newsletter. Also a field-staff page for signing out lost phones, and a playbook card editor.
+- **Frankie (`db/`, `infra/`):** reviews `db/schema.sql`, writes `db/seed.sql` (sample data), deploys the database to RDS; S3 bucket, IAM permissions, Bedrock access, env vars.
+- **Everyone (`/`):** the public pages. They read the `v_public_results`, `v_map_points` and `v_public_photos` views (in `schema.sql`, section 5) and serve photos through `/media`.
+
+**How the two halves connect (the contracts):**
+
+| Handed over | From Michael | Used by |
+|---|---|---|
+| Rows in `field_entry`, `photo`, `consent_record`, `story`, `business_metric` | sync API | public views, dashboard, newsletter |
+| `review_status='approved'` + `reviewed_at` | review queue | public views (live, no extra step) |
+| `ai_job` rows (`entry_summary`, `supporter_email`) inserted in the same transaction as Approve | review queue | Heidi's AI job runner |
+| `field_entry.feature_in_newsletter` | review queue | Heidi's newsletter draft |
+| `alert` rows for entry-level rules | sync API | Heidi's dashboard |
+| `field_session.revoked_at` | (Heidi's page sets it) | field API returns 401 |
+| `playbook_card` + `playbook_card_text` | (Heidi's editor, or seed SQL) | phone downloads cards on sync |
 
 ---
 
 ## 1. What we're building
 
-The field app is an installable web app at `/field`. Field agents use it to record results where the work happens, with no signal, on a 2 GB Android Go phone (e.g. the Tecno Pop 5). Entries sync when the phone has signal again. They wait in an admin review queue, and only approved entries feed the public site.
+The field app is an installable web app at `/field`. Field agents use it to record results where the work happens, with no signal, on a 2 GB Android Go phone (e.g. the Tecno Pop 5). Entries sync when the phone has signal again and wait in the review queue. Only approved entries reach the public site.
 
 ```
-Phone (offline)                     Server (Express on Beanstalk)          Public site
-───────────────                     ─────────────────────────────          ───────────
-form → IndexedDB queue  ──sync──▶   /field/api/sync  → field_entry         v_public_results
-photos (compressed)     ──upload─▶  S3 (private)     → photo               v_map_points
-coach question (queued) ──sync──▶   ai_job → Bedrock → coach_question      v_public_photos
-                                          │
-                                    /admin/review  → approve → ai_job (summary, supporter email)
-                                    /admin/conflicts → admin picks a version
+Phone (offline)                     Server (Express)                         Teammates' parts
+───────────────                     ────────────────                         ────────────────
+form → IndexedDB queue  ──sync──▶   /field/api/sync   → field_entry …        public site reads v_public_* views
+photos (compressed)     ──upload─▶  S3 (private)      → photo
+coach question (queued) ──sync──▶   Bedrock (inline)  → coach_question
+                                    /admin/review     → approve ─────────▶   ai_job rows → Heidi's AI runner
+                                    /admin/conflicts  → admin picks a version
 ```
 
 ### Rubric → where it's met
@@ -30,8 +56,8 @@ coach question (queued) ──sync──▶   ai_job → Bedrock → coach_quest
 | Saves offline, auto-syncs | IndexedDB queue + sync engine (§3) | Acceptance test |
 | Photos upload in the background and resume | Each photo is its own idempotent upload; the queue resumes at the next unsent one (§3.4) | Kill the network mid-upload in the demo |
 | Conflicts: nothing lost silently, staff choose | Version numbers + `sync_conflict` + side-by-side screen (§3.3, §5) | Unit test + demo |
-| Review before publishing | `review_status` + public views read only approved rows | Unit test |
-| Results from data, with as-of dates | `v_public_results` | Demo: approve → number changes |
+| Review before publishing | `/admin/review`; the public views read only approved rows | Unit test |
+| Results from data, with as-of dates | `v_public_results` (in Michael's SQL; teammates show it) | Demo: approve → number changes |
 | 10 entries with photos in airplane mode, nothing lost or duplicated | UUIDs made on the phone + `sync_log` | Playwright test + real phone (§8) |
 | Under 1 MB first load, readable in 5 s on slow 3G | Budgets in §6 | Lighthouse report |
 | WCAG 2.2 AA | §6 checklist | Lighthouse + keyboard/TalkBack check |
@@ -40,15 +66,31 @@ coach question (queued) ──sync──▶   ai_job → Bedrock → coach_quest
 
 ## 2. Tech choices (and why, for the handoff)
 
-- **Plain JavaScript, no framework, no build step (#17).** The field UI is a set of static files: `index.html`, CSS and ES modules. For Python people, it's like serving a static single-page app from Flask instead of rendering Jinja templates. Pages that work offline **can't be server-rendered**: the service worker has to cache them ahead of time. So `/field` uses static files, while `/` and `/admin` keep EJS.
+- **Plain JavaScript, no framework, no build step (#17).** The field UI is a set of static files: `index.html`, CSS and ES modules. For Python people, it's like serving a static single-page app from Flask instead of rendering Jinja templates. Pages that work offline **can't be server-rendered**: the service worker has to cache them ahead of time. So `/field` uses static files. The two admin pages use EJS like the rest of `/admin`.
 - **`idb`** (about 1 KB) wraps IndexedDB, the phone's built-in database. Copy its ESM build into `public/field/vendor/idb.js` so no bundler is needed.
 - **Hash routing** (`#/home`, `#/new`, `#/entry/:id`, `#/coach`, `#/me`). There's one HTML file, so the cache stays simple.
-- **System fonts in the field app.** Downloading a web font costs data. The public site can use the brand fonts.
-- **Brand colors as CSS variables** (`--forest`, `--sage`, `--sky`, `--gold`, …) taken from the mockup, so Ash and Priya can swap the final palette in one file.
-- **Server additions:** `@aws-sdk/client-s3`, `@aws-sdk/s3-presigned-post`, `@aws-sdk/client-bedrock-runtime`, `sharp` (already planned for thumbnails), and `zod` to check incoming sync payloads.
+- **System fonts in the field app.** Downloading a web font costs data.
+- **Brand colors as CSS variables**, from `Brand-decisions.md`:
+  - `--hunter: #215B33` for buttons, links and headings
+  - `--navy: #102A43` for body text and button hover
+  - `--cream: #FBFAF2` for the background
+  - `--white: #FFFFFF`
+  - `--sage: #6A9773` only for large text or decoration (3.19:1 on cream)
+  - `--jasmine: #FFD374` as an accent, always with navy text
+  - `--blue: #7AA9E2` as an occasional accent
+
+  Buttons are white text on hunter green, turning navy on hover or focus. The brand font is Nunito Sans, but the field app uses the phone's system font to save data. The logo, a compact icon version, goes in the manifest icons.
+- **Shared stylesheet (Ash).** Ash owns the team's shared CSS so tables, buttons, forms and cards look the same everywhere. Agreed split:
+  - `public/css/tokens.css`: CSS variables only (the colors above plus `--space-1…6`, `--radius`, `--focus-ring`), with no `@font-face`
+  - `public/css/components.css`: shared components built only from those variables
+  - `fonts.css`: Nunito Sans, loaded by the public site and admin only
+
+  The field app loads `tokens.css` and `components.css` plus its own `public/field/field.css` (48 px targets, bottom tab bar, phone layout), and the service worker precaches all three. The two admin pages use Ash's files unchanged. Until her files land, a temporary `tokens.css` with these variable names lets the field app be built; no colors or spacing are hard-coded anywhere.
+- **Server additions:** `@aws-sdk/client-s3`, `@aws-sdk/s3-presigned-post`, `@aws-sdk/client-bedrock-runtime`, `sharp`, and `zod` to check incoming sync payloads.
 - **Swappable drivers** so the whole thing runs on a laptop with no AWS:
   - `STORAGE_DRIVER=local|s3`: local writes photos to `./uploads/`
   - `AI_DRIVER=fake|bedrock`: fake returns fixed, predictable text, for tests and for when Bedrock is down
+  - If a teammate already has a Bedrock wrapper (for inquiry triage), reuse it instead of making a second one.
 
 ### Proposed file layout (adapt to the existing skeleton; extend it, don't replace it)
 
@@ -56,23 +98,26 @@ coach question (queued) ──sync──▶   ai_job → Bedrock → coach_quest
 routes/
   field.js            serves the shell (exists)
   field-api.js        /field/api/*: login, bootstrap, sync, photos, coach
-  admin-field.js      /admin/review, /admin/conflicts, /admin/field-staff, /admin/playbook, /admin/supporter-drafts
+  admin-field.js      /admin/review and /admin/conflicts only
+views/admin/
+  review-list.ejs  review-detail.ejs  conflicts-list.ejs  conflict-detail.ejs
 lib/
   field-auth.js       field_session tokens, requireFieldUser middleware
   sync.js             server-side merge rules (§3.3); pure functions + one transaction per entry
   storage.js          local | s3 driver; presigned upload, confirm, thumbnail
-  ai.js               fake | bedrock driver; every call logged to ai_call_log
-  jobs.js             ai_job queue: enqueue, claim (SKIP LOCKED), run, retry
+  ai.js               fake | bedrock driver (Coach only); every call logged to ai_call_log
+  coach.js            card matching, prompt, answer
   scrub.js            removes names, phone numbers, emails before AI
-  results.js          small helpers over the v_public_* views for the public-site pages
+  alerts.js           the 4 entry-level alert rules run at sync
 public/field/
   index.html  styles.css  manifest.webmanifest  sw.js  icons/
   js/ app.js router.js db.js sync-engine.js photo.js gps.js consent.js
-      forms.js coach.js pin.js i18n.js ui.js
+      forms.js coach.js pin.js ui.js
   vendor/idb.js
-  i18n/en.json  i18n/pis.json   (UI stays English #4; pis.json only for playbook labels)
+db/seed/
+  playbook_cards.sql  (EN + draft PIS text from Michael's bot curriculum)
 tests/
-  sync.test.js  photos.test.js  views.test.js  jobs.test.js  scrub.test.js  field-auth.test.js
+  sync.test.js  photos.test.js  views.test.js  coach.test.js  scrub.test.js  field-auth.test.js  review.test.js
   e2e/acceptance.spec.js   (Playwright)
   fixtures/photo-4mb.jpg  fixtures/photo-portrait-exif.jpg
 ```
@@ -98,10 +143,10 @@ tests/
 
 ### 3.2 Sign-in, PIN and tokens (#2)
 
-1. **First sign-in (needs signal):** `POST /field/api/login` with email, password and 6-digit authenticator code. This reuses the same password + TOTP check as /admin, so agree with Heidi which file `verifyPasswordAndTotp()` lives in (`lib/auth.js`). The `role` must be `field` (or admin/editor, for testing). The server creates a `field_session` row: a random 32-byte token, its SHA-256 stored as `token_hash`, expiring in 30 days. It returns the raw token once.
+1. **First sign-in (needs signal):** `POST /field/api/login` with email, password and 6-digit authenticator code. Call Heidi's password + TOTP check (agree on the function name and file today, e.g. `verifyPasswordAndTotp()` in `lib/auth.js`). Until hers exists, stub it with the same signature. The `role` must be `field` (or admin/editor, for testing). The server creates a `field_session` row: a random 32-byte token, its SHA-256 stored as `token_hash`, expiring in 30 days. It returns the raw token once.
 2. **The phone stores the token in IndexedDB** and sends `Authorization: Bearer <token>` on every API call. We use a header instead of a cookie because a shared phone needs one token per agent (#1). The risk is that page scripts can read the token, so the field app gets a strict Content-Security-Policy: no third-party scripts and no inline scripts.
 3. **Set a 4-digit PIN.** It's stored as a PBKDF2 hash (WebCrypto, 100,000 iterations, random salt) and **never sent to the server**. The app locks after 15 minutes idle. After 5 wrong PINs it signs out locally, but keeps that agent's unsynced queue so it can sync after they sign in again.
-4. **Revoking a lost phone:** an admin sets `revoked_at`. The next API call returns 401, and the app shows "This phone was signed out by an admin." Be honest in the threat model: data that hasn't synced yet stays on a lost phone, unencrypted, until the app is opened again. The PIN gates the UI. It doesn't encrypt anything.
+4. **Revoked phone:** when `field_session.revoked_at` is set (from Heidi's page), the next API call returns 401 and the app shows "This phone was signed out by an admin." Be honest in the threat model: data that hasn't synced yet stays on a lost phone, unencrypted, until the app is opened again. The PIN gates the UI. It doesn't encrypt anything.
 
 ### 3.3 Sync protocol
 
@@ -118,7 +163,8 @@ tests/
   "device_id": "uuid",
   "consents":  [{ "consent_id": "uuid", "person_name": "...", "method": "verbal", "is_minor": false, "guardian_name": null,
                   "allow_website": true, "allow_newsletter": false, "given_at": "ISO" }],
-  "entries":   [{ "entry_id": "uuid", "base_version": 0, "entry_type": "business_metrics", "project_id": 3, "business_id": 7,
+  "entries":   [{ "entry_id": "uuid", "base_version": 0, "payload_sha256": "...", "entry_type": "business_metrics",
+                  "project_id": 3, "business_id": 7,
                   "entry_date": "2026-11-28", "people_served": null, "latitude": -9.43, "longitude": 159.95,
                   "gps_accuracy_m": 12, "location_source": "gps", "note": "...", "recorded_at": "ISO",
                   "metrics": { "reporting_month": "2026-11-01", "employee_count": 6, "hours_worked": 240,
@@ -129,33 +175,34 @@ tests/
   "questions": [{ "question_id": "uuid", "question_text": "...", "lang": "en", "business_id": 7, "asked_at": "ISO" }]
 }
 ```
-`base_version` is 0 for a brand-new entry. For an edit it's the server version the phone last saw. Each entry also carries `payload_sha256`: SHA-256 of the entry's content as JSON with sorted keys, leaving out `base_version`. The server recomputes it the same way and stores it.
+`base_version` is 0 for a brand-new entry. For an edit it's the server version the phone last saw. `payload_sha256` is the SHA-256 of the entry's content as JSON with sorted keys, leaving out `base_version`. The server recomputes it the same way and stores it.
 
-**Server rules (`lib/sync.js`), one transaction per entry. Every outcome is returned per entry:**
+**Server rules (`lib/sync.js`), one transaction per entry, checked in this order. Every outcome is returned per entry:**
 
 | Situation | Server does | Returns |
 |---|---|---|
+| Another user's entry | Reject | `forbidden` |
 | `entry_id` not in DB | Insert entry, metrics/story, photo rows (`upload_status='pending'`), photo_consent links. `version=1`, `review_status='pending'` | `accepted` + version |
-| Exists, same author, `payload_sha256` matches (a retry after a lost response; check this **before** the version rules) | Nothing | `duplicate` (counts in `sync_log.entries_duplicate`) |
+| Exists and `payload_sha256` matches (a retry after a lost response) | Nothing | `duplicate` (counts in `sync_log.entries_duplicate`) |
 | Exists, `review_status='approved'` | Nothing; approved entries are locked (#10) | `locked` + server copy |
 | Exists, `version == base_version`, pending or rejected | Update, `version+1`, `review_status='pending'` (a resubmit after rejection) | `updated` + version |
 | Exists, `version > base_version` (a reviewer edited it meanwhile) | Store incoming as `sync_conflict` type `same_entry` (both full JSON copies); **don't overwrite** | `conflict` |
-| New or updated `business_metrics` and another non-rejected entry has the same `business_id` + `reporting_month` | Save this entry normally, then add `sync_conflict` type `same_business_month` pointing at the other entry | `accepted` + `conflict` flag |
-| Another user's entry | Reject | `forbidden` |
+| New or updated `business_metrics`, and another non-rejected entry has the same `business_id` + `reporting_month` | Save this entry normally, then add `sync_conflict` type `same_business_month` pointing at the other entry | `accepted` + `conflict` flag |
 
+- When an entry has a `business_id`, the server sets `project_id` from `business.project_id` and ignores the project the phone sent, so an entry can never point at a business from a different project.
 - Consents are inserted with `ON CONFLICT (consent_id) DO NOTHING`. The field app never edits a consent; only an admin can withdraw one.
-- Coach questions: insert with `ON CONFLICT DO NOTHING` and enqueue a `coach_answer` job.
+- Coach questions: insert with `ON CONFLICT DO NOTHING`; answering is covered in §7.
 - Every call writes one `sync_log` row with all of its counts.
-- After any insert or update, run the cheap SQL alert rules for that entry (`entry_gps_far`, `revenue_spike`, `duplicate_photo`, `photo_missing_consent`). **No AI at sync time (#13).**
+- After any insert or update, `lib/alerts.js` runs the four entry-level rules (`entry_gps_far`, `revenue_spike`, `duplicate_photo`, `photo_missing_consent`) and writes `alert` rows. These are plain SQL. **No AI at sync time (#13).**
 
 ### 3.4 Photos
 
 **On the phone (`photo.js`), one photo at a time, because RAM is 2 GB:**
 1. `<input type="file" accept="image/*" capture="environment">` opens the camera directly. Also allow choosing from the gallery.
-2. `createImageBitmap(file, { imageOrientation: 'from-image' })` → draw on a canvas with the long edge at **1600 px** → `toBlob('image/jpeg', 0.75)`. If the result is over 500 KB, re-encode at 0.6. Re-encoding through a canvas **drops all EXIF data**, including GPS (correction #4 from planning).
+2. `createImageBitmap(file, { imageOrientation: 'from-image' })` → draw on a canvas with the long edge at **1600 px** → `toBlob('image/jpeg', 0.75)`. If the result is over 500 KB, re-encode at 0.6. Re-encoding through a canvas **drops all EXIF data**, including GPS.
 3. Make a 320 px thumbnail the same way, for the on-phone list.
 4. Compute SHA-256 with `crypto.subtle.digest`. Call `bitmap.close()` and release object URLs right away.
-5. At most 5 photos per entry. Target size is about 250–400 KB each, since the brief wants good-quality photos.
+5. At most 5 photos per entry. Target size is about 250–400 KB each, since SRCA wants good-quality photos.
 
 **Upload (`sync-engine.js`):**
 1. `POST /field/api/photos/:photo_id/upload-url` → the server checks the photo belongs to this agent's entry, then returns an **S3 presigned POST** for key `photos/original/<photo_id>.jpg` with `content-length-range` up to 1.5 MB and `Content-Type: image/jpeg`. The local driver returns a URL on our own server instead.
@@ -163,8 +210,7 @@ tests/
 3. `POST /field/api/photos/:photo_id/confirm` → the server checks the object exists (HeadObject), re-encodes it through `sharp` (strips anything left over and rejects non-images), writes `photos/thumb/<id>.jpg` and `photos/web/<id>.jpg` (1024 px), and sets `upload_status='uploaded'`. Confirming twice is harmless.
 4. **Resume after an interruption:** a photo stuck in `uploading` falls back to `waiting` and retries with backoff (10 s, 30 s, 2 min, 10 min, then every 30 min). The same key gets overwritten, so a retry never duplicates. (S3 multipart parts must be at least 5 MB, so splitting a photo of this size into chunks doesn't help. Write this sentence in the README.)
 5. **Wi-Fi-only setting (#11, off by default):** when it's on, photos only upload when `navigator.connection.type === 'wifi'`. If the type is unknown, treat it as mobile data and wait. Entry text always syncs on any connection. The home banner says "4 photos waiting for Wi-Fi."
-6. **Public display:** the bucket stays private. `GET /media/:photo_id/:size` checks `v_public_photos`, then redirects to a presigned GET that lasts 1 hour. When consent is withdrawn, the photo disappears at once.
-7. S3 needs a CORS rule allowing POST from our domain (Frankie, §10).
+6. The bucket stays private. `storage.js` exports `getPhotoUrl(photoId, size)`, which returns a 1-hour presigned GET. The review queue uses it. Whoever builds the public pages uses it behind a `/media` route that checks `v_public_photos` first.
 
 ---
 
@@ -172,7 +218,7 @@ tests/
 
 Everything follows the walkthrough mockup and its colors. All tap targets are at least 48 px. The sync state shows as text plus an icon, never color alone.
 
-1. **Sign in** (online only): email, password, 6-digit code → **Set PIN**. Has a link to the privacy policy; the policy page is cached so it opens offline.
+1. **Sign in** (online only): email, password, 6-digit code → **Set PIN**. Has a link to the privacy policy (the public team writes the page; the service worker caches it so it opens offline).
 2. **Unlock**: PIN pad with the agent's name, plus a "Not you? Switch user" link.
 3. **Home**
    - Sync banner (in an `aria-live` region): "All synced ✓", "3 entries and 7 photos waiting · No signal," "4 photos waiting for Wi-Fi," or "1 entry needs your attention." The "Sync now" button sits next to it.
@@ -180,7 +226,7 @@ Everything follows the walkthrough mockup and its colors. All tap targets are at
    - **Recent entries** list, each with a status pill: *On this phone* · *Sent* · *Approved, now on the map* · *Needs fixing* (shows the reviewer's note) · *Reviewer is checking a conflict*.
    - A Coach badge when an answer has arrived (#14).
 4. **New entry** (one scrolling form; the type buttons at the top change the fields #5):
-   - **Place:** a searchable list of projects and businesses from `ref`. The pillar shows as read-only text, filled in automatically from the place.
+   - **Place:** one searchable list of projects and businesses from `ref`. Picking a business fills in its project (`business.project_id`), and picking a project leaves the business empty. The pillar shows as read-only text, filled in automatically from the place.
    - **Date:** today by default.
    - **Location chip:** GPS starts when the form opens, using `enableHighAccuracy: true`, a 30 s timeout and up to 5 minutes' cached position. It shows "Location ✓ ±12 m," and after 30 s falls back to "Using project location (approximate)" (#8). A Retry button is next to it.
    - **Fields by type:**
@@ -210,20 +256,21 @@ Everything follows the walkthrough mockup and its colors. All tap targets are at
 
 ---
 
-## 5. Admin side (Michael builds; Heidi links it into the admin nav, #15)
+## 5. The two admin pages (Michael builds; Heidi links them into her nav, #15)
 
-Every route uses Heidi's `requireRole([...])` middleware. Until hers lands, use a stub with the same signature that reads `req.session.user = { user_id, role }`, and agree on that shape with her today. Every action in this section writes an `audit_log` row.
+Use Heidi's existing `requireLogin` and role check. Her session shape is `req.session.user = { id, role, mfaPassed }`, and we use it as-is: `id` is `app_user.user_id`, and the admin pages require `mfaPassed === true`. Every action here writes an `audit_log` row. These pages run on US desktops, so the 1 MB field budget doesn't apply, but keep them accessible.
 
 | Page | Who | What |
 |---|---|---|
-| `/admin/review` | editor, admin (viewer: read only) | Queue of pending entries, oldest first. Shows alert flags (red/yellow chips), the place, the agent, recorded vs synced time, and a GPS-vs-project distance. **Detail:** metrics, note, story, photos with their consents (missing consent shown in red), and an edit form that bumps `version` and sets `updated_by`. Actions: **Approve** (with a "Feature in newsletter" tick), **Reject** (note required). Approve is disabled while the entry has an open conflict. |
+| `/admin/review` | editor, admin (viewer: read only) | Queue of pending entries, oldest first. Shows alert flags (red/yellow chips), the place, the agent, recorded vs synced time, and a GPS-vs-project distance. **Detail:** metrics, note, story, photos (from `getPhotoUrl`) with their consents (missing consent shown in red), and an edit form that bumps `version` and sets `updated_by`. Actions: **Approve** (with a "Feature in newsletter" tick), **Reject** (note required). Approve is disabled while the entry has an open conflict. |
 | `/admin/conflicts` | editor, admin | List of open conflicts. **Detail:** a two-column table (server copy vs incoming, or entry A vs entry B for `same_business_month`) with a radio button per field where they differ, plus Keep-all-left and Keep-all-right shortcuts. Saving writes the merged version (`version+1`) and sets `resolution`, `resolved_by` and `resolved_at`. For `same_business_month`, the losing entry is rejected with the note "Replaced during conflict resolution." |
-| `/admin/field-staff` | admin | Agents, their phones (`field_session`), last sync, last entry date (the 21-day inactive flag), recent `sync_log` rows. A **Sign out this phone** button. |
-| `/admin/playbook` | editor, admin | Create, edit and deactivate cards, with English and Pijin side by side. Saving bumps `version` so phones re-download it. |
-| `/admin/supporter-drafts` | editor, admin | AI-drafted supporter updates (`email_log.status='draft'`). Edit, then **Approve and send** (through Heidi's SES helper) or **Discard**. Each figure links to its source entry. |
-| `/admin/digest` | all staff | Latest weekly summary, a **Summarize now** button and the list of past digests. |
 
-**On Approve**, in one transaction: set `review_status='approved'`, `reviewed_by` and `reviewed_at` → enqueue `entry_summary` → if the project has supporters with `receives_updates`, enqueue `supporter_email`. The public numbers change immediately, because the views read live data.
+**On Approve**, in one transaction:
+1. set `review_status='approved'`, `reviewed_by`, `reviewed_at` and `feature_in_newsletter`
+2. insert `ai_job` rows with `entry_id` set: `entry_summary`, and, if the project has supporters with `receives_updates`, `supporter_email`. Use `ON CONFLICT (job_type, entry_id) WHERE status IN ('queued','running') AND entry_id IS NOT NULL DO NOTHING`, so a double click adds nothing. (`ai_job` uses typed foreign keys `entry_id` / `question_id` / `newsletter_id`, not a text `entity_id`.)
+3. write the `audit_log` row
+
+Step 2 is the whole contract with Heidi's AI features: Michael's code only adds the rows, and her runner processes them. The public numbers change right away because the views read live data.
 
 ---
 
@@ -256,33 +303,25 @@ Every route uses Heidi's `requireRole([...])` middleware. Until hers lands, use 
 
 ---
 
-## 7. AI (only when triggered, #13)
+## 7. AI in the field app: the Coach only
 
-**Driver:** `lib/ai.js` calls Bedrock through the Converse API. Model ID and region come from env vars (`BEDROCK_MODEL_ID`, `BEDROCK_REGION`); use a Claude Haiku model that the account has access to in Sydney (ap-southeast-2) or through a cross-region profile. Frankie requests model access. Every call writes `ai_call_log` with tokens, cost (from a per-token price in config), status and error.
+**Driver:** `lib/ai.js` calls Bedrock through the Converse API. Model ID and region come from env vars (`BEDROCK_MODEL_ID`, `BEDROCK_REGION`); use a Claude Haiku model the account has access to in Sydney (ap-southeast-2) or through a cross-region profile. Frankie requests model access. Every call writes `ai_call_log` with feature `coach_answer`, tokens, cost (from a per-token price in config), status and error.
 
-**Job runner (`lib/jobs.js`): no cron.**
-- `enqueue(type, entityId, requestedBy)` → `INSERT ... ON CONFLICT (job_type, entity_id) WHERE status IN ('queued','running') DO NOTHING`
-- `kick()` runs `setImmediate` after a response is sent. It claims up to 3 jobs with `UPDATE ai_job SET status='running' ... WHERE job_id IN (SELECT job_id FROM ai_job WHERE status='queued' AND run_after<=now() ORDER BY job_id FOR UPDATE SKIP LOCKED LIMIT 3) RETURNING *`.
-- On failure: `attempts+1`, `run_after = now() + 1 / 5 / 30 min`. After 3 failures → `failed` and the fallback runs.
-- `kick()` also runs once on server start, to pick up leftovers.
-- **Lazy periods:** a small middleware on `/admin` GET checks whether last week (Mon–Sun) has no `ai_digest`, and enqueues `weekly_digest` if so. Same for the biweekly `newsletter_draft`. If nobody logs in, nothing runs.
+**When it runs: only when a question arrives (#13), with no background job.**
+1. After `/field/api/sync` has saved the entries, it answers the new questions in that same request, with a 15-second total cap.
+2. Questions not answered in time, or while Bedrock was down, stay unanswered and are retried on the agent's next sync.
+3. The answer reaches the phone through the next `bootstrap` call, and the badge appears.
 
-| Job | Triggered by | Sent to AI | Never sent | Output | If Bedrock is down |
-|---|---|---|---|---|---|
-| `entry_summary` | Approve | project name, pillar, entry type, metrics, scrubbed note, photo count | names, consents, photos, GPS | `entry_ai` (summary, tags, newsletter score) | No summary; reviewer sees "Summary unavailable" |
-| `supporter_email` | Approve + project has supporters | entry summary, period totals for the project, entry id for citations | supporter details (the template adds name and greeting after) | one `email_log` draft per supporter | Plain template email with the numbers, for staff to edit |
-| `weekly_digest` | First admin visit after the week ends, or "Summarize now" | counts from approved entries, open alerts, the review backlog | any personal data | `ai_digest` | List of the rule-based alerts, no prose |
-| `newsletter_draft` | Biweekly lazy check or button | totals plus `{story:<id>}` placeholders for ticked entries | names, photos | newsletter draft + `newsletter_source` rows (Heidi's queue UI) | Template version |
-| `coach_answer` | A question arrives in a sync | scrubbed question, text of matching cards, optional business numbers (no name) | business name, people's names | `coach_question.answer_text` + `coach_question_card` | Answer = "Couldn't reach the coach, here are the matching cards" |
+| Sent to AI | Never sent | Output | If Bedrock is down |
+|---|---|---|---|
+| scrubbed question, text of the 3 best-matching cards, optional business numbers (revenue, COGS, hours) with no business name | business name, people's names, phone numbers, photos, GPS | `coach_question.answer_text` + `coach_question_card` rows | Retry next sync; meanwhile the phone already shows the matching cards |
 
-**`lib/scrub.js`:** replaces the names of everyone in this entry's consents with `[person]`, plus phone numbers (`\+?677`, 7-digit local numbers, general digit runs), email addresses, and capitalized two-word runs that match a name from `consent_record`. Unit-test it with realistic Solomon Islands names.
+- **`lib/coach.js`:** picks cards by keyword overlap with the question (good enough for about 30 cards). The prompt lives in `lib/prompts/coach.txt` so staff can read it. The answer is under 120 words, cites the card titles used, ends with **one** next action, and is written in the question's language.
+- **`lib/scrub.js`:** replaces names from `consent_record` that this agent recorded, phone numbers (`+677`, 7-digit local numbers, longer digit runs) and email addresses with placeholders. Unit-test it with realistic Solomon Islands names.
+- The answer goes only to the field agent, who is SRCA staff, so the "a human approves before it reaches anyone outside SRCA" rule doesn't apply. The agent coaches in their own words.
+- **Playbook content:** seed about 20–30 cards from Michael's bot curriculum (Apache 2.0: keep the LICENSE and add a NOTICE file). Pijin text is a draft and is labelled that way until an SRCA staff member checks it.
 
-**Prompts** live in `lib/prompts/*.txt` so staff can read them, and each asks for short, plain English.
-- Entry summary: under 60 words.
-- Coach answer: under 120 words, cites the card titles used, ends with **one** next action.
-- Supporter email: every number is followed by a `[source: entry <short id>]` marker, and the admin view turns those markers into links.
-
-**AI service sheet rows (Michael fills in for the handoff):** service = Amazon Bedrock (Claude Haiku). Then, per job: data received, rough calls per month (assume 12 agents × 40 entries ≈ 500 approvals and about 100 coach questions), cost from the `ai_call_log` token totals at current Bedrock prices, and the fallback above.
+**AI service sheet row (Michael fills in for the handoff):** service = Amazon Bedrock (Claude Haiku), feature = Field Agent Coach. Data received: the table above. Volume: about 100 questions a month. Cost: from the `ai_call_log` token totals at current Bedrock prices. Fallback: playbook search only.
 
 ---
 
@@ -300,8 +339,9 @@ Run tests with **`npx vitest run`**, never plain `vitest` (watch mode never exit
   - another agent's entry → forbidden
   - same business + month → `same_business_month` conflict
 - **photos:** upload-url refuses another agent's photo; confirming twice is harmless; a non-image is rejected; the output has no EXIF (check with sharp metadata).
-- **views:** a pending entry doesn't count in `v_public_results`; a photo with people but no consent, a withdrawn consent, or `allow_website=false` is hidden from `v_public_photos`; the map uses the project location.
-- **jobs:** two `claim()` calls running at once never get the same job; a failure retries, then falls back; double approve → one job.
+- **review:** approve sets the status and adds the `ai_job` rows once, even if clicked twice; approve is blocked while a conflict is open; reject needs a note; a viewer can't approve; resolving a conflict bumps the version and writes `audit_log`.
+- **views** (Michael wrote them, so he tests them): a pending entry doesn't count in `v_public_results`; a photo with people but no consent, a withdrawn consent, or `allow_website=false` is hidden from `v_public_photos`; the map uses the project location.
+- **coach:** a question is answered with the fake driver; a Bedrock failure leaves it unanswered and it's retried next sync; the 15 s cap holds.
 - **field-auth:** a revoked or expired token → 401; the wrong role can't sign in.
 - **scrub:** names and phone numbers are removed.
 
@@ -324,39 +364,38 @@ Run tests with **`npx vitest run`**, never plain `vitest` (watch mode never exit
 
 | Phase | When | Done when |
 |---|---|---|
-| **0. Setup** | Tue late morning | Schema additions are in `schema.sql` (with Frankie); storage and AI drivers with local/fake modes; test DB; fixtures; `npx vitest run` passes |
+| **0. Setup** | Tue late morning | Test DB built from `db/schema.sql` + a small test seed; storage and AI drivers with local/fake modes; `ai_call_log` writes; fixtures; `npx vitest run` passes with the DB tests running |
 | **1. Record offline** | Tue afternoon | Sign in + PIN; bootstrap data cached; all 4 entry types with photos, consent and GPS fallback save to IndexedDB; works in airplane mode |
-| **2. Sync** | Tue night | `/field/api/sync`, photo upload and confirm, sync engine with all triggers, `sync_log`. **The Playwright acceptance test passes.** |
-| **3. Review → public** | Wed morning | `/admin/review` approve/reject/edit; agents see status changes; `v_public_*` views wired to the home results and the map (with whoever owns `/`) |
-| **4. Conflicts + staff** | Wed afternoon | Both conflict types caught and resolved in `/admin/conflicts`; resubmit after rejection; `/admin/field-staff` with phone sign-out; first real-phone test |
-| **5. AI + coach** | Thu morning | Job runner; entry summary; supporter drafts page; weekly digest; offline playbook with EN/PIS; coach Q&A |
-| **6. Polish + handoff** | Thu afternoon | Lighthouse (performance + accessibility) on `/field`; TalkBack check; deployed on Beanstalk over HTTPS (service workers and GPS need HTTPS); docs (§10); second real-phone test + screen recording |
+| **2. Sync** | Tue night | `/field/api/sync`, photo upload and confirm, sync engine with all triggers, `sync_log`, entry alerts. **The Playwright acceptance test passes** (step 7 can check the DB until Phase 3). |
+| **3. Review queue** | Wed morning | `/admin/review` approve/reject/edit with the `ai_job` contract; agents see status changes on the phone; acceptance step 7 passes |
+| **4. Conflicts** | Wed afternoon | Both conflict types caught at sync and resolved in `/admin/conflicts`; resubmit after rejection; first real-phone test |
+| **5. Coach** | Thu morning | Seeded playbook cards; offline playbook with the EN/PIS toggle and search; queued questions answered on sync; badge |
+| **6. Polish + handoff** | Thu afternoon | Lighthouse (performance + accessibility) on `/field`; TalkBack check; works on the Beanstalk HTTPS URL (service workers and GPS need HTTPS); docs (§10); second real-phone test + screen recording |
 
-**If we fall behind, cut in this order:** weekly digest → supporter email drafts → coach AI answers (keep the offline playbook) → entry summaries. Never cut the acceptance test, consent or conflicts.
+**If we fall behind, cut in this order:** coach AI answers (keep the offline playbook) → the GPS-distance chip and alert chips in the review queue → per-field merge in conflicts (keep "keep left / keep right"). Never cut the acceptance test, consent or conflicts.
 
 ---
 
 ## 10. What Michael hands over
 
-- **README, field app section:** how sync works (§3), the drivers and env vars, how to run the tests, the "why chunking doesn't help" note, and how to bump the service worker cache version.
-- **Admin guide pages:** approve or reject an entry, resolve a conflict, sign out a lost phone, edit a playbook card, approve a supporter email.
+- **README, field app section:** how sync works (§3), the drivers and env vars, how to run the tests, the "why chunking doesn't help" note, how to bump the service worker cache version, and the contracts table in §0.
+- **Admin guide pages:** approve or reject a field entry (this is part of the sign-off test), resolve a conflict.
 - **Runbook entries:**
   - an agent says entries won't sync (check `sync_log`, the token, revocation)
   - a photo is stuck on "waiting" (Wi-Fi-only setting, S3 CORS)
-  - Bedrock is down (fallbacks, `ai_job` failed rows, retry button)
-  - rotating the Bedrock and S3 permissions
+  - the Coach isn't answering (Bedrock access, `ai_call_log` errors)
 - **Threat model rows:**
   - lost or stolen phone
   - stolen token (30-day expiry, revoke, hashed storage)
-  - replayed sync (UUIDs make it harmless)
+  - replayed sync (UUIDs and the payload hash make it harmless)
   - malicious upload (size limit, sharp re-encode)
   - EXIF location leak (stripped on the phone and the server)
   - personal data sent to AI (scrubber + never-send list)
   - XSS reading tokens (strict CSP)
-- **Cost rows:** S3 (a few hundred MB per month of photos, which is cents), Bedrock (from `ai_call_log`), and data transfer (small).
-- **For Frankie:**
-  - S3 bucket (private, block public access, CORS POST from our domain, lifecycle rule moving originals to cheaper storage after 90 days)
-  - Beanstalk instance role limited to `s3:PutObject` and `s3:GetObject` on `photos/*`, `bedrock:InvokeModel` on the one model, and `ses:SendEmail` from the SRCA identity
+- **Cost rows:** S3 for photos (a few hundred MB a month, which is cents) and Bedrock for the Coach (from `ai_call_log`).
+- **Requests to Frankie:**
+  - S3 bucket: private, block public access, CORS allowing POST from our domain, lifecycle rule moving originals to cheaper storage after 90 days
+  - Beanstalk instance role: `s3:PutObject` and `s3:GetObject` on `photos/*`, and `bedrock:InvokeModel` on the one model
   - env vars `S3_BUCKET`, `STORAGE_DRIVER`, `AI_DRIVER`, `BEDROCK_MODEL_ID`, `BEDROCK_REGION`
 - **AI disclosure note:** what Claude Code wrote, and what Michael checked, tested and decided.
 - **Honest known issues to present:**

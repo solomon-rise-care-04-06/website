@@ -1,13 +1,816 @@
--- SRCA database schema (IS 402).
--- Owner: Frankie. All schema changes go through Frankie so the ERD, the 3NF
--- Excel workbook and this script stay in sync.
--- Run: npm run db:init  (needs DATABASE_URL)
+-- =====================================================================
+-- db/schema.sql  —  SRCA database (Solomon Rise & Care Association)
+--
+-- Generated from the "Surrogate Keys" tab of SRCA_Normalization_IS402.xlsx
+-- (50 tables, 3NF) and matches the Lucid ERD "SRCA Database ERD (v2, grouped)".
+-- Primary keys, foreign keys and unique keys come from the colour legend in
+-- that tab. Required columns, defaults and allowed values are the team's
+-- decisions from the field app plan. Tested on PostgreSQL 16.
+--
+-- Key rule: rows the PHONE creates offline (field_entry, photo, story,
+-- consent_record, coach_question, field_session) use UUIDs made on the
+-- phone, so a retried sync can never create a duplicate. Rows the server
+-- creates use SERIAL ids.
+--
+-- Sections: 1 extensions · 2 tables (parents first) · 3 indexes ·
+--           4 reference data · 5 public views · 6 contact status trigger
+-- Sample data lives in db/seed.sql, not here.
+-- =====================================================================
 
--- Placeholder so the script runs; replace with the normalized tables from the ERD.
-CREATE TABLE IF NOT EXISTS app_user (
-  user_id    SERIAL PRIMARY KEY,
-  email      VARCHAR(255) NOT NULL UNIQUE,
-  role       VARCHAR(10)  NOT NULL CHECK (role IN ('admin', 'editor', 'viewer', 'field')),
-  created_at TIMESTAMPTZ  NOT NULL DEFAULT now(),
-  is_active  BOOLEAN      NOT NULL DEFAULT true
+-- 1. Extensions
+CREATE EXTENSION IF NOT EXISTS citext;    -- case-insensitive email matching
+
+-- 2. Tables
+
+-- province: DESIGN: lookup table added so Project/Business/Staff Province can only hold valid provinces.
+CREATE TABLE province (
+    province_id            SMALLSERIAL PRIMARY KEY,
+    name                   VARCHAR(50) NOT NULL UNIQUE
 );
+
+-- pillar: pillar_id replaces Pillar Name; name stays UNIQUE.
+CREATE TABLE pillar (
+    pillar_id              SMALLSERIAL PRIMARY KEY,
+    name                   VARCHAR(50) NOT NULL UNIQUE,
+    slug                   VARCHAR(50) NOT NULL UNIQUE,
+    sort_order             SMALLINT NOT NULL DEFAULT 0
+);
+
+-- support_type: DESIGN: lookup table added so Type of Support can only hold the 5 valid values.
+CREATE TABLE support_type (
+    support_type_id        SMALLSERIAL PRIMARY KEY,
+    name                   VARCHAR(30) NOT NULL UNIQUE
+);
+
+-- organization: org_id replaces Organization Name (names change and can repeat).
+CREATE TABLE organization (
+    org_id                 SERIAL PRIMARY KEY,
+    name                   VARCHAR(150) NOT NULL,
+    org_type               VARCHAR(16),
+    website                VARCHAR(200),
+    country_code           CHAR(2),
+    is_public_partner      BOOLEAN NOT NULL DEFAULT false,
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- ai_call_log: call_id replaces (Feature, Call At).
+CREATE TABLE ai_call_log (
+    call_id                BIGSERIAL PRIMARY KEY,
+    feature                VARCHAR(16) NOT NULL CHECK (feature IN ('triage', 'draft_reply', 'entry_summary', 'supporter_email', 'weekly_digest', 'newsletter_draft', 'coach_answer')),
+    model_id               VARCHAR(80) NOT NULL,
+    input_tokens           INT,
+    output_tokens          INT,
+    cost_usd               NUMERIC(8,5),
+    status                 VARCHAR(8) NOT NULL CHECK (status IN ('ok', 'error', 'timeout')),
+    error_message          VARCHAR(300),
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- alert_rule: rule_id replaces Alert Rule; rule_key stays UNIQUE.
+CREATE TABLE alert_rule (
+    rule_id                SMALLSERIAL PRIMARY KEY,
+    rule_key               VARCHAR(30) NOT NULL UNIQUE,
+    severity               VARCHAR(6) NOT NULL CHECK (severity IN ('red', 'yellow')),
+    description            VARCHAR(200)
+);
+
+-- content_block: block_id replaces (Page, Block); the pair stays UNIQUE.
+CREATE TABLE content_block (
+    block_id               SERIAL PRIMARY KEY,
+    page_key               VARCHAR(60) NOT NULL,
+    block_key              VARCHAR(60) NOT NULL,
+    label                  VARCHAR(100) NOT NULL,
+    max_length             INT,
+    UNIQUE (page_key, block_key)
+);
+
+-- team_member: team_member_id replaces Name.
+CREATE TABLE team_member (
+    team_member_id         SERIAL PRIMARY KEY,
+    full_name              VARCHAR(100) NOT NULL,
+    title                  VARCHAR(100),
+    bio                    VARCHAR(600),
+    photo_s3_key           VARCHAR(300),
+    is_board               BOOLEAN NOT NULL DEFAULT false,
+    is_named_contact       BOOLEAN NOT NULL DEFAULT false,
+    contact_for_type       VARCHAR(16),
+    public_email           VARCHAR(255),
+    sort_order             SMALLINT NOT NULL DEFAULT 0
+);
+
+-- exchange_rate: Natural key kept: one row per date is simple and stable.
+CREATE TABLE exchange_rate (
+    rate_date              DATE PRIMARY KEY,
+    usd_per_sbd            NUMERIC(10,6) NOT NULL CHECK (usd_per_sbd > 0),
+    source                 VARCHAR(60) NOT NULL,
+    fetched_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- page_view_daily: Natural composite key kept: (date, path) is simple and stable.
+CREATE TABLE page_view_daily (
+    view_date              DATE,
+    path                   VARCHAR(200),
+    views                  INT NOT NULL DEFAULT 0 CHECK (views >= 0),
+    PRIMARY KEY (view_date, path)
+);
+
+-- app_user: From STAFF. user_id replaces Staff Email as PK; email stays UNIQUE. Named app_user because user is reserved in PostgreSQL.
+CREATE TABLE app_user (
+    user_id                SERIAL PRIMARY KEY,
+    email                  CITEXT NOT NULL UNIQUE,
+    full_name              VARCHAR(100) NOT NULL,
+    role                   VARCHAR(10) NOT NULL CHECK (role IN ('admin', 'editor', 'viewer', 'field')),
+    password_hash          VARCHAR(100),
+    mfa_secret_enc         TEXT,
+    mfa_enabled            BOOLEAN NOT NULL DEFAULT false,
+    province_id            SMALLINT REFERENCES province(province_id),
+    is_active              BOOLEAN NOT NULL DEFAULT true,
+    last_login_at          TIMESTAMPTZ,
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- project: project_id replaces Project Name; pillar_id and province_id replace text values.
+CREATE TABLE project (
+    project_id             SERIAL PRIMARY KEY,
+    pillar_id              SMALLINT NOT NULL REFERENCES pillar(pillar_id),
+    name                   VARCHAR(120) NOT NULL,
+    slug                   VARCHAR(120) NOT NULL UNIQUE,
+    summary                VARCHAR(300),
+    province_id            SMALLINT REFERENCES province(province_id),
+    latitude               NUMERIC(9,6) CHECK (latitude BETWEEN -90 AND 90),
+    longitude              NUMERIC(9,6) CHECK (longitude BETWEEN -180 AND 180),
+    start_date             DATE,
+    status                 VARCHAR(12),
+    is_public              BOOLEAN NOT NULL DEFAULT true,
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- university_project: uproject_id replaces Title.
+CREATE TABLE university_project (
+    uproject_id            SERIAL PRIMARY KEY,
+    pillar_id              SMALLINT REFERENCES pillar(pillar_id),
+    title                  VARCHAR(150) NOT NULL,
+    problem_statement      TEXT NOT NULL,
+    skills_needed          VARCHAR(300),
+    funding_usd            NUMERIC(10,2),
+    apply_by               DATE,
+    status                 VARCHAR(12) NOT NULL DEFAULT 'open',
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- audit_log: audit_id replaces the 4-part natural key.
+CREATE TABLE audit_log (
+    audit_id               BIGSERIAL PRIMARY KEY,
+    user_id                INT REFERENCES app_user(user_id),
+    action                 VARCHAR(20) NOT NULL,
+    table_name             VARCHAR(50) NOT NULL,
+    record_id              VARCHAR(50),
+    details                JSONB,
+    ip_address             INET,
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- field_session: Session ID kept as PK (UUID made on the phone). The raw token stays on the phone; only its hash is stored (UNIQUE).
+CREATE TABLE field_session (
+    session_id             UUID PRIMARY KEY,
+    device_id              UUID NOT NULL,
+    user_id                INT NOT NULL REFERENCES app_user(user_id),
+    device_label           VARCHAR(60),
+    token_hash             CHAR(64) NOT NULL UNIQUE,   -- SHA-256 of the token; the raw token stays on the phone
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_seen_at           TIMESTAMPTZ,
+    expires_at             TIMESTAMPTZ NOT NULL,
+    revoked_at             TIMESTAMPTZ,
+    revoked_by             INT REFERENCES app_user(user_id)
+);
+
+-- consent_record: Consent ID kept as PK (UUID made on the phone, offline), so a retried sync cannot duplicate a consent.
+CREATE TABLE consent_record (
+    consent_id             UUID PRIMARY KEY,   -- made on the phone
+    person_name            VARCHAR(100) NOT NULL,
+    is_minor               BOOLEAN NOT NULL DEFAULT false,
+    guardian_name          VARCHAR(100),
+    method                 VARCHAR(16) NOT NULL CHECK (method IN ('verbal', 'signed_paper', 'thumbprint')),
+    allow_website          BOOLEAN NOT NULL DEFAULT false,
+    allow_newsletter       BOOLEAN NOT NULL DEFAULT false,
+    evidence_s3_key        VARCHAR(300),
+    given_at               TIMESTAMPTZ NOT NULL,
+    recorded_by            INT NOT NULL REFERENCES app_user(user_id),
+    withdrawn_at           TIMESTAMPTZ,
+    withdrawn_by           INT REFERENCES app_user(user_id),
+    withdrawn_reason       VARCHAR(200),
+    CONSTRAINT consent_minor_needs_guardian CHECK (NOT is_minor OR guardian_name IS NOT NULL)
+);
+
+-- contact: contact_id replaces Contact Email; email stays UNIQUE for repeat-submitter matching. DESIGN: status holds the current stage (the CRM filters on it); contact_status_history is the log. A trigger writes a history row on every status change, so the two can never disagree.
+CREATE TABLE contact (
+    contact_id             SERIAL PRIMARY KEY,
+    email                  CITEXT NOT NULL UNIQUE,
+    first_name             VARCHAR(60),
+    last_name              VARCHAR(60),
+    phone                  VARCHAR(30),
+    org_id                 INT REFERENCES organization(org_id),
+    role_title             VARCHAR(100),
+    country_code           CHAR(2),
+    state_region           VARCHAR(50),
+    contact_type           VARCHAR(16),
+    status                 VARCHAR(16) NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'contacted', 'in_conversation', 'partner_donor', 'closed')),
+    owner_user_id          INT REFERENCES app_user(user_id),
+    consent_to_contact     BOOLEAN NOT NULL DEFAULT false,
+    consent_at             TIMESTAMPTZ,
+    newsletter_opt_in      BOOLEAN NOT NULL DEFAULT false,
+    unsubscribed_at        TIMESTAMPTZ,
+    unsubscribe_token      UUID DEFAULT gen_random_uuid() UNIQUE,
+    public_thanks_ok       BOOLEAN NOT NULL DEFAULT false,
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- alert: alert_id replaces the 4-part key.
+CREATE TABLE alert (
+    alert_id               SERIAL PRIMARY KEY,
+    rule_id                SMALLINT NOT NULL REFERENCES alert_rule(rule_id),
+    entity_type            VARCHAR(20) NOT NULL,
+    entity_id              VARCHAR(50) NOT NULL,
+    message                VARCHAR(300),
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    resolved_at            TIMESTAMPTZ,
+    resolved_by            INT REFERENCES app_user(user_id)
+);
+
+-- ai_digest: digest_id replaces Created At. Replaces daily_digest: weekly or on-demand summaries.
+CREATE TABLE ai_digest (
+    digest_id              SERIAL PRIMARY KEY,
+    period_start           DATE NOT NULL,
+    period_end             DATE NOT NULL,
+    summary_text           TEXT NOT NULL,
+    model_id               VARCHAR(80) NOT NULL,
+    requested_by           INT REFERENCES app_user(user_id),
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT ai_digest_period_order CHECK (period_end >= period_start)
+);
+
+-- newsletter: newsletter_id replaces Period Start.
+CREATE TABLE newsletter (
+    newsletter_id          SERIAL PRIMARY KEY,
+    period_start           DATE NOT NULL,
+    period_end             DATE NOT NULL,
+    subject                VARCHAR(150),
+    body_html              TEXT,
+    status                 VARCHAR(10) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'approved', 'sent')),
+    ai_generated           BOOLEAN NOT NULL DEFAULT false,
+    approved_by            INT REFERENCES app_user(user_id),
+    approved_at            TIMESTAMPTZ,
+    sent_at                TIMESTAMPTZ,
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT newsletter_period_order CHECK (period_end >= period_start)
+);
+
+-- content_version: version_id replaces (Page, Block, Created At).
+CREATE TABLE content_version (
+    version_id             SERIAL PRIMARY KEY,
+    block_id               INT NOT NULL REFERENCES content_block(block_id) ON DELETE CASCADE,
+    body                   TEXT NOT NULL,
+    status                 VARCHAR(10) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published', 'archived')),
+    created_by             INT NOT NULL REFERENCES app_user(user_id),
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    published_by           INT REFERENCES app_user(user_id),
+    published_at           TIMESTAMPTZ
+);
+
+-- governance_document: document_id replaces Title.
+CREATE TABLE governance_document (
+    document_id            SERIAL PRIMARY KEY,
+    title                  VARCHAR(150) NOT NULL,
+    doc_type               VARCHAR(16) NOT NULL,
+    fiscal_year            SMALLINT,
+    s3_key                 VARCHAR(300) NOT NULL,
+    file_bytes             INT,
+    is_public              BOOLEAN NOT NULL DEFAULT false,
+    uploaded_by            INT REFERENCES app_user(user_id),
+    published_at           TIMESTAMPTZ
+);
+
+-- playbook_card: card_id replaces Card Code. Text moved to playbook_card_text.
+CREATE TABLE playbook_card (
+    card_id                SERIAL PRIMARY KEY,
+    topic                  VARCHAR(20) NOT NULL,
+    sort_order             SMALLINT NOT NULL DEFAULT 0,
+    version                INT NOT NULL DEFAULT 1,
+    is_active              BOOLEAN NOT NULL DEFAULT true,
+    updated_by             INT REFERENCES app_user(user_id),
+    updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- business: business_id replaces Business Name. DESIGN: project_id links each business to the SRCA project that started it (a project can start many businesses).
+CREATE TABLE business (
+    business_id            SERIAL PRIMARY KEY,
+    project_id             INT NOT NULL REFERENCES project(project_id),
+    pillar_id              SMALLINT NOT NULL REFERENCES pillar(pillar_id),
+    name                   VARCHAR(120) NOT NULL,
+    slug                   VARCHAR(120) NOT NULL UNIQUE,
+    what_it_does           VARCHAR(300),
+    province_id            SMALLINT REFERENCES province(province_id),
+    latitude               NUMERIC(9,6) CHECK (latitude BETWEEN -90 AND 90),
+    longitude              NUMERIC(9,6) CHECK (longitude BETWEEN -180 AND 180),
+    start_date             DATE,
+    status                 VARCHAR(16),
+    is_public              BOOLEAN NOT NULL DEFAULT true,
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- sync_log: sync_id replaces (Session ID, Started At). Proof for the acceptance test: received / new / duplicates per sync.
+CREATE TABLE sync_log (
+    sync_id                BIGSERIAL PRIMARY KEY,
+    session_id             UUID NOT NULL REFERENCES field_session(session_id),
+    started_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    finished_at            TIMESTAMPTZ,
+    entries_received       INT NOT NULL DEFAULT 0,
+    entries_new            INT NOT NULL DEFAULT 0,
+    entries_duplicate      INT NOT NULL DEFAULT 0,
+    entries_updated        INT NOT NULL DEFAULT 0,
+    conflicts_created      INT NOT NULL DEFAULT 0,
+    photos_confirmed       INT NOT NULL DEFAULT 0
+);
+
+-- project_supporter: Bridge table: project_id + contact_id replace (Project Name, Supporter Contact Email).
+CREATE TABLE project_supporter (
+    project_id             INT REFERENCES project(project_id),
+    contact_id             INT REFERENCES contact(contact_id),
+    relationship           VARCHAR(10) NOT NULL CHECK (relationship IN ('funder', 'partner')),
+    receives_updates       BOOLEAN NOT NULL DEFAULT true,
+    since                  DATE,
+    PRIMARY KEY (project_id, contact_id)
+);
+
+-- contact_status_history: history_id replaces (Contact Email, Changed At). Rows are written by a trigger on contact.status, never by hand.
+CREATE TABLE contact_status_history (
+    history_id             SERIAL PRIMARY KEY,
+    contact_id             INT NOT NULL REFERENCES contact(contact_id) ON DELETE CASCADE,
+    from_status            VARCHAR(16),
+    to_status              VARCHAR(16) NOT NULL,
+    changed_by             INT REFERENCES app_user(user_id),
+    changed_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- contact_note: note_id replaces (Contact Email, Created At).
+CREATE TABLE contact_note (
+    note_id                SERIAL PRIMARY KEY,
+    contact_id             INT NOT NULL REFERENCES contact(contact_id) ON DELETE CASCADE,
+    author_id              INT NOT NULL REFERENCES app_user(user_id),
+    body                   TEXT NOT NULL,
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- inquiry: inquiry_id replaces (Contact Email, Submitted At).
+CREATE TABLE inquiry (
+    inquiry_id             SERIAL PRIMARY KEY,
+    contact_id             INT NOT NULL REFERENCES contact(contact_id),
+    inquiry_type           VARCHAR(16) NOT NULL CHECK (inquiry_type IN ('donor', 'funder', 'university', 'business', 'volunteer_mentor', 'other')),
+    giving_range           VARCHAR(12),
+    university_program     VARCHAR(150),
+    message                TEXT NOT NULL,
+    source_page            VARCHAR(200) NOT NULL,
+    is_spam                BOOLEAN NOT NULL DEFAULT false,
+    ip_hash                CHAR(64),
+    submitted_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+    auto_reply_sent_at     TIMESTAMPTZ,
+    first_response_at      TIMESTAMPTZ
+);
+
+-- university_application: application_id replaces (Project, Team Lead); team lead becomes contact_id.
+CREATE TABLE university_application (
+    application_id         SERIAL PRIMARY KEY,
+    uproject_id            INT NOT NULL REFERENCES university_project(uproject_id) ON DELETE CASCADE,
+    contact_id             INT NOT NULL REFERENCES contact(contact_id),
+    team_size              SMALLINT,
+    proposal               TEXT,
+    rubric_score           NUMERIC(4,1) CHECK (rubric_score >= 0),
+    status                 VARCHAR(12) NOT NULL DEFAULT 'submitted',
+    submitted_at           TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- fund_allocation: allocation_id replaces (Year, Category, Pillar); that combination stays UNIQUE.
+CREATE TABLE fund_allocation (
+    allocation_id          SERIAL PRIMARY KEY,
+    fiscal_year            SMALLINT NOT NULL,
+    category               VARCHAR(16) NOT NULL,
+    pillar_id              SMALLINT REFERENCES pillar(pillar_id),
+    amount_usd             NUMERIC(12,2) NOT NULL CHECK (amount_usd >= 0),
+    source_document_id     INT REFERENCES governance_document(document_id),
+    UNIQUE (fiscal_year, category, pillar_id)
+);
+
+-- playbook_card_text: Composite PK (card_id, lang): one row per card per language (en, pis).
+CREATE TABLE playbook_card_text (
+    card_id                INT REFERENCES playbook_card(card_id) ON DELETE CASCADE,
+    lang                   VARCHAR(3) CHECK (lang IN ('en', 'pis')),
+    title                  VARCHAR(100) NOT NULL,
+    problem_signs          TEXT NOT NULL,
+    what_to_say            TEXT NOT NULL,
+    exercise               TEXT NOT NULL,
+    PRIMARY KEY (card_id, lang)
+);
+
+-- field_entry: Entry ID kept as the PK (UUID made on the phone, so a retried sync cannot duplicate). Business metric columns moved to business_metric.
+CREATE TABLE field_entry (
+    entry_id               UUID PRIMARY KEY,   -- made on the phone, so a retried sync cannot duplicate
+    project_id             INT NOT NULL REFERENCES project(project_id),
+    business_id            INT REFERENCES business(business_id),
+    session_id             UUID REFERENCES field_session(session_id),
+    entry_type             VARCHAR(16) NOT NULL CHECK (entry_type IN ('visit', 'people_served', 'business_metrics', 'story')),
+    entry_date             DATE NOT NULL,
+    people_served          INT CHECK (people_served >= 0),
+    latitude               NUMERIC(9,6) CHECK (latitude BETWEEN -90 AND 90),
+    longitude              NUMERIC(9,6) CHECK (longitude BETWEEN -180 AND 180),
+    location_source        VARCHAR(16) NOT NULL DEFAULT 'gps' CHECK (location_source IN ('gps', 'project_default')),
+    gps_accuracy_m         NUMERIC(6,1),
+    note                   TEXT,
+    recorded_by            INT NOT NULL REFERENCES app_user(user_id),
+    recorded_at            TIMESTAMPTZ NOT NULL,   -- phone time when saved
+    synced_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
+    review_status          VARCHAR(10) NOT NULL DEFAULT 'pending' CHECK (review_status IN ('pending', 'approved', 'rejected')),
+    reviewed_by            INT REFERENCES app_user(user_id),
+    reviewed_at            TIMESTAMPTZ,
+    review_note            VARCHAR(300),
+    feature_in_newsletter  BOOLEAN NOT NULL DEFAULT false,
+    updated_by             INT REFERENCES app_user(user_id),
+    version                INT NOT NULL DEFAULT 1 CHECK (version >= 1),
+    payload_sha256         CHAR(64),   -- retry after a lost response = duplicate, not conflict
+    updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- coach_question: Question ID kept as PK (UUID made on the phone, so offline questions cannot duplicate).
+CREATE TABLE coach_question (
+    question_id            UUID PRIMARY KEY,   -- made on the phone
+    asked_by               INT NOT NULL REFERENCES app_user(user_id),
+    business_id            INT REFERENCES business(business_id),
+    lang                   VARCHAR(3) NOT NULL DEFAULT 'en' CHECK (lang IN ('en', 'pis')),
+    question_text          TEXT NOT NULL,
+    answer_text            TEXT,
+    helpful                BOOLEAN,
+    asked_at               TIMESTAMPTZ NOT NULL,
+    answered_at            TIMESTAMPTZ,
+    seen_at                TIMESTAMPTZ
+);
+
+-- inquiry_pillar: Bridge table (multi-select).
+CREATE TABLE inquiry_pillar (
+    inquiry_id             INT REFERENCES inquiry(inquiry_id) ON DELETE CASCADE,
+    pillar_id              SMALLINT REFERENCES pillar(pillar_id),
+    PRIMARY KEY (inquiry_id, pillar_id)
+);
+
+-- inquiry_support_type: Bridge table (multi-select).
+CREATE TABLE inquiry_support_type (
+    inquiry_id             INT REFERENCES inquiry(inquiry_id) ON DELETE CASCADE,
+    support_type_id        SMALLINT REFERENCES support_type(support_type_id),
+    PRIMARY KEY (inquiry_id, support_type_id)
+);
+
+-- ai_triage: Shares inquiry's key: inquiry_id is both PK and FK (one triage per inquiry), so no extra ID is needed.
+CREATE TABLE ai_triage (
+    inquiry_id             INT PRIMARY KEY REFERENCES inquiry(inquiry_id) ON DELETE CASCADE,
+    model_id               VARCHAR(80) NOT NULL,
+    suggested_type         VARCHAR(16),
+    suggested_pillar_id    SMALLINT REFERENCES pillar(pillar_id),
+    suggested_value        VARCHAR(6) CHECK (suggested_value IN ('high', 'medium', 'low')),
+    suggested_owner_id     INT REFERENCES app_user(user_id),
+    spam_flag              BOOLEAN NOT NULL DEFAULT false,
+    confidence             NUMERIC(3,2) CHECK (confidence BETWEEN 0 AND 1),
+    draft_reply            TEXT,
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- business_metric: DESIGN: subtype of field_entry (1:0..1). Only business_metrics entries have these columns, so splitting them out avoids mostly-empty columns.
+CREATE TABLE business_metric (
+    entry_id               UUID PRIMARY KEY REFERENCES field_entry(entry_id) ON DELETE CASCADE,
+    reporting_month        DATE NOT NULL,
+    employee_count         SMALLINT CHECK (employee_count >= 0),
+    hours_worked           NUMERIC(7,1) CHECK (hours_worked >= 0),
+    revenue_sbd            NUMERIC(12,2) CHECK (revenue_sbd >= 0),
+    cogs_sbd               NUMERIC(12,2) CHECK (cogs_sbd >= 0),
+    wages_sbd              NUMERIC(12,2) CHECK (wages_sbd >= 0),
+    other_costs_sbd        NUMERIC(12,2) CHECK (other_costs_sbd >= 0),
+    roadblocks             TEXT   -- internal only, never public
+);
+
+-- sync_conflict: conflict_id replaces (Entry ID, Detected At). conflict_type covers same_entry and same_business_month; other_entry_id is set only for the second.
+CREATE TABLE sync_conflict (
+    conflict_id            SERIAL PRIMARY KEY,
+    conflict_type          VARCHAR(20) NOT NULL CHECK (conflict_type IN ('same_entry', 'same_business_month')),
+    entry_id               UUID NOT NULL REFERENCES field_entry(entry_id),
+    other_entry_id         UUID REFERENCES field_entry(entry_id),
+    server_version         JSONB NOT NULL,
+    incoming_version       JSONB NOT NULL,
+    incoming_from          INT NOT NULL REFERENCES app_user(user_id),
+    detected_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
+    resolution             VARCHAR(16) CHECK (resolution IN ('kept_server', 'kept_incoming', 'merged')),
+    resolved_by            INT REFERENCES app_user(user_id),
+    resolved_at            TIMESTAMPTZ,
+    CONSTRAINT conflict_other_entry_matches_type CHECK ((conflict_type = 'same_business_month') = (other_entry_id IS NOT NULL)),
+    CONSTRAINT conflict_resolved_together CHECK ((resolved_at IS NULL) = (resolution IS NULL))
+);
+
+-- photo: Photo ID kept as PK (UUID made on the phone, so interrupted uploads can resume).
+CREATE TABLE photo (
+    photo_id               UUID PRIMARY KEY,   -- made on the phone
+    entry_id               UUID NOT NULL REFERENCES field_entry(entry_id) ON DELETE CASCADE,
+    s3_key                 VARCHAR(300) UNIQUE,
+    thumb_s3_key           VARCHAR(300),
+    width_px               SMALLINT,
+    height_px              SMALLINT,
+    sha256                 CHAR(64),
+    has_people             BOOLEAN NOT NULL DEFAULT true,
+    file_bytes             INT,
+    alt_text               VARCHAR(250),
+    upload_status          VARCHAR(10) NOT NULL DEFAULT 'pending' CHECK (upload_status IN ('pending', 'uploaded', 'failed')),
+    is_withdrawn           BOOLEAN NOT NULL DEFAULT false,
+    withdrawn_at           TIMESTAMPTZ,
+    withdrawn_by           INT REFERENCES app_user(user_id),
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- story: Story ID kept as PK (UUID made on the phone, or gen_random_uuid() in admin), so a retried sync cannot duplicate it.
+CREATE TABLE story (
+    story_id               UUID PRIMARY KEY,   -- made on the phone, or gen_random_uuid() in admin
+    entry_id               UUID REFERENCES field_entry(entry_id),
+    title                  VARCHAR(120) NOT NULL,
+    body                   TEXT NOT NULL,
+    language               VARCHAR(3) NOT NULL DEFAULT 'en' CHECK (language IN ('en', 'pis')),
+    status                 VARCHAR(10) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published', 'withdrawn')),
+    published_by           INT REFERENCES app_user(user_id),
+    published_at           TIMESTAMPTZ,
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- email_log: email_id replaces the weak natural key.
+CREATE TABLE email_log (
+    email_id               SERIAL PRIMARY KEY,
+    template               VARCHAR(16),
+    to_address             CITEXT NOT NULL,
+    contact_id             INT REFERENCES contact(contact_id),
+    entry_id               UUID REFERENCES field_entry(entry_id),
+    subject                VARCHAR(150),
+    inquiry_id             INT REFERENCES inquiry(inquiry_id),
+    newsletter_id          INT REFERENCES newsletter(newsletter_id),
+    sent_by                INT REFERENCES app_user(user_id),
+    body_text              TEXT,
+    ses_message_id         VARCHAR(100),
+    status                 VARCHAR(10) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'approved', 'sent', 'failed', 'bounced')),
+    ai_drafted             BOOLEAN NOT NULL DEFAULT false,
+    approved_by            INT REFERENCES app_user(user_id),
+    approved_at            TIMESTAMPTZ,
+    sent_at                TIMESTAMPTZ,
+    opened_at              TIMESTAMPTZ
+);
+
+-- entry_ai: Shares field_entry's key (1:0..1). Written only after an entry is approved. call_id links the AI call that produced it.
+CREATE TABLE entry_ai (
+    entry_id               UUID PRIMARY KEY REFERENCES field_entry(entry_id) ON DELETE CASCADE,
+    summary                VARCHAR(500) NOT NULL,
+    newsletter_score       SMALLINT CHECK (newsletter_score BETWEEN 0 AND 100),
+    model_id               VARCHAR(80) NOT NULL,
+    call_id                BIGINT REFERENCES ai_call_log(call_id),
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- newsletter_source: Bridge table.
+CREATE TABLE newsletter_source (
+    newsletter_id          INT REFERENCES newsletter(newsletter_id) ON DELETE CASCADE,
+    entry_id               UUID REFERENCES field_entry(entry_id),
+    PRIMARY KEY (newsletter_id, entry_id)
+);
+
+-- ai_job: job_id replaces (Type, Created At). Typed FKs (entry, question, newsletter) instead of one text entity_id, so the database enforces that the target exists. CHECK: at most one is set.
+CREATE TABLE ai_job (
+    job_id                 BIGSERIAL PRIMARY KEY,
+    job_type               VARCHAR(20) NOT NULL CHECK (job_type IN ('entry_summary', 'supporter_email', 'weekly_digest', 'newsletter_draft', 'coach_answer')),
+    entry_id               UUID REFERENCES field_entry(entry_id),
+    question_id            UUID REFERENCES coach_question(question_id),
+    newsletter_id          INT REFERENCES newsletter(newsletter_id),
+    status                 VARCHAR(8) NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'running', 'done', 'failed')),
+    attempts               SMALLINT NOT NULL DEFAULT 0,
+    run_after              TIMESTAMPTZ NOT NULL DEFAULT now(),
+    requested_by           INT REFERENCES app_user(user_id),
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    started_at             TIMESTAMPTZ,
+    finished_at            TIMESTAMPTZ,
+    error                  VARCHAR(300),
+    CONSTRAINT ai_job_one_target CHECK (num_nonnulls(entry_id, question_id, newsletter_id) <= 1),
+    CONSTRAINT ai_job_target_matches_type CHECK (
+        (job_type IN ('entry_summary', 'supporter_email') AND entry_id IS NOT NULL)
+     OR (job_type = 'coach_answer'     AND question_id   IS NOT NULL)
+     OR (job_type = 'newsletter_draft' AND newsletter_id IS NOT NULL)
+     OR (job_type = 'weekly_digest' AND num_nonnulls(entry_id, question_id, newsletter_id) = 0))
+);
+
+-- coach_question_card: Bridge table (which cards an answer used).
+CREATE TABLE coach_question_card (
+    question_id            UUID REFERENCES coach_question(question_id) ON DELETE CASCADE,
+    card_id                INT REFERENCES playbook_card(card_id),
+    PRIMARY KEY (question_id, card_id)
+);
+
+-- ai_override: override_id replaces the 4-part key; now points to ai_triage through inquiry_id.
+CREATE TABLE ai_override (
+    override_id            SERIAL PRIMARY KEY,
+    inquiry_id             INT NOT NULL REFERENCES ai_triage(inquiry_id) ON DELETE CASCADE,
+    field_name             VARCHAR(20) NOT NULL,
+    staff_value            VARCHAR(50),
+    staff_id               INT NOT NULL REFERENCES app_user(user_id),
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- photo_consent: Bridge table; composite PK of two surrogate FKs.
+CREATE TABLE photo_consent (
+    photo_id               UUID REFERENCES photo(photo_id) ON DELETE CASCADE,
+    consent_id             UUID REFERENCES consent_record(consent_id),
+    PRIMARY KEY (photo_id, consent_id)
+);
+
+-- story_consent: Bridge table; composite PK of two surrogate FKs.
+CREATE TABLE story_consent (
+    story_id               UUID REFERENCES story(story_id) ON DELETE CASCADE,
+    consent_id             UUID REFERENCES consent_record(consent_id),
+    PRIMARY KEY (story_id, consent_id)
+);
+
+-- entry_ai_tag: Bridge table for the multi-valued tags (a TEXT[] array column would break 1NF).
+CREATE TABLE entry_ai_tag (
+    entry_id               UUID REFERENCES entry_ai(entry_id) ON DELETE CASCADE,
+    tag                    VARCHAR(40),
+    PRIMARY KEY (entry_id, tag)
+);
+
+
+-- =====================================================================
+-- 3. Indexes (beyond the ones PRIMARY KEY and UNIQUE create)
+-- =====================================================================
+-- Review queue: pending entries, oldest first.
+CREATE INDEX field_entry_review_idx  ON field_entry (review_status, recorded_at);
+CREATE INDEX field_entry_project_idx ON field_entry (project_id);
+CREATE INDEX field_entry_author_idx  ON field_entry (recorded_by);
+-- One business + reporting month lookup (same_business_month conflicts).
+CREATE INDEX business_metric_month_idx ON business_metric (reporting_month);
+CREATE INDEX photo_entry_idx  ON photo (entry_id);
+CREATE INDEX photo_sha256_idx ON photo (sha256);                  -- duplicate-photo flag
+CREATE INDEX field_session_user_idx ON field_session (user_id);
+CREATE INDEX sync_conflict_open_idx ON sync_conflict (entry_id) WHERE resolved_at IS NULL;
+CREATE INDEX alert_open_idx ON alert (entity_type, entity_id) WHERE resolved_at IS NULL;
+CREATE INDEX entry_ai_tag_tag_idx ON entry_ai_tag (tag);
+CREATE INDEX contact_status_idx ON contact (status);
+CREATE INDEX inquiry_contact_idx ON inquiry (contact_id);
+
+-- ai_job: only one OPEN job per target, so double-clicking Approve can't
+-- queue the same job twice. Workers claim jobs with FOR UPDATE SKIP LOCKED.
+CREATE UNIQUE INDEX ai_job_open_entry_idx ON ai_job (job_type, entry_id)
+    WHERE status IN ('queued', 'running') AND entry_id IS NOT NULL;
+CREATE UNIQUE INDEX ai_job_open_question_idx ON ai_job (question_id)
+    WHERE status IN ('queued', 'running') AND question_id IS NOT NULL;
+CREATE UNIQUE INDEX ai_job_open_newsletter_idx ON ai_job (newsletter_id)
+    WHERE status IN ('queued', 'running') AND newsletter_id IS NOT NULL;
+CREATE UNIQUE INDEX ai_job_open_digest_idx ON ai_job (job_type)
+    WHERE status IN ('queued', 'running') AND job_type = 'weekly_digest';
+CREATE INDEX ai_job_next_idx ON ai_job (run_after) WHERE status = 'queued';
+
+
+-- =====================================================================
+-- 4. Reference data: fixed lists from the brief, not sample data.
+--    (Sample projects, people and entries go in db/seed.sql.)
+-- =====================================================================
+INSERT INTO pillar (name, slug, sort_order) VALUES
+  ('Education',          'education',   1),
+  ('Basic human needs',  'basic-needs', 2),
+  ('Job creation',       'jobs',        3);
+
+-- The nine provinces plus the Honiara capital territory.
+INSERT INTO province (name) VALUES
+  ('Central'), ('Choiseul'), ('Guadalcanal'), ('Honiara'), ('Isabel'),
+  ('Makira-Ulawa'), ('Malaita'), ('Rennell and Bellona'), ('Temotu'), ('Western');
+
+INSERT INTO support_type (name) VALUES
+  ('funding'), ('student_projects'), ('mentoring'), ('expertise'), ('in_kind');
+
+-- Review-queue and dashboard flags. Plain SQL rules, no AI, so they are
+-- free and still work when the AI service is down.
+INSERT INTO alert_rule (rule_key, severity, description) VALUES
+  ('overdue_inquiry',       'red',    'Inquiry has no staff response after 5 business days'),
+  ('photo_missing_consent', 'red',    'Photo marked as showing people has no consent attached'),
+  ('minor_no_guardian',     'red',    'Consent for a minor has no guardian name'),
+  ('unresolved_conflict',   'red',    'Sync conflict waiting for an admin to choose a version'),
+  ('entry_gps_far',         'yellow', 'Entry GPS is more than 5 km from its project or business'),
+  ('revenue_spike',         'yellow', 'Monthly revenue is over 3x the business''s previous month'),
+  ('duplicate_photo',       'yellow', 'Same photo (SHA-256) already uploaded on another entry'),
+  ('review_queue_stale',    'yellow', 'Entry pending review for more than 3 days'),
+  ('field_staff_inactive',  'yellow', 'Field agent has no entry in 21 days');
+
+
+-- =====================================================================
+-- 5. Public views: the public site reads ONLY these, so it can only ever
+--    show approved data, and every number carries its own as-of date.
+-- =====================================================================
+
+-- Headline results.
+CREATE VIEW v_public_results AS
+WITH approved AS (
+    SELECT * FROM field_entry WHERE review_status = 'approved'
+),
+latest_metrics AS (           -- each business's most recent approved month
+    SELECT DISTINCT ON (a.business_id)
+           a.business_id, m.employee_count, m.reporting_month
+    FROM approved a
+    JOIN business_metric m ON m.entry_id = a.entry_id
+    ORDER BY a.business_id, m.reporting_month DESC
+)
+SELECT 'people_served' AS metric,
+       COALESCE(SUM(people_served), 0)::NUMERIC AS value,
+       MAX(entry_date) AS as_of
+FROM approved
+UNION ALL
+SELECT 'site_visits', COUNT(*), MAX(entry_date)
+FROM approved WHERE entry_type = 'visit'
+UNION ALL
+SELECT 'people_employed', COALESCE(SUM(employee_count), 0), MAX(reporting_month)
+FROM latest_metrics
+UNION ALL
+SELECT 'businesses_reporting', COUNT(*), MAX(reporting_month)
+FROM latest_metrics;
+
+-- Impact map points. Uses the PROJECT or BUSINESS location, never the
+-- entry's own GPS (a visit's GPS could be someone's home).
+CREATE VIEW v_map_points AS
+SELECT 'project' AS kind, p.project_id AS id, p.name, p.slug,
+       p.latitude, p.longitude,
+       COUNT(e.entry_id) AS approved_entries,
+       MAX(e.entry_date) AS as_of
+FROM project p
+JOIN field_entry e ON e.project_id = p.project_id AND e.review_status = 'approved'
+WHERE p.is_public
+GROUP BY p.project_id
+UNION ALL
+SELECT 'business', b.business_id, b.name, b.slug,
+       b.latitude, b.longitude,
+       COUNT(e.entry_id), MAX(e.entry_date)
+FROM business b
+JOIN field_entry e ON e.business_id = b.business_id AND e.review_status = 'approved'
+WHERE b.is_public
+GROUP BY b.business_id;
+
+-- Photos the public site may show: approved entry, uploaded, not withdrawn,
+-- and either no people in it, or every person's consent allows the website
+-- and none has been withdrawn.
+CREATE VIEW v_public_photos AS
+SELECT ph.*
+FROM photo ph
+JOIN field_entry e ON e.entry_id = ph.entry_id AND e.review_status = 'approved'
+WHERE ph.upload_status = 'uploaded'
+  AND NOT ph.is_withdrawn
+  AND (
+        NOT ph.has_people
+     OR (
+            EXISTS (SELECT 1 FROM photo_consent pc WHERE pc.photo_id = ph.photo_id)
+        AND NOT EXISTS (
+            SELECT 1
+            FROM photo_consent pc
+            JOIN consent_record c ON c.consent_id = pc.consent_id
+            WHERE pc.photo_id = ph.photo_id
+              AND (NOT c.allow_website OR c.withdrawn_at IS NOT NULL)
+        )
+     )
+  );
+
+
+-- =====================================================================
+-- 6. contact.status is the CURRENT stage (the CRM list filters on it);
+--    contact_status_history is the LOG of every change (the OKR funnel
+--    and the audit trail read it). The trigger writes the history row
+--    automatically, so the two can never disagree.
+--
+--    The app says who made the change by running, in the same
+--    transaction:   SET LOCAL app.user_id = '<user_id>';
+--    (left unset for system changes, which records changed_by as NULL).
+-- =====================================================================
+CREATE OR REPLACE FUNCTION log_contact_status() RETURNS trigger AS $$
+BEGIN
+    IF TG_OP = 'INSERT' OR NEW.status IS DISTINCT FROM OLD.status THEN
+        INSERT INTO contact_status_history (contact_id, from_status, to_status, changed_by, changed_at)
+        VALUES (NEW.contact_id,
+                CASE WHEN TG_OP = 'UPDATE' THEN OLD.status END,
+                NEW.status,
+                NULLIF(current_setting('app.user_id', true), '')::INT,
+                now());
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER contact_status_log
+    AFTER INSERT OR UPDATE OF status ON contact
+    FOR EACH ROW EXECUTE FUNCTION log_contact_status();

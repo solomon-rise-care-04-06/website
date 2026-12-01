@@ -8,3 +8,9 @@ coverage/
 .elasticbeanstalk/*
 !.elasticbeanstalk/*.cfg.yml
 !.elasticbeanstalk/*.global.yml
+
+# Local photo storage (STORAGE_DRIVER=local); real photos never go in git
+uploads/
+# Playwright output
+test-results/
+playwright-report/

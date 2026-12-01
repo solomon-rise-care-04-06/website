@@ -1,0 +1,136 @@
+// Consent picker (plan §4, decision #7): "Who is in this photo?" / "Who is
+// named in this story?"
+//
+// Consent is recorded per PERSON, once per visit, and then attached to each
+// photo they appear in. So the dialog shows people already added during this
+// visit as tick boxes, plus "Add a person". Consents are made offline with a
+// UUID from the phone (like entries), so syncing twice can't duplicate one.
+//
+// Uses the native <dialog> element: showModal() traps focus inside, Esc
+// closes it, and TalkBack announces it as a dialog, without any library.
+import { h, field, showErrors } from './ui.js';
+import { validateConsent } from './validate.js';
+
+// Read aloud by the agent before taking the photo. The Pijin version is a
+// DRAFT by Michael and must be checked by an SRCA staff member before use
+// in the field (listed under "known issues" in the handoff).
+const SCRIPT = {
+  en: 'I work with Solomon Rise & Care. I would like to take a photo for our records. '
+    + 'If you agree, we may also show it on our website or in our newsletter to supporters. '
+    + 'You can say no. You can also change your mind later by telling any SRCA staff member. Is that OK?',
+  pis: 'Mi waka wetem Solomon Rise & Care. Mi laek tekem foto fo olketa record blong mifala. '
+    + 'Sapos yu agri, maet mifala putum long website o long newsletter fo olketa wea sapotim mifala. '
+    + 'Yu save sei nomoa. Yu save chensim maen blong yu bihaen tu, taem yu talem eni staff blong SRCA. Hem oraet?',
+};
+
+const METHODS = { verbal: 'Said yes out loud', signed_paper: 'Signed a paper form', thumbprint: 'Thumbprint on a form' };
+
+// visitConsents: consents already recorded this visit (shared across the
+// photos of one form, and kept by "Add another here").
+// Resolves with { consentIds, newConsents } or null if cancelled.
+export function pickConsents({ title, visitConsents, selectedIds = [], userId }) {
+  return new Promise((resolve) => {
+    const selected = new Set(selectedIds);
+    const added = [];
+    let lang = 'en';
+
+    const list = h('div', { class: 'stack' });
+    const drawList = () => {
+      const people = [...visitConsents, ...added];
+      list.replaceChildren(
+        people.length
+          ? h('fieldset', {},
+              h('legend', {}, 'People who already gave consent this visit'),
+              people.map((c) => h('label', { class: 'choice' },
+                h('input', {
+                  type: 'checkbox', checked: selected.has(c.consent_id),
+                  onchange: (e) => (e.target.checked ? selected.add(c.consent_id) : selected.delete(c.consent_id)),
+                }),
+                `${c.person_name}${c.is_minor ? ' (child, guardian: ' + c.guardian_name + ')' : ''}`)))
+          : h('p', {}, 'Nobody has given consent yet this visit. Add each person below.')
+      );
+    };
+
+    const scriptText = h('p', { lang: 'en' }, SCRIPT.en);
+    const langBtn = h('button', {
+      type: 'button', class: 'secondary', 'aria-pressed': 'false',
+      onclick: () => {
+        lang = lang === 'en' ? 'pis' : 'en';
+        scriptText.textContent = SCRIPT[lang];
+        // lang="pis" lets TalkBack pick the right pronunciation (plan §6).
+        scriptText.setAttribute('lang', lang);
+        langBtn.setAttribute('aria-pressed', String(lang === 'pis'));
+        langBtn.textContent = lang === 'pis' ? 'Show in English' : 'Show in Pijin';
+        draftNote.hidden = lang !== 'pis';
+      },
+    }, 'Show in Pijin');
+    const draftNote = h('p', { class: 'hint', hidden: true }, 'Pijin text is a draft until SRCA staff check it.');
+
+    const nameInput = h('input', { type: 'text', autocomplete: 'off', maxlength: 100 });
+    const guardianInput = h('input', { type: 'text', autocomplete: 'off', maxlength: 100 });
+    const guardianField = field({ id: 'c-guardian', label: 'Parent or guardian’s name', input: guardianInput });
+    guardianField.hidden = true;
+    const minorBox = h('input', { type: 'checkbox', onchange: (e) => { guardianField.hidden = !e.target.checked; } });
+    const websiteBox = h('input', { type: 'checkbox' });
+    const newsletterBox = h('input', { type: 'checkbox' });
+    const methodRadios = Object.entries(METHODS).map(([value, label]) =>
+      h('label', { class: 'choice' }, h('input', { type: 'radio', name: 'c-method', value, id: value === 'verbal' ? 'c-method' : undefined }), label));
+
+    const addForm = h('div', { class: 'card' },
+      h('h3', {}, 'Add a person'),
+      h('div', { class: 'script' }, h('p', { class: 'hint' }, 'Read this to them first:'), scriptText, draftNote, langBtn),
+      field({ id: 'c-name', label: 'Their name', input: nameInput }),
+      h('fieldset', { 'aria-describedby': 'c-method-error' }, h('legend', {}, 'How did they give consent?'), methodRadios, h('p', { class: 'error', id: 'c-method-error' })),
+      h('label', { class: 'choice' }, minorBox, 'Under 18?'),
+      guardianField,
+      h('label', { class: 'choice' }, websiteBox, 'OK to show on the SRCA website?'),
+      h('label', { class: 'choice' }, newsletterBox, 'OK to use in the newsletter?'),
+      h('button', {
+        type: 'button',
+        onclick: () => {
+          const consent = {
+            consent_id: crypto.randomUUID(),
+            user_id: userId,
+            person_name: nameInput.value.trim(),
+            method: addForm.querySelector('input[name=c-method]:checked')?.value,
+            is_minor: minorBox.checked,
+            guardian_name: minorBox.checked ? guardianInput.value.trim() : null,
+            allow_website: websiteBox.checked,
+            allow_newsletter: newsletterBox.checked,
+            given_at: new Date().toISOString(),
+            synced: false,
+          };
+          if (!showErrors(addForm, validateConsent(consent))) return;
+          added.push(consent);
+          selected.add(consent.consent_id);
+          // Clear the small form for the next person in the photo.
+          nameInput.value = ''; guardianInput.value = '';
+          minorBox.checked = false; websiteBox.checked = false; newsletterBox.checked = false;
+          guardianField.hidden = true;
+          addForm.querySelectorAll('input[name=c-method]').forEach((r) => { r.checked = false; });
+          drawList();
+          dialog.querySelector('h2').focus();
+        },
+      }, 'Add this person'));
+
+    const close = (result) => {
+      dialog.close();
+      dialog.remove();
+      resolve(result);
+    };
+
+    const dialog = h('dialog', { 'aria-labelledby': 'consent-title' },
+      h('h2', { id: 'consent-title', tabindex: '-1' }, title),
+      list,
+      addForm,
+      h('div', { class: 'row' },
+        h('button', { type: 'button', onclick: () => close({ consentIds: [...selected], newConsents: added.filter((c) => selected.has(c.consent_id)) }) }, 'Done'),
+        h('button', { type: 'button', class: 'secondary', onclick: () => close(null) }, 'Cancel')));
+    // Esc = cancel, same as the button.
+    dialog.addEventListener('cancel', (e) => { e.preventDefault(); close(null); });
+
+    drawList();
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+}
