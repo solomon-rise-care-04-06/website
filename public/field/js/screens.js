@@ -1,0 +1,358 @@
+// Screens other than the entry form (plan §4): sign in, set PIN, unlock,
+// switch user, home, entry detail, coach (placeholder until Phase 5), me.
+import { h, render, field, showErrors, announce, formatDate, formatBytes, confirmDialog } from './ui.js';
+import * as store from './db.js';
+import { api } from './api.js';
+import { hashPin, verifyPin, isValidPin, MAX_PIN_FAILS } from './pin.js';
+import { ENTRY_TYPES } from './validate.js';
+
+// ---------------------------------------------------------------------------
+// Sign in (needs signal) -> Set PIN
+// ---------------------------------------------------------------------------
+export function signInScreen({ onSignedIn, message = null }) {
+  const email = h('input', { type: 'email', autocomplete: 'username', inputmode: 'email', required: true });
+  const password = h('input', { type: 'password', autocomplete: 'current-password', required: true });
+  // one-time-code lets Android offer the code from an authenticator app.
+  const code = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, pattern: '\\d{6}', required: true });
+  const status = h('p', { class: 'error', id: 'signin-error', role: 'alert' });
+  const submit = h('button', { type: 'submit', class: 'big' }, 'Sign in');
+
+  const form = h('form', {
+    novalidate: true,
+    onsubmit: async (e) => {
+      e.preventDefault();
+      status.textContent = '';
+      const errors = {};
+      if (!email.value.trim()) errors['s-email'] = 'Enter your email.';
+      if (!password.value) errors['s-password'] = 'Enter your password.';
+      if (!/^\d{6}$/.test(code.value.trim())) errors['s-code'] = 'Enter the 6-digit code from your authenticator app.';
+      if (!showErrors(form, errors)) return;
+      if (!navigator.onLine) {
+        status.textContent = 'Signing in needs signal the first time. After that, the app works offline.';
+        return;
+      }
+      submit.disabled = true;
+      try {
+        const res = await api('/login', {
+          method: 'POST',
+          body: {
+            email: email.value.trim(), password: password.value, code: code.value.trim(),
+            device_id: await store.deviceId(),
+            // Shown on Heidi's field-staff page to tell phones apart.
+            device_label: (navigator.userAgentData?.platform || navigator.platform || 'Phone').slice(0, 60),
+          },
+        });
+        const old = await store.getUser(res.user.user_id);
+        // Keep the old record (other fields), replace the token. The PIN is
+        // set fresh after every sign-in.
+        const user = { ...old, ...res.user, token: res.token, session_id: res.session_id, pin_hash: null, pin_salt: null, pin_fails: 0 };
+        await store.putUser(user);
+        await store.setCurrentUserId(user.user_id);
+        password.value = '';
+        onSignedIn(user);
+      } catch (err) {
+        status.textContent = err.message;
+        submit.disabled = false;
+      }
+    },
+  },
+  field({ id: 's-email', label: 'Email', input: email }),
+  field({ id: 's-password', label: 'Password', input: password }),
+  field({ id: 's-code', label: '6-digit code', hint: 'From your authenticator app', input: code }),
+  status,
+  submit);
+
+  render(
+    h('h1', {}, 'Sign in'),
+    message ? h('div', { class: 'banner alert', role: 'alert' }, h('p', {}, message)) : null,
+    h('p', {}, 'You need signal to sign in the first time. After that, the app works with no signal.'),
+    form,
+    // Cached by the service worker so it opens offline (plan §4).
+    h('p', {}, h('a', { href: '/privacy' }, 'Privacy policy')));
+}
+
+export function setPinScreen({ user, onDone }) {
+  const pin = h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'new-password', maxlength: 4, class: 'pin-input' });
+  const again = h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'new-password', maxlength: 4, class: 'pin-input' });
+  const form = h('form', {
+    novalidate: true,
+    onsubmit: async (e) => {
+      e.preventDefault();
+      const errors = {};
+      if (!isValidPin(pin.value)) errors['p-pin'] = 'The PIN must be exactly 4 numbers.';
+      else if (pin.value !== again.value) errors['p-again'] = 'The two PINs don’t match.';
+      if (!showErrors(form, errors)) return;
+      Object.assign(user, await hashPin(pin.value), { pin_fails: 0 });
+      pin.value = ''; again.value = '';
+      await store.putUser(user);
+      announce('PIN set.');
+      onDone(user);
+    },
+  },
+  field({ id: 'p-pin', label: 'Choose a 4-number PIN', hint: 'You’ll use it to open the app, even with no signal. It never leaves this phone.', input: pin }),
+  field({ id: 'p-again', label: 'Type the PIN again', input: again }),
+  h('button', { type: 'submit', class: 'big' }, 'Set PIN'));
+  render(h('h1', {}, `Welcome, ${user.full_name}`), form);
+}
+
+// ---------------------------------------------------------------------------
+// Unlock: drawn in the #lock overlay so the screen underneath survives.
+// ---------------------------------------------------------------------------
+export function showLock({ user, onUnlock, onSignedOut, onSwitch }) {
+  const lockEl = document.getElementById('lock');
+  const pin = h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off', maxlength: 4, class: 'pin-input' });
+  const form = h('form', {
+    novalidate: true,
+    onsubmit: async (e) => {
+      e.preventDefault();
+      const ok = isValidPin(pin.value) && (await verifyPin(pin.value, user));
+      pin.value = '';
+      if (ok) {
+        user.pin_fails = 0;
+        await store.putUser(user);
+        lockEl.hidden = true;
+        lockEl.replaceChildren();
+        document.getElementById('main').inert = false;
+        onUnlock(user);
+        return;
+      }
+      user.pin_fails = (user.pin_fails || 0) + 1;
+      if (user.pin_fails >= MAX_PIN_FAILS) {
+        // 5 wrong PINs: sign out ON THIS PHONE (forget the token and PIN)
+        // but keep the agent's unsynced entries; they sync after the agent
+        // signs in again (plan §3.2).
+        Object.assign(user, { token: null, pin_hash: null, pin_salt: null, pin_fails: 0 });
+        await store.putUser(user);
+        lockEl.hidden = true;
+        document.getElementById('main').inert = false;
+        onSignedOut('Too many wrong PINs, so you were signed out. Your saved entries are still on this phone. Sign in again to continue.');
+        return;
+      }
+      await store.putUser(user);
+      showErrors(form, { 'u-pin': `Wrong PIN. ${MAX_PIN_FAILS - user.pin_fails} tries left before you are signed out.` });
+    },
+  },
+  field({ id: 'u-pin', label: 'PIN', input: pin }),
+  h('button', { type: 'submit', class: 'big' }, 'Unlock'));
+
+  lockEl.replaceChildren(
+    h('h1', { id: 'lock-title', tabindex: '-1' }, `Hello, ${user.full_name}`),
+    h('p', {}, 'Enter your PIN to open the app.'),
+    form,
+    h('button', { type: 'button', class: 'link', onclick: () => { lockEl.hidden = true; document.getElementById('main').inert = false; onSwitch(); } }, 'Not you? Switch user'));
+  // inert: the form underneath can't be tabbed into or read while locked.
+  document.getElementById('main').inert = true;
+  lockEl.hidden = false;
+  pin.focus();
+}
+
+export async function switchUserScreen({ onPick, onNewSignIn }) {
+  const users = (await store.allUsers()).filter((u) => u.token && u.pin_hash);
+  render(
+    h('h1', {}, 'Who is using the phone?'),
+    h('p', {}, 'Each agent’s entries stay separate and are never deleted when you switch.'),
+    h('div', { class: 'stack' },
+      users.map((u) => h('button', { type: 'button', class: 'secondary big', onclick: () => onPick(u) }, u.full_name)),
+      h('button', { type: 'button', class: 'big', onclick: onNewSignIn }, 'Sign in another agent')));
+}
+
+// ---------------------------------------------------------------------------
+// Home
+// ---------------------------------------------------------------------------
+export const STATUS = {
+  local: { cls: 'local', icon: '📱', text: 'On this phone' },
+  sent: { cls: 'sent', icon: '↑', text: 'Sent' },
+  approved: { cls: 'approved', icon: '✓', text: 'Approved, now on the map' },
+  rejected: { cls: 'rejected', icon: '!', text: 'Needs fixing' },
+  conflict: { cls: 'conflict', icon: '⚖', text: 'Reviewer is checking a conflict' },
+};
+export function statusOf(e) {
+  if (e.sync_state === 'conflict') return STATUS.conflict;
+  if (e.sync_state === 'locked' || e.server_status?.status === 'approved') return STATUS.approved;
+  if (e.server_status?.status === 'rejected' && e.sync_state !== 'local') return STATUS.rejected;
+  if (e.sync_state === 'local') return STATUS.local;
+  return STATUS.sent;
+}
+// Text + icon, never colour alone (plan §4).
+const pill = (st) => h('span', { class: `pill ${st.cls}` }, h('span', { 'aria-hidden': 'true' }, `${st.icon} `), st.text);
+
+export async function bannerText(user, { syncing = false, lastError = null } = {}) {
+  const { entriesWaiting, photosWaiting, needsAttention } = await store.queueCounts(user.user_id);
+  const plural = (n, w) => `${n} ${n === 1 ? w : w.replace(/y$/, 'ie') + 's'}`; // entry -> entries
+  if (syncing) return { cls: '', text: 'Syncing…' };
+  if (needsAttention) return { cls: 'alert', text: `${plural(needsAttention, 'entry')} need${needsAttention === 1 ? 's' : ''} your attention` };
+  if (entriesWaiting || photosWaiting) {
+    const parts = [];
+    if (entriesWaiting) parts.push(plural(entriesWaiting, 'entry'));
+    if (photosWaiting) parts.push(plural(photosWaiting, 'photo'));
+    const where = !navigator.onLine ? ' · No signal' : lastError ? ' · Will try again soon' : '';
+    return { cls: 'warn', text: `${parts.join(' and ')} waiting${where}` };
+  }
+  return { cls: '', text: 'All synced ✓' };
+}
+
+export async function homeScreen({ user, onSyncNow, syncState }) {
+  const entries = await store.entriesFor(user.user_id);
+  const [projects, businesses] = await Promise.all([store.getRef('projects'), store.getRef('businesses')]);
+  const placeName = (e) => businesses.find((b) => b.business_id === e.business_id)?.name
+    || projects.find((p) => p.project_id === e.project_id)?.name || 'Unknown place';
+
+  const banner = await bannerText(user, syncState);
+  const bannerEl = h('div', { class: `banner ${banner.cls}`, id: 'sync-banner' },
+    // role=status: TalkBack announces changes to the sync state (plan §4).
+    h('p', { role: 'status', id: 'sync-banner-text' }, banner.text),
+    h('button', { type: 'button', class: 'secondary', onclick: onSyncNow, disabled: syncState?.syncing }, 'Sync now'));
+
+  render(
+    h('h1', {}, `Hello, ${user.full_name.split(' ')[0]}`),
+    bannerEl,
+    h('a', { class: 'button big', href: '#/new' }, '＋ New entry'),
+    h('h2', {}, 'Recent entries'),
+    entries.length
+      ? h('ul', { class: 'entry-list' }, entries.slice(0, 50).map((e) => h('li', {},
+          h('a', { href: `#/entry/${e.entry_id}` },
+            h('span', {},
+              h('strong', {}, ENTRY_TYPES[e.entry_type]), h('br'),
+              h('span', { class: 'meta' }, `${placeName(e)} · ${formatDate(e.entry_date)}`),
+              e.server_status?.status === 'rejected' && e.server_status.note ? [h('br'), h('span', { class: 'meta' }, `Reviewer: ${e.server_status.note}`)] : null),
+            pill(statusOf(e))))))
+      : h('p', {}, 'No entries yet. Tap “New entry” to record your first one.'));
+}
+
+// Re-draw only the banner (called on sync status changes and online/offline)
+// so focus and scroll position on Home aren't disturbed.
+export async function refreshBanner(user, syncState) {
+  const text = document.getElementById('sync-banner-text');
+  if (!text) return;
+  const b = await bannerText(user, syncState);
+  text.textContent = b.text;
+  text.parentElement.className = `banner ${b.cls}`;
+  const btn = text.parentElement.querySelector('button');
+  if (btn) btn.disabled = !!syncState?.syncing;
+}
+
+// ---------------------------------------------------------------------------
+// Entry detail
+// ---------------------------------------------------------------------------
+export async function entryDetailScreen({ user, entryId }) {
+  const e = await store.getEntry(entryId);
+  if (!e || e.user_id !== user.user_id) {
+    render(h('h1', {}, 'Entry not found'), h('a', { class: 'button', href: '#/home' }, 'Back to Home'));
+    return;
+  }
+  const [projects, businesses, photos] = await Promise.all([store.getRef('projects'), store.getRef('businesses'), store.photosForEntry(entryId)]);
+  const project = projects.find((p) => p.project_id === e.project_id);
+  const business = businesses.find((b) => b.business_id === e.business_id);
+  const consentIds = new Set([...photos.flatMap((p) => p.consent_ids || []), ...(e.story?.consent_ids || [])]);
+  const consents = new Map((await Promise.all([...consentIds].map((id) => store.getConsent(id)))).filter(Boolean).map((c) => [c.consent_id, c]));
+
+  const urls = [];
+  const thumb = (p) => {
+    if (!p.thumb) return h('span', {});
+    const url = URL.createObjectURL(p.thumb);
+    urls.push(url);
+    return h('img', { src: url, alt: p.alt_text || 'Photo', width: 96, height: 96 });
+  };
+  window.addEventListener('hashchange', () => urls.forEach((u) => URL.revokeObjectURL(u)), { once: true });
+
+  const st = statusOf(e);
+  const editable = !['locked', 'conflict'].includes(e.sync_state);
+  const rows = [
+    ['Status', pill(st)],
+    ['Project', project?.name || '—'],
+    business ? ['Business', business.name] : null,
+    ['Pillar', (business || project)?.pillar || '—'],
+    ['Date', formatDate(e.entry_date)],
+    ['Location', e.location_source === 'gps' ? `GPS, ±${e.gps_accuracy_m} m` : 'Project location (approximate)'],
+    e.people_served != null ? [e.entry_type === 'people_served' ? 'People served' : 'People present', String(e.people_served)] : null,
+    e.note ? [e.entry_type === 'visit' ? 'What happened' : 'Note', e.note] : null,
+  ].filter(Boolean);
+  const m = e.metrics;
+
+  render(
+    h('h1', {}, ENTRY_TYPES[e.entry_type]),
+    st === STATUS.rejected ? h('div', { class: 'banner alert' }, h('p', {}, `Reviewer’s note: ${e.server_status.note || '(no note)'}`)) : null,
+    h('dl', { class: 'kv' }, rows.map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
+    m ? [h('h2', {}, `Business numbers, ${m.reporting_month?.slice(0, 7)}`),
+      h('dl', { class: 'kv' },
+        [['Employees', m.employee_count], ['Hours worked', m.hours_worked], ['Revenue (SBD)', m.revenue_sbd],
+          ['Cost of goods (SBD)', m.cogs_sbd], ['Wages (SBD)', m.wages_sbd], ['Other costs (SBD)', m.other_costs_sbd],
+          ['Roadblocks (internal)', m.roadblocks]]
+          .filter(([, val]) => val !== null && val !== undefined && val !== '')
+          .map(([k, val]) => [h('dt', {}, k), h('dd', {}, String(val))]))] : null,
+    e.story ? [h('h2', {}, e.story.title), h('p', { lang: e.story.language }, e.story.body),
+      e.story.consent_ids?.length ? h('p', {}, `People named: ${e.story.consent_ids.map((id) => consents.get(id)?.person_name).filter(Boolean).join(', ')}`) : null] : null,
+    photos.length ? [h('h2', {}, `Photos (${photos.length})`),
+      h('div', { class: 'photos' }, photos.map((p) => h('div', { class: 'card photo-item' }, thumb(p),
+        h('div', {},
+          h('p', {}, p.alt_text),
+          h('p', { class: 'hint' }, p.has_people
+            ? `People: ${(p.consent_ids || []).map((id) => consents.get(id)?.person_name).filter(Boolean).join(', ')}`
+            : 'No people in this photo'),
+          h('p', { class: 'hint' }, p.upload_state === 'done' ? 'Uploaded' : 'Waiting to upload')))))] : null,
+    h('div', { class: 'row' },
+      editable ? h('a', { class: 'button', href: `#/entry/${e.entry_id}/edit` }, st === STATUS.rejected ? 'Fix and resubmit' : 'Edit') : null,
+      !editable ? h('p', {}, e.sync_state === 'locked' ? 'Approved entries can’t be changed.' : 'A reviewer is comparing two versions of this entry. You can’t change it until they finish.') : null,
+      h('a', { class: 'button secondary', href: '#/home' }, 'Back')));
+}
+
+// ---------------------------------------------------------------------------
+// Coach (Phase 5 builds the playbook + questions; this shows what's cached)
+// ---------------------------------------------------------------------------
+export async function coachScreen() {
+  const cards = (await store.getRef('cards')).filter((c) => c.is_active);
+  render(
+    h('h1', {}, 'Coach'),
+    cards.length
+      ? h('ul', {}, cards.map((c) => h('li', {}, c.texts?.en?.title || `Card ${c.card_id}`)))
+      : h('p', {}, 'The business playbook will appear here after the next sync once SRCA adds the cards.'));
+}
+
+// ---------------------------------------------------------------------------
+// Me
+// ---------------------------------------------------------------------------
+export async function meScreen({ user, onSwitch, onSignOut }) {
+  const settings = await store.getSettings();
+  const lastSync = await store.getMeta(`last_sync_at:${user.user_id}`);
+  const usage = await store.getMeta('data_used', { month: '', bytes: 0 });
+  const thisMonth = new Date().toISOString().slice(0, 7);
+  const est = navigator.storage?.estimate ? await navigator.storage.estimate() : null;
+  const persisted = navigator.storage?.persisted ? await navigator.storage.persisted() : false;
+
+  const wifi = h('input', {
+    type: 'checkbox', checked: settings.wifi_only_photos,
+    onchange: async (e) => { await store.saveSettings({ wifi_only_photos: e.target.checked }); announce(e.target.checked ? 'Photos will wait for Wi-Fi.' : 'Photos will upload on any connection.'); },
+  });
+  const lang = h('select', {
+    onchange: async (e) => { await store.saveSettings({ playbook_lang: e.target.value }); announce('Playbook language saved.'); },
+  }, h('option', { value: 'en' }, 'English'), h('option', { value: 'pis' }, 'Pijin'));
+  lang.value = settings.playbook_lang;
+
+  render(
+    h('h1', {}, 'Me'),
+    h('p', { class: 'large-sage' }, user.full_name),
+    h('dl', { class: 'kv' },
+      h('dt', {}, 'Role'), h('dd', {}, user.role),
+      h('dt', {}, 'Last sync'), h('dd', {}, lastSync ? new Date(lastSync).toLocaleString() : 'Never'),
+      h('dt', {}, 'Data used this month'), h('dd', {}, `${formatBytes(usage.month === thisMonth ? usage.bytes : 0)} (estimate)`),
+      h('dt', {}, 'Storage used'), h('dd', {}, est ? `${formatBytes(est.usage)}${persisted ? '' : ' (the phone may clear it if storage runs low)'}` : 'Unknown')),
+    h('h2', {}, 'Settings'),
+    h('label', { class: 'choice' }, wifi, 'Upload photos on Wi-Fi only'),
+    h('p', { class: 'hint' }, 'Entries still send on mobile data. Photos wait until Wi-Fi.'),
+    field({ id: 'me-lang', label: 'Playbook language', input: lang }),
+    h('div', { class: 'stack' },
+      h('button', { type: 'button', class: 'secondary big', onclick: onSwitch }, 'Switch user'),
+      h('button', {
+        type: 'button', class: 'secondary big',
+        onclick: async () => {
+          const { entriesWaiting, photosWaiting } = await store.queueCounts(user.user_id);
+          if (entriesWaiting || photosWaiting) {
+            const ok = await confirmDialog(
+              `You have ${entriesWaiting} entries and ${photosWaiting} photos that haven’t been sent yet. They will stay on this phone and send next time you sign in. Sign out anyway?`,
+              { title: 'Not everything is sent', yes: 'Sign out', no: 'Stay signed in' });
+            if (!ok) return;
+          }
+          onSignOut();
+        },
+      }, 'Sign out')));
+}

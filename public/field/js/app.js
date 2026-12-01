@@ -1,0 +1,209 @@
+// Field app entry point: start-up, who's signed in, locking, routing and
+// the sync triggers. (Python equivalent: the Flask app factory plus the
+// before_request hooks.)
+//
+// Start-up order:
+//   1. register the service worker (so next time the app opens offline)
+//   2. ask Chrome to keep our storage (navigator.storage.persist)
+//   3. find the current agent on this phone:
+//        no token -> Sign in      token but no PIN -> Set PIN
+//        otherwise -> Unlock with PIN
+//   4. once unlocked: route by the hash and run a sync (bootstrap)
+import { h, render, toast, announce } from './ui.js';
+import * as store from './db.js';
+import { api, onAuthFailure } from './api.js';
+import { parseHash, go, markTab } from './router.js';
+import { startIdleTimer } from './pin.js';
+import { syncNow, onSyncStatus } from './sync-engine.js';
+import { entryForm } from './forms.js';
+import * as screens from './screens.js';
+
+const state = { user: null, unlocked: false, sync: { syncing: false, lastError: null } };
+const tabs = document.getElementById('tabs');
+
+// ---------------------------------------------------------------------------
+// Service worker + "Update ready" toast
+// ---------------------------------------------------------------------------
+async function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  // Scope /field/ keeps the worker away from the public and admin sites.
+  const reg = await navigator.serviceWorker.register('/field/sw.js', { scope: '/field/' });
+  const hadController = !!navigator.serviceWorker.controller;
+  const offerUpdate = (worker) => toast('Update ready.', {
+    label: 'Tap to reload',
+    onClick: () => worker.postMessage({ type: 'SKIP_WAITING' }),
+  });
+  if (reg.waiting && hadController) offerUpdate(reg.waiting);
+  reg.addEventListener('updatefound', () => {
+    const worker = reg.installing;
+    worker?.addEventListener('statechange', () => {
+      if (worker.state === 'installed' && navigator.serviceWorker.controller) offerUpdate(worker);
+    });
+  });
+  // Reload once the new worker takes over. Not on the very first install
+  // (there was no old version to replace).
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    reloading = true;
+    location.reload();
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Signed-in state
+// ---------------------------------------------------------------------------
+function showTabs(show) {
+  tabs.hidden = !show;
+}
+
+async function startAs(user, { message } = {}) {
+  state.user = user;
+  state.unlocked = false;
+  showTabs(false);
+  if (!user || !user.token) {
+    const others = (await store.allUsers()).filter((u) => u.token && u.pin_hash && u.user_id !== user?.user_id);
+    if (others.length && !message) return pickUser();
+    return screens.signInScreen({ onSignedIn: (u) => startAs(u), message });
+  }
+  if (!user.pin_hash) {
+    return screens.setPinScreen({ user, onDone: (u) => unlocked(u) });
+  }
+  lock();
+}
+
+function lock() {
+  if (!state.user) return;
+  state.unlocked = false;
+  showTabs(false);
+  screens.showLock({
+    user: state.user,
+    onUnlock: (u) => unlocked(u),
+    onSignedOut: (msg) => startAs(state.user, { message: msg }),
+    onSwitch: () => pickUser(),
+  });
+}
+
+async function unlocked(user) {
+  state.user = user;
+  state.unlocked = true;
+  await store.setCurrentUserId(user.user_id);
+  showTabs(true);
+  if (!location.hash || location.hash === '#/') location.hash = '#/home';
+  else route();
+  runSync('open');
+}
+
+async function pickUser() {
+  state.unlocked = false;
+  showTabs(false);
+  await screens.switchUserScreen({
+    onPick: async (u) => {
+      state.user = u;
+      await store.setCurrentUserId(u.user_id);
+      lock();
+    },
+    onNewSignIn: () => screens.signInScreen({ onSignedIn: (u) => startAs(u) }),
+  });
+}
+
+async function signOut() {
+  const user = state.user;
+  // Tell the server to revoke this token (best effort: offline, the token
+  // simply stays unused on the phone until it expires).
+  try { await api('/logout', { method: 'POST', token: user.token }); } catch { /* offline is fine */ }
+  // Forget the token and PIN; KEEP the agent's entries so nothing is lost.
+  Object.assign(user, { token: null, pin_hash: null, pin_salt: null, pin_fails: 0 });
+  await store.putUser(user);
+  announce('Signed out.');
+  startAs(user, { message: 'You are signed out. Any unsent entries are still on this phone.' });
+}
+
+// The server said this token is no good (revoked by an admin, expired).
+onAuthFailure(async (err) => {
+  const user = state.user;
+  if (!user) return;
+  Object.assign(user, { token: null, pin_hash: null, pin_salt: null });
+  await store.putUser(user);
+  const message = err.code === 'revoked'
+    ? 'This phone was signed out by an admin. Your unsent entries are still here and will send after you sign in.'
+    : 'Your sign-in has expired. Please sign in again. Your unsent entries are still here.';
+  startAs(user, { message });
+});
+
+// ---------------------------------------------------------------------------
+// Routing
+// ---------------------------------------------------------------------------
+async function route() {
+  if (!state.unlocked) return;
+  const { name, params } = parseHash();
+  markTab(name);
+  const user = state.user;
+  switch (name) {
+    case 'new': return entryForm({ user });
+    case 'entry':
+      if (params[1] === 'edit') return entryForm({ user, entryId: params[0] });
+      return screens.entryDetailScreen({ user, entryId: params[0] });
+    case 'coach': return screens.coachScreen({ user });
+    case 'me': return screens.meScreen({ user, onSwitch: pickUser, onSignOut: signOut });
+    case 'home':
+    default:
+      return screens.homeScreen({ user, onSyncNow: () => runSync('manual'), syncState: state.sync });
+  }
+}
+window.addEventListener('hashchange', route);
+
+// ---------------------------------------------------------------------------
+// Sync triggers (Phase 1: app open, coming online, "Sync now")
+// ---------------------------------------------------------------------------
+async function runSync(reason) {
+  if (!state.unlocked || !state.user?.token) return;
+  const res = await syncNow(state.user, { reason });
+  if (reason === 'manual' && res.skipped === 'offline') announce('No signal. Everything is saved on this phone.');
+}
+
+onSyncStatus((s) => {
+  state.sync = { syncing: s.state === 'syncing', lastError: s.state === 'error' ? s.error : null };
+  if (state.user) screens.refreshBanner(state.user, state.sync);
+  if (s.state === 'done') {
+    announce('Sync finished.');
+    // Statuses may have changed; redraw Home or the open entry, but never
+    // the form (it would lose what's being typed).
+    const { name } = parseHash();
+    if (state.unlocked && (name === 'home' || (name === 'entry' && parseHash().params[1] !== 'edit'))) route();
+  }
+});
+
+function updateNet() {
+  // Words, not just a coloured dot.
+  document.getElementById('net').textContent = navigator.onLine ? 'Online' : 'No signal';
+  if (state.user) screens.refreshBanner(state.user, state.sync);
+}
+window.addEventListener('online', () => { updateNet(); runSync('online'); });
+window.addEventListener('offline', updateNet);
+
+// ---------------------------------------------------------------------------
+// Boot
+// ---------------------------------------------------------------------------
+async function boot() {
+  updateNet();
+  registerServiceWorker().catch((err) => console.warn('Service worker not registered:', err));
+  // Without this, Chrome may clear IndexedDB when the phone runs low on
+  // space, which would delete unsynced entries (plan §3.1).
+  navigator.storage?.persist?.().catch(() => {});
+  await store.deviceId();
+
+  startIdleTimer(() => { if (state.unlocked) lock(); });
+
+  const uid = await store.currentUserId();
+  const user = uid ? await store.getUser(uid) : null;
+  await startAs(user);
+}
+
+boot().catch((err) => {
+  console.error(err);
+  render(h('h1', {}, 'The app could not start'), h('p', {}, err.message), h('button', { type: 'button', onclick: () => location.reload() }, 'Try again'));
+});
+
+// Keep go() reachable for links built in other modules.
+export { go };
