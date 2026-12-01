@@ -22,6 +22,10 @@ test('records all 4 entry types offline and keeps them after the app is closed',
     if (msg.type() === 'error') problems.push(`console: ${msg.text()}`);
   });
 
+  // No web fonts in the field app (plan §2): fail on any font request.
+  const fontRequests = [];
+  page.on('request', (r) => { if (r.resourceType() === 'font' || r.url().includes('/fonts/')) fontRequests.push(r.url()); });
+
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ latitude: -9.4319, longitude: 159.9556, accuracy: 12 });
 
@@ -48,6 +52,11 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   // The service worker must control the page before we go offline,
   // otherwise the reload in step 4 has nothing to serve it.
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+
+  // 48px targets (plan §4) on Ash's srca-button with the phone override.
+  const small = await page.evaluate(() => [...document.querySelectorAll('button, a.srca-button')]
+    .filter((b) => b.offsetParent && b.getBoundingClientRect().height < 48).map((b) => b.textContent));
+  expect(small).toEqual([]);
 
   // ---------- 2. airplane mode ----------
   await context.setOffline(true);
@@ -164,4 +173,5 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   await expect(page.getByText('People: Mere Tagini')).toBeVisible();
 
   expect(problems).toEqual([]);
+  expect(fontRequests).toEqual([]);
 });

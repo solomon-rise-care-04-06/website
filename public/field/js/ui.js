@@ -62,7 +62,7 @@ let toastTimer;
 export function toast(message, action) {
   const el = document.getElementById('toast');
   clearTimeout(toastTimer);
-  el.replaceChildren(h('span', {}, message), action ? h('button', { type: 'button', onclick: action.onClick }, action.label) : null);
+  el.replaceChildren(h('span', {}, message), action ? h('button', { type: 'button', class: 'srca-button', onclick: action.onClick }, action.label) : null);
   el.hidden = false;
   announce(message);
   // Toasts with an action stay until used (no timeout that loses something,
@@ -78,18 +78,22 @@ export function field({ id, label, hint, input }) {
   const errId = `${id}-error`;
   input.id = id;
   input.setAttribute('aria-describedby', [hintId, errId].filter(Boolean).join(' '));
-  return h('div', { class: 'field' },
-    h('label', { for: id }, label),
-    hint ? h('span', { class: 'hint', id: hintId }, hint) : null,
+  // Ash's shared form classes (components.css). Radio groups (fieldsets)
+  // and checkboxes keep their own look; text inputs, selects and textareas
+  // get srca-control.
+  if (!['checkbox', 'radio'].includes(input.type) && input.tagName !== 'FIELDSET') input.classList.add('srca-control');
+  return h('div', { class: 'field srca-field' },
+    h('label', { for: id, class: 'srca-label' }, label),
+    hint ? h('span', { class: 'srca-help', id: hintId }, hint) : null,
     input,
-    h('p', { class: 'error', id: errId }));
+    h('p', { class: 'srca-error', id: errId }));
 }
 
 // Show validation errors next to their fields and move focus to the first
 // broken one. errors = { fieldId: 'message' }.
 export function showErrors(container, errors) {
   container.querySelectorAll('[aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid'));
-  container.querySelectorAll('.error').forEach((el) => { el.textContent = ''; });
+  container.querySelectorAll('.srca-error').forEach((el) => { el.textContent = ''; });
   let first = null;
   for (const [id, message] of Object.entries(errors)) {
     const input = container.querySelector(`#${CSS.escape(id)}`);
@@ -125,8 +129,8 @@ export function confirmDialog(message, { yes = 'Yes, it’s right', no = 'Let me
       h('h2', { id: 'confirm-title' }, title),
       h('p', {}, message),
       h('div', { class: 'row' },
-        h('button', { type: 'button', onclick: () => done(true) }, yes),
-        h('button', { type: 'button', class: 'secondary', onclick: () => done(false) }, no)));
+        h('button', { type: 'button', class: 'srca-button', onclick: () => done(true) }, yes),
+        h('button', { type: 'button', class: 'srca-button srca-button--secondary', onclick: () => done(false) }, no)));
     dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(false); });
     document.body.append(dlg);
     dlg.showModal();

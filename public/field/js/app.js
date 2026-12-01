@@ -202,7 +202,7 @@ async function boot() {
 
 boot().catch((err) => {
   console.error(err);
-  render(h('h1', {}, 'The app could not start'), h('p', {}, err.message), h('button', { type: 'button', onclick: () => location.reload() }, 'Try again'));
+  render(h('h1', {}, 'The app could not start'), h('p', {}, err.message), h('button', { type: 'button', class: 'srca-button', onclick: () => location.reload() }, 'Try again'));
 });
 
 // Keep go() reachable for links built in other modules.

@@ -55,10 +55,6 @@ p { margin: var(--space-2) 0; }
   outline-offset: var(--focus-offset);
 }
 
-.visually-hidden {
-  position: absolute !important; width: 1px; height: 1px; overflow: hidden;
-  clip: rect(0 0 0 0); white-space: nowrap;
-}
 .skip-link { position: absolute; left: -999px; top: 0; }
 .skip-link:focus { left: var(--space-2); top: var(--space-2); z-index: 50; background: var(--white); padding: var(--space-3); }
 
@@ -72,52 +68,39 @@ p { margin: var(--space-2) 0; }
 .brand { font-weight: 700; }
 .net { font-size: 0.9375rem; }
 
-/* ---------- buttons: white on hunter, navy on hover/focus (plan §2) ---------- */
-button, .button {
-  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
-  min-height: var(--tap); min-width: var(--tap);
-  padding: var(--space-2) var(--space-4);
-  font: inherit; font-weight: 600; text-decoration: none;
-  color: var(--white); background: var(--hunter);
-  border: 2px solid var(--hunter); border-radius: var(--radius);
-  cursor: pointer;
-}
-button:hover, .button:hover, button:focus-visible, .button:focus-visible {
-  color: var(--white); background: var(--navy); border-color: var(--navy);
-}
-button.secondary, .button.secondary { color: var(--hunter); background: var(--white); }
-button.secondary:hover, button.secondary:focus-visible,
-.button.secondary:hover, .button.secondary:focus-visible { color: var(--white); background: var(--navy); }
+/* ---------- phone overrides on Ash's shared components ----------
+   Base looks come from components.css (srca-button, srca-control,
+   srca-label, srca-help, srca-error, srca-card, srca-badge). Only what a
+   phone in the field needs differently is here. */
+
+/* Buttons: 48px targets, and navy on keyboard focus as well as hover
+   (plan §2; Ash's shared button only changes on hover). */
+.srca-button { min-block-size: var(--tap); min-inline-size: var(--tap); gap: var(--space-2); font-weight: 600; }
+.srca-button:focus-visible:not(:disabled) { background: var(--navy); color: var(--white); box-shadow: none; }
+a.srca-button { text-decoration: none; }
+/* Text-style button (e.g. "Remove photo 1"): looks like a link, still 48px tall. */
 button.link {
-  background: none; border: none; color: var(--hunter); text-decoration: underline;
-  padding: var(--space-2) var(--space-1); font-weight: 600;
+  background: none; border: none; padding: var(--space-2) var(--space-1);
+  min-block-size: var(--tap); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer;
 }
-button.link:hover, button.link:focus-visible { color: var(--navy); background: none; }
-button[disabled] { opacity: 0.55; cursor: not-allowed; }
-.big { width: 100%; min-height: var(--tabs-h); font-size: 1.25rem; }
+.big { inline-size: 100%; min-block-size: var(--tabs-h); font-size: 1.25rem; }
 .row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; margin: var(--space-3) 0; }
 .stack > * + * { margin-top: var(--space-3); }
 
-/* ---------- forms ---------- */
-label, legend { display: block; font-weight: 600; margin: 0 0 var(--space-1); }
-.field { margin: var(--space-4) 0; }
-.hint { display: block; font-size: 0.9375rem; color: var(--navy); margin-bottom: var(--space-1); }
-input[type=text], input[type=email], input[type=password], input[type=number],
-input[type=date], input[type=month], input[type=search], select, textarea {
-  width: 100%; min-height: var(--tap);
-  padding: var(--space-2) var(--space-3);
-  font: inherit; color: var(--navy); background: var(--white);
-  border: 2px solid var(--border-control); border-radius: var(--radius);
-}
-textarea { min-height: calc(var(--space-6) * 3); }
-input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true] { border-color: var(--error); border-width: 3px; }
+/* Forms: 48px controls (Ash's are 44px), bold labels for outdoor glare,
+   and errors that also carry an icon so they never rely on colour alone. */
+.srca-field { margin-block: var(--space-4); gap: var(--space-1); }
+.srca-label, legend { display: block; font-weight: 600; }
+.srca-help { display: block; }
+.srca-control { min-block-size: var(--tap); border-width: 2px; }
+.srca-control[aria-invalid=true] { border-width: 3px; }
 fieldset { border: 2px solid var(--border-control); border-radius: var(--radius); padding: var(--space-3) var(--space-4); margin: var(--space-4) 0; }
 .choice { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap); font-weight: 400; }
 .choice input { width: var(--space-5); height: var(--space-5); margin: 0; accent-color: var(--hunter); }
-.error { color: var(--error); font-weight: 600; margin: var(--space-1) 0 0; }
-.error::before { content: "⚠ "; }
-.error:empty { display: none; }
-.readonly { padding: var(--space-2) 0; font-weight: 600; }
+.srca-error { font-weight: 600; }
+.srca-error::before { content: "⚠ "; }
+.srca-error:empty { display: none; }
+.readonly { padding: var(--space-2) 0; font-weight: 600; margin: 0; }
 
 /* Entry-type switcher: real radio buttons styled as big tiles, so keyboard
    and TalkBack treat them as one choice group. */
@@ -134,10 +117,7 @@ fieldset { border: 2px solid var(--border-control); border-radius: var(--radius)
 .types label:has(input:focus-visible) { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 
 /* ---------- cards, banners, pills ---------- */
-.card {
-  background: var(--white); border: 1px solid var(--border-subtle); border-radius: var(--radius);
-  padding: var(--space-3) var(--space-4); margin: var(--space-3) 0;
-}
+.srca-card { padding: var(--space-3) var(--space-4); margin: var(--space-3) 0; }
 .banner {
   display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: space-between;
   background: var(--white); border-left: var(--space-2) solid var(--hunter); border-radius: var(--radius);
@@ -155,23 +135,22 @@ fieldset { border: 2px solid var(--border-control); border-radius: var(--radius)
 .entry-list a:hover { border-color: var(--hunter); }
 .entry-list .meta { font-size: 0.9375rem; }
 /* Status pills: text + icon in the markup, colour is only a third cue. */
-.pill {
-  display: inline-block; white-space: nowrap; font-size: 0.875rem; font-weight: 600;
-  padding: var(--space-1) var(--space-3); border-radius: 999px; border: 2px solid currentColor;
-}
-.pill.local { color: var(--navy); }
-.pill.sent { color: var(--hunter); }
-.pill.approved { color: var(--white); background: var(--hunter); border-color: var(--hunter); }
-.pill.rejected { color: var(--error); }
-.pill.conflict { color: var(--navy); background: var(--jasmine); border-color: var(--jasmine); }
+/* Status pills: srca-badge base with Ash's status colours. Text + icon in
+   the markup; colour is only a third cue. */
+.pill { white-space: nowrap; font-weight: 600; border: 2px solid currentColor; }
+.pill.local { color: var(--navy); background: var(--white); }
+.pill.sent { color: var(--navy); background: var(--status-started-bg); }
+.pill.approved { color: var(--hunter); background: var(--status-complete-bg); }
+.pill.rejected { color: var(--error); background: var(--error-bg); }
+.pill.conflict { color: var(--status-progress-text); background: var(--status-progress-bg); }
 .badge {
   display: inline-block; min-width: var(--space-5); height: var(--space-5); margin-left: var(--space-1);
-  border-radius: 999px; background: var(--jasmine); color: var(--navy);
+  border-radius: var(--radius-pill); background: var(--jasmine); color: var(--navy);
   font-size: 0.75rem; font-weight: 700; line-height: var(--space-5); text-align: center;
 }
 .chip {
   display: inline-flex; align-items: center; gap: var(--space-2); min-height: calc(var(--space-6) + var(--space-2));
-  padding: var(--space-2) var(--space-3); border-radius: 999px; background: var(--white);
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius-pill); background: var(--white);
   border: 2px solid var(--border-control); font-weight: 600;
 }
 
