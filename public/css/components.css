@@ -1,0 +1,101 @@
+/* Shared opt-in components. Load tokens.css first. No fonts are downloaded by
+   this file. These classes do not change existing pages until added to markup.
+   Use real HTML elements and labels; CSS alone does not implement interactions. */
+
+.srca-component:focus-visible, .srca-component :focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* The current public website uses small rounded corners, green at rest and
+   navy on hover. Its home-screen uppercase lettering is page-specific. */
+.srca-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--button-height);
+  padding: var(--space-3) var(--space-5);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--hunter);
+  color: var(--white);
+  font: inherit;
+  font-size: var(--text-button);
+  font-weight: var(--font-weight-body);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.srca-button:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--navy); color: var(--white); }
+.srca-button:focus-visible, .srca-control:focus-visible, .srca-checkbox:focus-visible {
+  outline: var(--focus-ring); outline-offset: var(--focus-offset);
+}
+.srca-button:disabled, .srca-button[aria-disabled='true'] {
+  background: var(--disabled-bg); color: var(--disabled-text); cursor: not-allowed;
+}
+/* Prevent activation in JavaScript when aria-disabled is used on a link. */
+.srca-button--secondary { background: transparent; color: var(--hunter); box-shadow: inset 0 0 0 2px var(--hunter); }
+.srca-button--secondary:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--navy); color: var(--white); box-shadow: none; }
+
+.srca-card {
+  padding: var(--space-5);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--white);
+  color: var(--navy);
+}
+.srca-card a { color: var(--hunter); }
+.srca-card a:hover { color: var(--navy); }
+
+.srca-field { display: grid; gap: var(--space-2); margin-block-end: var(--space-5); }
+.srca-label { color: var(--navy); font-weight: var(--font-weight-body); }
+.srca-control {
+  box-sizing: border-box;
+  inline-size: 100%; min-block-size: var(--control-height);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius);
+  background: var(--white); color: var(--navy); font: inherit;
+}
+.srca-control[aria-invalid='true'] { border-color: var(--error); }
+.srca-help, .srca-error { margin: 0; font-size: var(--text-small); }
+.srca-help { color: var(--navy); }
+.srca-error { color: var(--error); }
+/* Checked square intentionally follows the requested solid navy design. */
+.srca-checkbox {
+  appearance: none; inline-size: 1.125rem; block-size: 1.125rem;
+  margin: 0; border: 1px solid var(--navy); border-radius: var(--radius);
+  background: var(--white); vertical-align: middle; cursor: pointer;
+}
+.srca-checkbox:checked { background: var(--navy); }
+.srca-checkbox:disabled { cursor: not-allowed; opacity: .55; }
+@media (forced-colors: active) { .srca-checkbox { appearance: auto; } }
+
+.srca-table-wrap { overflow-x: auto; border: 1px solid var(--border-subtle); border-radius: var(--radius-card); }
+.srca-table { width: 100%; border-collapse: collapse; background: var(--white); color: var(--navy); text-align: left; }
+.srca-table :is(th, td) { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border-subtle); }
+.srca-table thead th { background: var(--sage); color: var(--table-heading-text); font-weight: var(--font-weight-body); }
+.srca-table tbody tr { background: var(--white); }
+.srca-table tbody tr:last-child :is(th, td) { border-bottom: 0; }
+
+.srca-badge { display: inline-flex; padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); font-size: var(--text-small); }
+.srca-badge--started { background: var(--status-started-bg); color: var(--navy); }
+.srca-badge--progress { background: var(--status-progress-bg); color: var(--status-progress-text); }
+.srca-badge--complete { background: var(--status-complete-bg); color: var(--hunter); }
+
+/* Reusable link and circular chevron treatments. Add an accessible name to
+   icon-only buttons; the circle and its chevron use the same currentColor. */
+.srca-link { color: var(--hunter); text-underline-offset: .2em; }
+.srca-link:hover { color: var(--navy); }
+.srca-link:focus-visible, .srca-icon-button:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.srca-icon-button { display: inline-grid; place-items: center; inline-size: var(--control-height); block-size: var(--control-height); padding: 0; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--hunter); cursor: pointer; }
+.srca-icon-button:hover { color: var(--navy); }
+.srca-chevron { display: inline-grid; place-items: center; inline-size: 2rem; block-size: 2rem; border: 1px solid currentColor; border-radius: var(--radius-pill); }
+.srca-chevron::before { content: ''; inline-size: .4rem; block-size: .4rem; border-top: 1.5px solid currentColor; border-right: 1.5px solid currentColor; transform: translateX(-.05rem) rotate(45deg); }
+.srca-chevron--previous::before { transform: translateX(.05rem) rotate(-135deg); }
+.srca-image-arch { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 50% 50% 0 0 / 40% 40% 0 0; }
+.srca-notice { padding: var(--space-4); border-inline-start: 4px solid var(--hunter); background: var(--success-bg); color: var(--navy); }
+.srca-notice--error { border-color: var(--error); background: var(--error-bg); }
+.srca-empty { padding: var(--space-6); text-align: center; border: 1px solid var(--border-subtle); border-radius: var(--radius-card); background: var(--white); color: var(--navy); }
+/* Chart libraries should use --navy, --blue and --pale-blue. Label values or
+   provide patterns as well as color; pale blue is low contrast on white. */

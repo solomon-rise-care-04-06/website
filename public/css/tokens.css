@@ -1,0 +1,55 @@
+/* SR&C shared design tokens. Load before components.css. No fonts are loaded here. */
+:root {
+  --hunter: #215B33;
+  --navy: #102A43;
+  --cream: #FBFAF2;
+  --white: #FFFFFF;
+  --sage: #6A9773;
+  --jasmine: #FFD374;
+  --blue: #7AA9E2;
+  --pale-blue: #DCEBFA;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --radius: 0.25rem; /* Matches the existing website buttons. */
+  --radius-card: 0.75rem;
+  --radius-pill: 9999px;
+  --focus-ring: 2px solid var(--navy);
+  --focus-offset: 4px;
+
+  --font-family: 'Nunito Sans', system-ui, sans-serif;
+  --font-weight-logo: 250;
+  --font-weight-heading: 300;
+  --font-weight-body: 350;
+  --text-h1: 3rem;
+  --text-h2: 2.25rem;
+  --text-h3: 1.5rem;
+  --text-body: 1.125rem;
+  --text-small: 0.875rem;
+  --text-button: 1rem;
+  --leading-heading: 1.15;
+  --leading-body: 1.65;
+
+  /* Functional colors: labels and input outlines remain legible on white. */
+  --border-control: #526F5A;
+  --border-subtle: #D4E0D5;
+  --table-heading-text: #102A1B;
+  --error: #A12727;
+  --error-bg: #FFF1F0;
+  --success-bg: #E8F2E9;
+  --status-started-bg: var(--pale-blue);
+  --status-progress-bg: #FFF0C7;
+  --status-progress-text: #684400;
+  --status-complete-bg: #E1F3DA;
+  --disabled-bg: #DDE4DD;
+  --disabled-text: #4B5B4D;
+  --control-height: 2.75rem;
+  --button-height: 3.375rem;
+}
+@media (max-width: 40rem) {
+  :root { --text-h1: 2.25rem; --text-h2: 1.75rem; --text-h3: 1.375rem; --text-body: 1rem; }
+}
