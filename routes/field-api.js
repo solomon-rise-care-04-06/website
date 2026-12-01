@@ -12,6 +12,7 @@ const { query } = require('../db/pool');
 const { verifyPasswordAndTotp } = require('../lib/auth');
 const { createFieldSession, requireFieldUser, FIELD_ROLES } = require('../lib/field-auth');
 const { processSync } = require('../lib/sync');
+const { createStorage, keyFor } = require('../lib/storage');
 
 const router = express.Router();
 
@@ -216,6 +217,78 @@ router.post('/sync', async (req, res, next) => {
     if (err.status === 400) {
       return res.status(400).json({ error: 'The sync batch was not in the right shape.', code: 'validation', fields: err.fields });
     }
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Photos (plan §3.4). The phone calls upload-url, uploads the bytes straight
+// to S3 (or /field/local-upload), then calls confirm.
+// ---------------------------------------------------------------------------
+const storage = createStorage();
+
+// The photo, but only if it's on one of THIS agent's entries. Another
+// agent's photo looks exactly like a missing one (404), so ids can't be
+// probed.
+async function ownPhoto(req) {
+  const { photoId } = req.params;
+  if (!/^[0-9a-f-]{36}$/i.test(photoId)) return null;
+  const { rows: [p] } = await query(
+    `SELECT p.photo_id, p.upload_status FROM photo p JOIN field_entry e ON e.entry_id = p.entry_id
+      WHERE p.photo_id = $1 AND e.recorded_by = $2`,
+    [photoId, req.fieldUser.user_id]
+  );
+  return p || null;
+}
+
+router.post('/photos/:photoId/upload-url', async (req, res, next) => {
+  try {
+    const p = await ownPhoto(req);
+    if (!p) return res.status(404).json({ error: 'Photo not found. Sync the entry first.', code: 'not_found' });
+    // Already confirmed: no new URL, so a confirmed photo can't be replaced
+    // by a second upload. The phone just marks it done.
+    if (p.upload_status === 'uploaded') return res.json({ status: 'uploaded' });
+    res.json({ status: 'pending', upload: await storage.createUpload(p.photo_id) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/photos/:photoId/confirm', async (req, res, next) => {
+  try {
+    const p = await ownPhoto(req);
+    if (!p) return res.status(404).json({ error: 'Photo not found.', code: 'not_found' });
+    // The idempotency guard (Phase 0 finding): sharp re-encoding is not
+    // byte-identical, so a confirmed photo is never processed again.
+    if (p.upload_status === 'uploaded') return res.json({ status: 'uploaded', skipped: true });
+
+    let out;
+    try {
+      out = await storage.confirmPhoto(p.photo_id);
+    } catch (err) {
+      if (err.code !== 'NOT_AN_IMAGE') throw err;
+      await query(`UPDATE photo SET upload_status = 'failed' WHERE photo_id = $1`, [p.photo_id]);
+      return res.status(422).json({ error: 'That upload is not a photo.', code: 'not_image' });
+    }
+    if (!out) return res.status(409).json({ error: 'The photo has not been uploaded yet.', code: 'not_uploaded' });
+
+    // "AND upload_status <> 'uploaded'": if two confirms raced, only one
+    // counts in sync_log.
+    const upd = await query(
+      `UPDATE photo SET upload_status = 'uploaded', s3_key = $2, thumb_s3_key = $3,
+              width_px = $4, height_px = $5, file_bytes = $6
+        WHERE photo_id = $1 AND upload_status <> 'uploaded'`,
+      [p.photo_id, keyFor(p.photo_id, 'original'), keyFor(p.photo_id, 'thumb'), out.width, out.height, out.bytes]
+    );
+    if (upd.rowCount === 1) {
+      await query(
+        `UPDATE sync_log SET photos_confirmed = photos_confirmed + 1
+          WHERE sync_id = (SELECT MAX(sync_id) FROM sync_log WHERE session_id = $1)`,
+        [req.fieldUser.session_id]
+      );
+    }
+    res.json({ status: 'uploaded', width: out.width, height: out.height, bytes: out.bytes });
+  } catch (err) {
     next(err);
   }
 });

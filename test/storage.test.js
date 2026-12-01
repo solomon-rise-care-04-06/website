@@ -70,7 +70,11 @@ describe('local storage driver', () => {
 
   it('returns an upload target shaped like an S3 presigned POST', async () => {
     const target = await storage.createUpload(PHOTO_ID);
-    expect(target.url).toBe(`/field/api/photos/${PHOTO_ID}/local-upload`);
+    const url = new URL(target.url, 'http://x');
+    expect(url.pathname).toBe(`/field/local-upload/${PHOTO_ID}`);
+    // Signed for this photo only, like an S3 presigned POST.
+    expect(verifyLocalPhotoUrl(PHOTO_ID, 'upload', url.searchParams.get('exp'), url.searchParams.get('sig'))).toBe(true);
+    expect(verifyLocalPhotoUrl('00000000-0000-4000-8000-000000000000', 'upload', url.searchParams.get('exp'), url.searchParams.get('sig'))).toBe(false);
     expect(target.fields['Content-Type']).toBe('image/jpeg');
     expect(target.maxBytes).toBe(1.5 * 1024 * 1024);
   });

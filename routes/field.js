@@ -10,8 +10,9 @@
 //     in app.js BEFORE express.static so it covers the static files too
 //   * /field/api/*: the JSON API (routes/field-api.js)
 //   * /field/photos/...: signed local photo URLs (STORAGE_DRIVER=local only)
+//   * /field/local-upload/...: the local stand-in for S3's presigned POST
 const express = require('express');
-const { createStorage, verifyLocalPhotoUrl } = require('../lib/storage');
+const { createStorage, verifyLocalPhotoUrl, keyFor, MAX_UPLOAD_BYTES } = require('../lib/storage');
 
 const router = express.Router();
 
@@ -57,6 +58,56 @@ router.get('/photos/:photoId/:size', (req, res) => {
     if (err && !res.headersSent) res.sendStatus(404);
   });
 });
+
+// Local stand-in for the S3 presigned POST (STORAGE_DRIVER=local only). The
+// phone sends exactly what it would send to S3: a multipart form with the
+// fields from createUpload, then the file. Like S3, the signed URL is the
+// permission (no bearer token), and the size limit is enforced here.
+router.post('/local-upload/:photoId',
+  express.raw({ type: 'multipart/form-data', limit: MAX_UPLOAD_BYTES + 64 * 1024 }),
+  async (req, res, next) => {
+    try {
+      if ((process.env.STORAGE_DRIVER || 'local') !== 'local') return res.sendStatus(404);
+      const { photoId } = req.params;
+      if (!verifyLocalPhotoUrl(photoId, 'upload', req.query.exp, req.query.sig)) return res.sendStatus(403);
+      const form = parseMultipart(req);
+      if (!form || form.fields['Content-Type'] !== 'image/jpeg' || !form.file) return res.sendStatus(400);
+      if (form.file.length < 1 || form.file.length > MAX_UPLOAD_BYTES) return res.sendStatus(413);
+      await createStorage().putObject(keyFor(photoId, 'original'), form.file);
+      res.sendStatus(204); // S3 also answers 204 by default
+    } catch (err) {
+      next(err);
+    }
+  });
+
+// A deliberately small multipart/form-data reader for the one form above
+// (text fields, then one "file" part). Not a general parser: anything it
+// doesn't recognise returns null and the upload is refused. Only used with
+// the local driver; production uploads go straight to S3.
+// (Python equivalent: what cgi.FieldStorage / werkzeug does, cut down.)
+function parseMultipart(req) {
+  const m = /boundary=(?:"([^"]+)"|([^;]+))/i.exec(req.headers['content-type'] || '');
+  if (!m || !Buffer.isBuffer(req.body)) return null;
+  const delim = Buffer.from(`--${m[1] || m[2]}`);
+  const body = req.body;
+  const fields = {};
+  let file = null;
+  let pos = body.indexOf(delim);
+  while (pos !== -1) {
+    const start = pos + delim.length;
+    if (body.slice(start, start + 2).toString() === '--') break; // closing delimiter
+    const headerEnd = body.indexOf('\r\n\r\n', start);
+    const next = body.indexOf(delim, start);
+    if (headerEnd === -1 || next === -1) return null;
+    const headers = body.slice(start, headerEnd).toString('utf8');
+    const name = /name="([^"]*)"/i.exec(headers)?.[1];
+    const content = body.slice(headerEnd + 4, next - 2); // drop the \r\n before the next delimiter
+    if (name === 'file') file = content;
+    else if (name) fields[name] = content.toString('utf8');
+    pos = next;
+  }
+  return { fields, file };
+}
 
 module.exports = router;
 module.exports.securityHeaders = securityHeaders;
