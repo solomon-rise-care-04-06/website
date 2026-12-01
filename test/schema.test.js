@@ -56,6 +56,18 @@ describeDb('schema.sql setup flow', () => {
     expect(counts.rows[0]).toEqual({ p: 2, b: 2 });
   });
 
+  it('requires every business to belong to a project', async () => {
+    const linked = await query(
+      `SELECT b.slug, p.slug AS project FROM business b JOIN project p USING (project_id) ORDER BY b.slug`);
+    expect(linked.rows).toEqual([
+      { slug: 'test-bakery', project: 'test-market-vendors' },
+      { slug: 'test-sewing-group', project: 'test-market-vendors' },
+    ]);
+    await expect(query(
+      `INSERT INTO business (pillar_id, name, slug) VALUES (1, 'Orphan', 'orphan-biz')`
+    )).rejects.toThrow(/project_id/);
+  });
+
   it('writes one ai_call_log row per Coach call, including failures', async () => {
     await query(`DELETE FROM ai_call_log`);
 

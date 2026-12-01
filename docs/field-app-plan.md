@@ -80,6 +80,12 @@ coach question (queued) ──sync──▶   Bedrock (inline)  → coach_questi
   - `--blue: #7AA9E2` as an occasional accent
 
   Buttons are white text on hunter green, turning navy on hover or focus. The brand font is Nunito Sans, but the field app uses the phone's system font to save data. The logo, a compact icon version, goes in the manifest icons.
+- **Shared stylesheet (Ash).** Ash owns the team's shared CSS so tables, buttons, forms and cards look the same everywhere. Agreed split:
+  - `public/css/tokens.css`: CSS variables only (the colors above plus `--space-1…6`, `--radius`, `--focus-ring`), with no `@font-face`
+  - `public/css/components.css`: shared components built only from those variables
+  - `fonts.css`: Nunito Sans, loaded by the public site and admin only
+
+  The field app loads `tokens.css` and `components.css` plus its own `public/field/field.css` (48 px targets, bottom tab bar, phone layout), and the service worker precaches all three. The two admin pages use Ash's files unchanged. Until her files land, a temporary `tokens.css` with these variable names lets the field app be built; no colors or spacing are hard-coded anywhere.
 - **Server additions:** `@aws-sdk/client-s3`, `@aws-sdk/s3-presigned-post`, `@aws-sdk/client-bedrock-runtime`, `sharp`, and `zod` to check incoming sync payloads.
 - **Swappable drivers** so the whole thing runs on a laptop with no AWS:
   - `STORAGE_DRIVER=local|s3`: local writes photos to `./uploads/`
@@ -183,6 +189,7 @@ tests/
 | Exists, `version > base_version` (a reviewer edited it meanwhile) | Store incoming as `sync_conflict` type `same_entry` (both full JSON copies); **don't overwrite** | `conflict` |
 | New or updated `business_metrics`, and another non-rejected entry has the same `business_id` + `reporting_month` | Save this entry normally, then add `sync_conflict` type `same_business_month` pointing at the other entry | `accepted` + `conflict` flag |
 
+- When an entry has a `business_id`, the server sets `project_id` from `business.project_id` and ignores the project the phone sent, so an entry can never point at a business from a different project.
 - Consents are inserted with `ON CONFLICT (consent_id) DO NOTHING`. The field app never edits a consent; only an admin can withdraw one.
 - Coach questions: insert with `ON CONFLICT DO NOTHING`; answering is covered in §7.
 - Every call writes one `sync_log` row with all of its counts.
@@ -219,7 +226,7 @@ Everything follows the walkthrough mockup and its colors. All tap targets are at
    - **Recent entries** list, each with a status pill: *On this phone* · *Sent* · *Approved, now on the map* · *Needs fixing* (shows the reviewer's note) · *Reviewer is checking a conflict*.
    - A Coach badge when an answer has arrived (#14).
 4. **New entry** (one scrolling form; the type buttons at the top change the fields #5):
-   - **Place:** a searchable list of projects and businesses from `ref`. The pillar shows as read-only text, filled in automatically from the place.
+   - **Place:** one searchable list of projects and businesses from `ref`. Picking a business fills in its project (`business.project_id`), and picking a project leaves the business empty. The pillar shows as read-only text, filled in automatically from the place.
    - **Date:** today by default.
    - **Location chip:** GPS starts when the form opens, using `enableHighAccuracy: true`, a 30 s timeout and up to 5 minutes' cached position. It shows "Location ✓ ±12 m," and after 30 s falls back to "Using project location (approximate)" (#8). A Retry button is next to it.
    - **Fields by type:**
