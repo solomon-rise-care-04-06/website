@@ -9,6 +9,10 @@ One Node/Express app that serves three audiences from one deploy on AWS Elastic 
 | `/field` | Field staff in the Solomon Islands (offline PWA + AI mentor chat) | Michael (Ash) |
 | `db/`, `infra/`, AWS | Database and infrastructure | Frankie (Heidi) |
 
+## Branding
+
+Find the logo files, visual guides, and website CSS in the [SR&C branding hub](docs/INTEX-BRANDING/README.md).
+
 ## Run it locally
 
 ```bash
