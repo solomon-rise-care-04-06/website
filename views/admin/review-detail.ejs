@@ -1,0 +1,190 @@
+<%- include('field/head') %>
+<%
+  const e = entry;
+  const yesNo = (b) => (b ? 'yes' : 'no');
+  const fieldErr = (k) => errors[k] ? `err-${k}` : null;
+%>
+<main id="main" class="review-main">
+  <p><a class="srca-link" href="/admin/review?status=<%= e.review_status %>">Back to <%= e.review_status %> entries</a></p>
+  <h1><%= e.place %>: <%= entryTypes[e.entry_type] || e.entry_type %></h1>
+
+  <% if (message) { %>
+  <p class="srca-notice<%= message.type === 'error' ? ' srca-notice--error' : '' %>" role="<%= message.type === 'error' ? 'alert' : 'status' %>"><%= message.text %></p>
+  <% } %>
+
+  <section class="review-section" aria-labelledby="h-entry">
+    <h2 id="h-entry" class="srca-h3">Entry</h2>
+    <dl class="review-facts">
+      <dt>Status</dt>
+      <dd>
+        <%= e.review_status %>
+        <% if (e.reviewed_at) { %>(by <%= e.reviewer || 'unknown' %>, <%= fmtTime(e.reviewed_at) %>)<% } %>
+        <% if (e.review_status === 'approved' && e.feature_in_newsletter) { %>· featured in newsletter<% } %>
+      </dd>
+      <% if (e.review_note) { %><dt>Review note</dt><dd><%= e.review_note %></dd><% } %>
+      <dt>Flags</dt><dd><%- include('field/chips', { alerts: e.alerts, hasOpenConflict: e.has_open_conflict }) %></dd>
+      <dt>Place</dt><dd><%= e.place %></dd>
+      <dt>Agent</dt><dd><%= e.agent %></dd>
+      <dt>Entry date</dt><dd><%= e.entry_date %></dd>
+      <dt>Recorded</dt><dd><%= fmtTime(e.recorded_at) %> (phone clock, Honiara time)</dd>
+      <dt>Synced</dt><dd><%= fmtTime(e.synced_at) %></dd>
+      <dt>People served</dt><dd><%= fmtNum(e.people_served) %></dd>
+      <dt>Location</dt>
+      <dd>
+        <% if (e.location_source === 'project_default') { %>
+          No GPS: the agent used the place's own location.
+        <% } else if (e.latitude != null) { %>
+          <%= e.latitude.toFixed(5) %>, <%= e.longitude.toFixed(5) %>
+          <% if (e.gps_accuracy_m != null) { %>(accurate to about <%= fmtNum(e.gps_accuracy_m) %> m)<% } %>
+        <% } else { %>—<% } %>
+      </dd>
+      <dt>Distance from place</dt><dd><%= e.gps.label %></dd>
+      <dt>Note</dt><dd><%= e.note || '—' %></dd>
+      <dt>Version</dt><dd><%= e.version %><% if (e.updated_by_name) { %> (last edited by <%= e.updated_by_name %>, <%= fmtTime(e.updated_at) %>)<% } %></dd>
+    </dl>
+  </section>
+
+  <% if (metrics) { %>
+  <section class="review-section" aria-labelledby="h-metrics">
+    <h2 id="h-metrics" class="srca-h3">Business numbers for <%= metrics.reporting_month %></h2>
+    <div class="srca-table-wrap">
+      <table class="srca-table">
+        <caption>Amounts in Solomon Islands dollars (SBD).</caption>
+        <thead><tr><th scope="col">Measure</th><th scope="col" class="srca-numeric">Value</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Employees</th><td class="srca-numeric"><%= fmtNum(metrics.employee_count) %></td></tr>
+          <tr><th scope="row">Hours worked</th><td class="srca-numeric"><%= fmtNum(metrics.hours_worked) %></td></tr>
+          <tr><th scope="row">Revenue</th><td class="srca-numeric"><%= fmtNum(metrics.revenue_sbd) %></td></tr>
+          <tr><th scope="row">Cost of goods</th><td class="srca-numeric"><%= fmtNum(metrics.cogs_sbd) %></td></tr>
+          <tr><th scope="row">Wages</th><td class="srca-numeric"><%= fmtNum(metrics.wages_sbd) %></td></tr>
+          <tr><th scope="row">Other costs</th><td class="srca-numeric"><%= fmtNum(metrics.other_costs_sbd) %></td></tr>
+          <tr><th scope="row">Roadblocks <span class="review-internal">(internal only)</span></th><td><%= metrics.roadblocks || '—' %></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <% } %>
+
+  <% if (story) { %>
+  <section class="review-section" aria-labelledby="h-story">
+    <h2 id="h-story" class="srca-h3">Story</h2>
+    <h3 lang="<%= story.language === 'pis' ? 'pis' : 'en' %>"><%= story.title %></h3>
+    <p lang="<%= story.language === 'pis' ? 'pis' : 'en' %>"><%= story.body %></p>
+    <p class="srca-small">Consent from: <%= story.consents.length ? story.consents.map((c) => c.person_name + (c.withdrawn_at ? ' (withdrawn)' : '')).join(', ') : 'nobody named' %></p>
+  </section>
+  <% } %>
+
+  <section class="review-section" aria-labelledby="h-photos">
+    <h2 id="h-photos" class="srca-h3">Photos (<%= photos.length %>)</h2>
+    <% if (!photos.length) { %><p>No photos.</p><% } else { %>
+    <ul class="review-photos">
+      <% photos.forEach((p, i) => { %>
+      <li>
+        <figure>
+          <% if (p.url) { %>
+          <img src="<%= p.url %>" alt="<%= p.alt_text || `Photo ${i + 1} (the agent gave no description)` %>"
+               <% if (p.width_px && p.height_px) { %>width="<%= p.width_px %>" height="<%= p.height_px %>"<% } %> loading="lazy">
+          <% } else { %>
+          <p class="review-photo-missing"><%= p.upload_status === 'uploaded' ? 'Photo file not found in storage.' : 'Still uploading from the phone.' %></p>
+          <% } %>
+          <figcaption>
+            <p><%= p.alt_text || 'No description.' %><% if (p.is_withdrawn) { %> <strong>(withdrawn)</strong><% } %></p>
+            <% if (p.has_people && !p.consents.length) { %>
+            <p class="srca-notice srca-notice--error">No consent: will stay hidden from the public site.</p>
+            <% } else if (!p.has_people) { %>
+            <p class="srca-small">No people in this photo.</p>
+            <% } else { %>
+            <ul class="srca-list srca-small" aria-label="Consents for photo <%= i + 1 %>">
+              <% for (const c of p.consents) { %>
+              <li>
+                <%= c.person_name %><% if (c.is_minor) { %> (minor, guardian: <%= c.guardian_name || 'missing' %>)<% } %>.
+                Website: <%= yesNo(c.allow_website) %>. Newsletter: <%= yesNo(c.allow_newsletter) %>.
+                <% if (c.withdrawn_at) { %><strong>Withdrawn <%= fmtTime(c.withdrawn_at) %>.</strong><% } %>
+              </li>
+              <% } %>
+            </ul>
+            <% } %>
+          </figcaption>
+        </figure>
+      </li>
+      <% }) %>
+    </ul>
+    <% } %>
+  </section>
+
+  <% if (!canWrite) { %>
+  <p class="srca-notice">You have read-only access, so there are no review actions here.</p>
+  <% } else if (e.review_status === 'pending') { %>
+  <section class="review-section" aria-labelledby="h-actions">
+    <h2 id="h-actions" class="srca-h3">Decision</h2>
+    <div class="review-actions">
+      <form method="post" action="/admin/review/<%= e.entry_id %>/approve" aria-labelledby="h-approve">
+        <h3 id="h-approve">Approve</h3>
+        <% if (e.has_open_conflict) { %>
+        <p id="approve-blocked" class="srca-error">This entry has an open sync conflict. It can be approved once the conflict is resolved.</p>
+        <% } %>
+        <div class="review-inline-check">
+          <input class="srca-checkbox" type="checkbox" id="feature_in_newsletter" name="feature_in_newsletter">
+          <label class="srca-label" for="feature_in_newsletter">Feature in newsletter</label>
+        </div>
+        <button class="srca-button" type="submit"<% if (e.has_open_conflict) { %> disabled aria-describedby="approve-blocked"<% } %>>Approve</button>
+      </form>
+
+      <form method="post" action="/admin/review/<%= e.entry_id %>/reject" aria-labelledby="h-reject">
+        <h3 id="h-reject">Send back</h3>
+        <div class="srca-field">
+          <label class="srca-label" for="review_note">Note to the field agent (required)</label>
+          <p id="review_note-help" class="srca-help">Say what to fix. The agent sees this on their phone. Up to 300 characters.</p>
+          <textarea class="srca-control" id="review_note" name="review_note" required maxlength="300"
+                    aria-describedby="review_note-help<%= errors.review_note ? ' err-review_note' : '' %>"
+                    <% if (errors.review_note) { %>aria-invalid="true"<% } %>></textarea>
+          <% if (errors.review_note) { %><p id="err-review_note" class="srca-error"><%= errors.review_note %></p><% } %>
+        </div>
+        <button class="srca-button srca-button--secondary" type="submit">Reject</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="review-section review-edit" aria-labelledby="h-edit">
+    <h2 id="h-edit" class="srca-h3">Correct this entry</h2>
+    <p class="srca-help">Saving makes a new version (now <%= e.version %>). If the agent edits the old version on their phone, it shows up in Conflicts instead of overwriting your fix.</p>
+    <form method="post" action="/admin/review/<%= e.entry_id %>/edit" novalidate>
+      <input type="hidden" name="version" value="<%= form.version %>">
+      <div class="review-edit-grid">
+        <%
+          const inputs = [
+            ['entry_date', 'Entry date', 'date', {}],
+            ['people_served', 'People served', 'number', { min: 0, step: 1 }],
+          ];
+          if (metrics) inputs.push(
+            ['employee_count', 'Employees', 'number', { min: 0, step: 1 }],
+            ['hours_worked', 'Hours worked', 'number', { min: 0, step: 0.1 }],
+            ['revenue_sbd', 'Revenue (SBD)', 'number', { min: 0, step: 0.01 }],
+            ['cogs_sbd', 'Cost of goods (SBD)', 'number', { min: 0, step: 0.01 }],
+            ['wages_sbd', 'Wages (SBD)', 'number', { min: 0, step: 0.01 }],
+            ['other_costs_sbd', 'Other costs (SBD)', 'number', { min: 0, step: 0.01 }],
+          );
+        %>
+        <% for (const [name, label, type, attrs] of inputs) { %>
+        <div class="srca-field">
+          <label class="srca-label" for="edit-<%= name %>"><%= label %></label>
+          <input class="srca-control" id="edit-<%= name %>" name="<%= name %>" type="<%= type %>" value="<%= form[name] ?? '' %>"
+                 <% for (const [k, v] of Object.entries(attrs)) { %><%= k %>="<%= v %>" <% } %>
+                 <% if (type === 'number') { %>inputmode="decimal"<% } %>
+                 <% if (errors[name]) { %>aria-invalid="true" aria-describedby="<%= fieldErr(name) %>"<% } %>>
+          <% if (errors[name]) { %><p id="<%= fieldErr(name) %>" class="srca-error"><%= errors[name] %></p><% } %>
+        </div>
+        <% } %>
+      </div>
+      <div class="srca-field">
+        <label class="srca-label" for="edit-note">Note</label>
+        <textarea class="srca-control" id="edit-note" name="note" maxlength="4000"
+                  <% if (errors.note) { %>aria-invalid="true" aria-describedby="err-note"<% } %>><%= form.note ?? '' %></textarea>
+        <% if (errors.note) { %><p id="err-note" class="srca-error"><%= errors.note %></p><% } %>
+      </div>
+      <button class="srca-button" type="submit">Save changes</button>
+    </form>
+  </section>
+  <% } %>
+</main>
+<%- include('field/foot') %>

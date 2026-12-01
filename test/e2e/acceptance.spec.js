@@ -6,11 +6,13 @@
 //   5. DB: exactly 10 field_entry rows for this agent, every photo
 //      'uploaded', newest sync_log has entries_duplicate = 0
 //   6. a second sync (and a simulated "lost response" re-send) -> still 10
-//   7. until /admin/review exists (Phase 3): all 10 are in the DB's review
-//      queue (review_status = 'pending')
+//   7. an editor opens /admin/review: all 10 are listed in the Pending tab
+//      (signed in through test/helpers/staff-session.js until Heidi's
+//      /admin/login is built)
 const path = require('path');
 const { Client } = require('pg');
 const { test, expect } = require('@playwright/test');
+const { createStaffSession } = require('../helpers/staff-session');
 
 const FIX = path.join(__dirname, '..', 'fixtures');
 const PHOTO = path.join(FIX, 'photo-portrait-exif.jpg');
@@ -181,10 +183,25 @@ test('10 entries with photos made offline arrive exactly once', async ({ page, c
   const [retry] = await q(logsSql, [EMAIL]);
   expect(retry).toMatchObject({ entries_received: 10, entries_new: 0, entries_duplicate: 10 });
 
-  // ---------- 7. review queue (DB check until /admin/review in Phase 3) ----------
-  const queue = await q(`SELECT COUNT(*)::int AS n FROM field_entry fe JOIN app_user u ON u.user_id = fe.recorded_by
-                          WHERE u.email = $1 AND fe.review_status = 'pending'`, [EMAIL]);
-  expect(queue).toEqual([{ n: 10 }]);
+  // ---------- 7. an editor sees all 10 in /admin/review ----------
+  const [editor] = await q(`SELECT user_id FROM app_user WHERE email = 'editor@example.org'`);
+  // Same secret as playwright.config.js webServer.env.SESSION_SECRET.
+  const staff = await createStaffSession(db, { id: editor.user_id, role: 'editor', mfaPassed: true }, 'e2e-only-secret');
+  await context.addCookies([{ name: staff.name, value: encodeURIComponent(staff.value), domain: 'localhost', path: '/',
+    httpOnly: true, sameSite: 'Lax' }]);
+  const admin = await context.newPage();
+  admin.on('pageerror', (err) => problems.push(`admin pageerror: ${err.message}`));
+  admin.on('console', (msg) => { if (msg.type() === 'error') problems.push(`admin console: ${msg.text()}`); });
+  const res = await admin.goto('/admin/review');
+  expect(res.status()).toBe(200);
+  await expect(admin.getByRole('heading', { level: 1, name: 'Review field entries' })).toBeVisible();
+  await expect(admin.getByRole('link', { name: /^Pending/ })).toHaveAttribute('aria-current', 'page');
+  const rows = admin.getByRole('table').locator('tbody tr').filter({ hasText: 'Acceptance Agent' });
+  await expect(rows).toHaveCount(10);
+  // Each row links to its detail page, which opens for the editor.
+  await rows.first().getByRole('link').click();
+  await expect(admin.getByRole('button', { name: 'Approve' })).toBeVisible();
+  await admin.close();
 
   expect(problems).toEqual([]);
 });

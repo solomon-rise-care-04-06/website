@@ -1,0 +1,23 @@
+<%# Shared head for Michael's admin pages (/admin/review, /admin/conflicts).
+    Uses Ash's shared stylesheet unchanged (tokens.css + components.css) plus
+    a few chip/layout rules in admin-field.css built only from her tokens.
+    Heidi's views/partials/head.ejs is left alone. %>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %> · SRCA staff</title>
+  <link rel="stylesheet" href="/css/fonts.css">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/admin-field.css">
+</head>
+<body class="srca-typography srca-component review-page">
+  <a class="review-skip srca-link" href="#main">Skip to content</a>
+  <header class="review-header">
+    <nav class="srca-nav" aria-label="Staff">
+      <a href="/admin">Dashboard</a>
+      <a href="/admin/review"<% if (locals.navCurrent !== 'conflicts') { %> aria-current="page"<% } %>>Review entries</a>
+    </nav>
+  </header>
