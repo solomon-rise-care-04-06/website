@@ -1,0 +1,22 @@
+<%- include('../partials/head') %>
+<main id="main">
+  <h1>Contact us</h1>
+  <!-- TODO: named contact person(s), full inquiry form per the field list in the brief -->
+  <form method="post" action="/inquiries">
+    <label for="inquiryType">Inquiry type</label>
+    <select id="inquiryType" name="inquiryType" required>
+      <% ['donor','funder','university','business','volunteer','other'].forEach(function (t) { %>
+        <option value="<%= t %>" <%= inquiryType === t ? 'selected' : '' %>><%= t %></option>
+      <% }) %>
+    </select>
+    <label for="name">Name</label>
+    <input id="name" name="name" required>
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" required>
+    <label for="message">Message</label>
+    <textarea id="message" name="message" required></textarea>
+    <label><input type="checkbox" name="consent" required> I agree to be contacted by SRCA</label>
+    <button type="submit">Send</button>
+  </form>
+</main>
+<%- include('../partials/foot') %>

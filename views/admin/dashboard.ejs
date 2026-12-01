@@ -1,0 +1,9 @@
+<%- include('../partials/head') %>
+<main id="main">
+  <h1>Dashboard</h1>
+  <p>Signed in as <%= user.role %>.</p>
+  <!-- TODO (IS 403: at least one meaningful metric): field activation + retention,
+       % of inquiries past the 5-day flag, supporter pipeline by status, results freshness -->
+  <form method="post" action="/admin/logout"><button type="submit">Log out</button></form>
+</main>
+<%- include('../partials/foot') %>

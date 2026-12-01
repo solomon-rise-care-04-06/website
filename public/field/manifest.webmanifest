@@ -1,0 +1,10 @@
+{
+  "name": "SRCA Field",
+  "short_name": "SRCA Field",
+  "start_url": "/field/",
+  "scope": "/field/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0b5d5b",
+  "icons": []
+}

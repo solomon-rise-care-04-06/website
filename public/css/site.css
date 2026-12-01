@@ -1,0 +1,17 @@
+/* Mobile-first base styles. Colors are placeholders until the brand is final;
+   keep text contrast at 4.5:1 or better (WCAG 2.2 AA). */
+:root {
+  --ink: #1b1f23;
+  --brand: #0b5d5b;
+  --bg: #ffffff;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; color: var(--ink); background: var(--bg); line-height: 1.5; }
+main { padding: 1rem; max-width: 60rem; margin: 0 auto; }
+label { display: block; margin-top: 0.75rem; font-weight: 600; }
+input, select, textarea { width: 100%; padding: 0.5rem; font: inherit; }
+button, .button { display: inline-block; margin-top: 1rem; padding: 0.6rem 1rem; background: var(--brand); color: #fff; border: 0; text-decoration: none; }
+:focus-visible { outline: 3px solid #f2a900; outline-offset: 2px; }
+.skip-link { position: absolute; left: -999px; }
+.skip-link:focus { left: 1rem; top: 1rem; background: #fff; padding: 0.5rem; }
+.site-footer { padding: 1rem; text-align: center; font-size: 0.9rem; }

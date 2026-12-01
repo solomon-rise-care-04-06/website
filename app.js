@@ -1,0 +1,89 @@
+// SRCA web app entry point.
+//
+// Why one Express app instead of three: the public site, the admin site and the
+// field app share one database, one login system and one deploy. On Elastic
+// Beanstalk that means one environment to pay for and one thing for SRCA to keep
+// running after handoff. Each audience gets its own route prefix:
+//   /       public site for donors, funders and partners
+//   /admin  staff site (login + MFA, CRM, review queue, dashboard)
+//   /field  offline-first PWA for field staff, with the AI mentor chat inside it
+
+require('dotenv').config();
+
+const path = require('path');
+const express = require('express');
+const helmet = require('helmet');
+const session = require('express-session');
+
+const { pool } = require('./db/pool');
+const requireHttps = require('./middleware/requireHttps');
+
+const app = express();
+
+// Beanstalk puts an Application Load Balancer in front of the app. Trusting the
+// first proxy lets req.secure and req.ip reflect the real client, which the HTTPS
+// redirect, secure cookies and rate limiting all depend on.
+app.set('trust proxy', 1);
+
+app.set('view engine', 'ejs');
+app.set('views', path.join(__dirname, 'views'));
+
+// helmet sets safe default security headers (part of our threat model).
+// The CSP is relaxed for the Leaflet map tiles; tighten it as pages are built.
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+        'img-src': ["'self'", 'data:', 'https://*.tile.openstreetmap.org'],
+      },
+    },
+  })
+);
+
+app.use(requireHttps);
+app.use(express.urlencoded({ extended: false }));
+app.use(express.json({ limit: '1mb' }));
+
+// Static files are cached for a day: field staff pay for every byte they download.
+app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1d' }));
+
+// Sessions live in Postgres (connect-pg-simple) so a logged-in user stays logged
+// in when Beanstalk routes them to a different instance in the other AZ. Without
+// a DATABASE_URL (local dev with no DB) we fall back to the in-memory store.
+const sessionOptions = {
+  secret: process.env.SESSION_SECRET || 'dev-only-change-me',
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 1000 * 60 * 60 * 8, // one workday
+  },
+};
+if (pool) {
+  const PgStore = require('connect-pg-simple')(session);
+  sessionOptions.store = new PgStore({ pool, createTableIfMissing: true });
+}
+app.use(session(sessionOptions));
+
+// Beanstalk's load balancer pings this to decide whether an instance is healthy.
+// It deliberately skips the database so a DB blip doesn't make the ALB kill
+// every instance at once.
+app.get('/healthz', (req, res) => res.status(200).send('ok'));
+
+app.use('/admin', require('./routes/admin'));
+app.use('/field', require('./routes/field'));
+app.use('/', require('./routes/public'));
+
+app.use((req, res) => res.status(404).render('public/404', { title: 'Page not found' }));
+
+// Export the app for tests; only listen when run directly (npm start).
+if (require.main === module) {
+  // Beanstalk's Node platform sends traffic to port 8080 by default.
+  const port = process.env.PORT || 8080;
+  app.listen(port, () => console.log(`SRCA app listening on port ${port}`));
+}
+
+module.exports = app;
