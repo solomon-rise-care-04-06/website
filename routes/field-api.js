@@ -120,7 +120,9 @@ router.get('/bootstrap', async (req, res, next) => {
     const { rows: [{ server_time }] } = await query(`SELECT now() AS server_time`);
 
     // Pillar comes from the place (3NF: it's not stored on the entry), so the
-    // phone gets the pillar name with each project and business.
+    // phone gets the pillar name with each project and business. Each
+    // business carries its project_id, so picking a business on the phone
+    // fills in the project without asking (plan §4).
     const projects = await query(
       `SELECT p.project_id, p.name, pl.name AS pillar, p.latitude::float AS latitude,
               p.longitude::float AS longitude, p.status
@@ -130,7 +132,7 @@ router.get('/bootstrap', async (req, res, next) => {
       [since]
     );
     const businesses = await query(
-      `SELECT b.business_id, b.name, pl.name AS pillar, b.latitude::float AS latitude,
+      `SELECT b.business_id, b.project_id, b.name, pl.name AS pillar, b.latitude::float AS latitude,
               b.longitude::float AS longitude, b.status
          FROM business b JOIN pillar pl ON pl.pillar_id = b.pillar_id
         WHERE ($1::timestamptz IS NULL OR b.updated_at > $1::timestamptz - ${OVERLAP})

@@ -98,6 +98,11 @@ describeDb('field sign-in and tokens', () => {
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
     expect(res.body.full).toBe(true);
+    // Each business carries its project, so the phone can fill it in.
+    const vendors = (await query(`SELECT project_id FROM project WHERE slug = 'test-market-vendors'`)).rows[0].project_id;
+    expect(res.body.businesses.map((b) => [b.name, b.project_id])).toEqual([
+      ['Test Bakery', vendors], ['Test Sewing Group', vendors],
+    ]);
     expect(res.body.projects.map((p) => [p.name, p.pillar])).toContainEqual(['Test School Literacy', 'Education']);
     expect(res.body.businesses).toHaveLength(2);
     const ids = res.body.entries.map((e) => e.entry_id);

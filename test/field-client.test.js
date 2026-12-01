@@ -15,7 +15,7 @@ describe('validateEntry', () => {
 
   it('needs a project and a date that is not in the future', () => {
     const e = validateEntry({ ...base, project_id: null, entry_date: '2026-12-02' }, opts);
-    expect(Object.keys(e).sort()).toEqual(['f-date', 'f-project']);
+    expect(Object.keys(e).sort()).toEqual(['f-date', 'f-place']);
   });
 
   it('requires a whole, non-negative total for people served (#6)', () => {
@@ -27,7 +27,7 @@ describe('validateEntry', () => {
 
   it('checks business numbers: business, month, no negatives', () => {
     const e = validateEntry({ ...base, entry_type: 'business_metrics', metrics: { reporting_month: '2027-01-01', revenue_sbd: -1 } }, opts);
-    expect(Object.keys(e).sort()).toEqual(['f-business', 'f-month', 'f-revenue_sbd']);
+    expect(Object.keys(e).sort()).toEqual(['f-month', 'f-place', 'f-revenue_sbd']);
   });
 
   it('asks "are you sure" above 1,000,000 SBD revenue, without blocking', () => {

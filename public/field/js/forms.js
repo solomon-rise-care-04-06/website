@@ -63,45 +63,54 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   const v = existing || {};
   const preType = existing?.entry_type || keep?.entry_type || 'visit';
 
-  // ---------- place pickers ----------
-  // Two pickers because of the schema: every entry needs a project
-  // (field_entry.project_id NOT NULL) and may also be about one business
-  // (business_id is optional, and a business isn't tied to one project).
-  const projectSelect = h('select', { required: true },
-    h('option', { value: '' }, 'Choose a project…'),
-    projects.map((p) => h('option', { value: p.project_id }, p.name)));
-  projectSelect.value = String(v.project_id || keep?.project_id || '');
-  const businessSelect = h('select', {},
-    h('option', { value: '' }, 'No business (project only)'),
-    businesses.map((b) => h('option', { value: b.business_id }, b.name)));
-  businessSelect.value = String(v.business_id || keep?.business_id || '');
+  // ---------- place: one searchable list ----------
+  // One <select> with two groups (Projects, Businesses). Option values are
+  // "p:<id>" or "b:<id>". Every business belongs to a project
+  // (business.project_id), so picking a business fills in the project, and
+  // picking a project leaves the business empty (plan §4). The server also
+  // re-derives project_id from the business (plan §3.3), so a stale list on
+  // the phone can't link an entry to the wrong project.
+  const projectById = new Map(projects.map((p) => [p.project_id, p]));
+  const placeSelect = h('select', { required: true },
+    h('option', { value: '' }, 'Choose a project or business…'),
+    h('optgroup', { label: 'Projects' }, projects.map((p) => h('option', { value: `p:${p.project_id}` }, p.name))),
+    h('optgroup', { label: 'Businesses' }, businesses.map((b) => {
+      const parent = projectById.get(b.project_id);
+      return h('option', { value: `b:${b.business_id}` }, parent ? `${b.name} (${parent.name})` : b.name);
+    })));
+  const startBiz = v.business_id || keep?.business_id;
+  const startProj = v.project_id || keep?.project_id;
+  placeSelect.value = startBiz ? `b:${startBiz}` : startProj ? `p:${startProj}` : '';
 
   // "Searchable": typing narrows the list. A native <select> stays the most
-  // accessible picker on Android (TalkBack, keyboard), so we filter its
-  // options rather than build a custom combobox.
+  // accessible picker on Android (TalkBack, keyboard), so we hide options
+  // that don't match rather than build a custom combobox. Like a list
+  // comprehension filter in Python, but toggling .hidden in place.
   const filterInput = h('input', {
-    type: 'search', placeholder: 'Type to narrow the lists', autocomplete: 'off',
+    type: 'search', placeholder: 'Type part of a name', autocomplete: 'off',
     oninput: () => {
       const q = filterInput.value.trim().toLowerCase();
-      for (const sel of [projectSelect, businessSelect]) {
-        [...sel.options].forEach((o, i) => { o.hidden = i > 0 && q !== '' && !o.textContent.toLowerCase().includes(q); });
+      for (const o of placeSelect.querySelectorAll('optgroup option')) {
+        o.hidden = q !== '' && !o.textContent.toLowerCase().includes(q);
       }
     },
   });
 
   const pillarText = h('p', { class: 'readonly', id: 'f-pillar' });
+  const projectText = h('p', { class: 'readonly', id: 'f-project' });
   const place = () => {
-    const b = businesses.find((x) => String(x.business_id) === businessSelect.value);
-    const p = projects.find((x) => String(x.project_id) === projectSelect.value);
+    const [kind, id] = placeSelect.value.split(':');
+    const b = kind === 'b' ? businesses.find((x) => String(x.business_id) === id) : undefined;
+    const p = kind === 'p' ? projectById.get(Number(id)) : b ? projectById.get(b.project_id) : undefined;
     return { b, p, best: b || p };
   };
   const updatePillar = () => {
-    const { best } = place();
+    const { b, p, best } = place();
     pillarText.textContent = best ? best.pillar : 'Chosen automatically from the place';
+    projectText.textContent = b ? (p ? p.name : 'Its project (sent with the next sync)') : p ? p.name : '—';
     updateLocationChip();
   };
-  projectSelect.addEventListener('change', updatePillar);
-  businessSelect.addEventListener('change', updatePillar);
+  placeSelect.addEventListener('change', updatePillar);
 
   // ---------- type switcher ----------
   const typeGroup = h('fieldset', { class: 'types', id: 'f-type', 'aria-describedby': 'f-type-error' },
@@ -304,8 +313,8 @@ export async function entryForm({ user, entryId = null, keep = null }) {
     typeGroup,
     h('p', { class: 'error', id: 'f-type-error' }),
     field({ id: 'f-filter', label: 'Find a place', input: filterInput }),
-    field({ id: 'f-project', label: 'Project', input: projectSelect }),
-    field({ id: 'f-business', label: 'Business (if this is about one)', input: businessSelect }),
+    field({ id: 'f-place', label: 'Project or business', hint: 'For business numbers, choose the business.', input: placeSelect }),
+    h('div', { class: 'field' }, h('span', { class: 'hint' }, 'Project'), projectText),
     h('div', { class: 'field' }, h('span', { class: 'hint' }, 'Pillar'), pillarText),
     field({ id: 'f-date', label: 'Date', input: dateInput }),
     chip,
@@ -337,7 +346,8 @@ export async function entryForm({ user, entryId = null, keep = null }) {
       entry_id: existing?.entry_id || crypto.randomUUID(),
       user_id: user.user_id,
       entry_type: type,
-      project_id: p ? p.project_id : null,
+      // A business's project comes from the business itself.
+      project_id: b ? b.project_id : p ? p.project_id : null,
       business_id: b ? b.business_id : null,
       entry_date: dateInput.value,
       people_served: ['visit', 'people_served'].includes(type) ? numOrNull(peopleInput.value) : null,
