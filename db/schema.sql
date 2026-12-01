@@ -1,8 +1,3 @@
--- SRCA database schema (IS 402).
--- Owner: Frankie. All schema changes go through Frankie so the ERD, the 3NF
--- Excel workbook and this script stay in sync.
--- Run: npm run db:init  (needs DATABASE_URL)
-
 -- =====================================================================
 -- db/schema.sql  —  SRCA database (Solomon Rise & Care Association)
 --
@@ -148,23 +143,6 @@ CREATE TABLE project (
     longitude              NUMERIC(9,6) CHECK (longitude BETWEEN -180 AND 180),
     start_date             DATE,
     status                 VARCHAR(12),
-    is_public              BOOLEAN NOT NULL DEFAULT true,
-    created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
--- business: business_id replaces Business Name.
-CREATE TABLE business (
-    business_id            SERIAL PRIMARY KEY,
-    pillar_id              SMALLINT NOT NULL REFERENCES pillar(pillar_id),
-    name                   VARCHAR(120) NOT NULL,
-    slug                   VARCHAR(120) NOT NULL UNIQUE,
-    what_it_does           VARCHAR(300),
-    province_id            SMALLINT REFERENCES province(province_id),
-    latitude               NUMERIC(9,6) CHECK (latitude BETWEEN -90 AND 90),
-    longitude              NUMERIC(9,6) CHECK (longitude BETWEEN -180 AND 180),
-    start_date             DATE,
-    status                 VARCHAR(16),
     is_public              BOOLEAN NOT NULL DEFAULT true,
     created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -328,45 +306,21 @@ CREATE TABLE playbook_card (
     updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- coach_question: Question ID kept as PK (UUID made on the phone, so offline questions cannot duplicate).
-CREATE TABLE coach_question (
-    question_id            UUID PRIMARY KEY,   -- made on the phone
-    asked_by               INT NOT NULL REFERENCES app_user(user_id),
-    business_id            INT REFERENCES business(business_id),
-    lang                   VARCHAR(3) NOT NULL DEFAULT 'en' CHECK (lang IN ('en', 'pis')),
-    question_text          TEXT NOT NULL,
-    answer_text            TEXT,
-    helpful                BOOLEAN,
-    asked_at               TIMESTAMPTZ NOT NULL,
-    answered_at            TIMESTAMPTZ,
-    seen_at                TIMESTAMPTZ
-);
-
--- field_entry: Entry ID kept as the PK (UUID made on the phone, so a retried sync cannot duplicate). Business metric columns moved to business_metric.
-CREATE TABLE field_entry (
-    entry_id               UUID PRIMARY KEY,   -- made on the phone, so a retried sync cannot duplicate
+-- business: business_id replaces Business Name. DESIGN: project_id links each business to the SRCA project that started it (a project can start many businesses).
+CREATE TABLE business (
+    business_id            SERIAL PRIMARY KEY,
     project_id             INT NOT NULL REFERENCES project(project_id),
-    business_id            INT REFERENCES business(business_id),
-    session_id             UUID REFERENCES field_session(session_id),
-    entry_type             VARCHAR(16) NOT NULL CHECK (entry_type IN ('visit', 'people_served', 'business_metrics', 'story')),
-    entry_date             DATE NOT NULL,
-    people_served          INT CHECK (people_served >= 0),
+    pillar_id              SMALLINT NOT NULL REFERENCES pillar(pillar_id),
+    name                   VARCHAR(120) NOT NULL,
+    slug                   VARCHAR(120) NOT NULL UNIQUE,
+    what_it_does           VARCHAR(300),
+    province_id            SMALLINT REFERENCES province(province_id),
     latitude               NUMERIC(9,6) CHECK (latitude BETWEEN -90 AND 90),
     longitude              NUMERIC(9,6) CHECK (longitude BETWEEN -180 AND 180),
-    location_source        VARCHAR(16) NOT NULL DEFAULT 'gps' CHECK (location_source IN ('gps', 'project_default')),
-    gps_accuracy_m         NUMERIC(6,1),
-    note                   TEXT,
-    recorded_by            INT NOT NULL REFERENCES app_user(user_id),
-    recorded_at            TIMESTAMPTZ NOT NULL,   -- phone time when saved
-    synced_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
-    review_status          VARCHAR(10) NOT NULL DEFAULT 'pending' CHECK (review_status IN ('pending', 'approved', 'rejected')),
-    reviewed_by            INT REFERENCES app_user(user_id),
-    reviewed_at            TIMESTAMPTZ,
-    review_note            VARCHAR(300),
-    feature_in_newsletter  BOOLEAN NOT NULL DEFAULT false,
-    updated_by             INT REFERENCES app_user(user_id),
-    version                INT NOT NULL DEFAULT 1 CHECK (version >= 1),
-    payload_sha256         CHAR(64),   -- retry after a lost response = duplicate, not conflict
+    start_date             DATE,
+    status                 VARCHAR(16),
+    is_public              BOOLEAN NOT NULL DEFAULT true,
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -463,11 +417,74 @@ CREATE TABLE playbook_card_text (
     PRIMARY KEY (card_id, lang)
 );
 
--- coach_question_card: Bridge table (which cards an answer used).
-CREATE TABLE coach_question_card (
-    question_id            UUID REFERENCES coach_question(question_id) ON DELETE CASCADE,
-    card_id                INT REFERENCES playbook_card(card_id),
-    PRIMARY KEY (question_id, card_id)
+-- field_entry: Entry ID kept as the PK (UUID made on the phone, so a retried sync cannot duplicate). Business metric columns moved to business_metric.
+CREATE TABLE field_entry (
+    entry_id               UUID PRIMARY KEY,   -- made on the phone, so a retried sync cannot duplicate
+    project_id             INT NOT NULL REFERENCES project(project_id),
+    business_id            INT REFERENCES business(business_id),
+    session_id             UUID REFERENCES field_session(session_id),
+    entry_type             VARCHAR(16) NOT NULL CHECK (entry_type IN ('visit', 'people_served', 'business_metrics', 'story')),
+    entry_date             DATE NOT NULL,
+    people_served          INT CHECK (people_served >= 0),
+    latitude               NUMERIC(9,6) CHECK (latitude BETWEEN -90 AND 90),
+    longitude              NUMERIC(9,6) CHECK (longitude BETWEEN -180 AND 180),
+    location_source        VARCHAR(16) NOT NULL DEFAULT 'gps' CHECK (location_source IN ('gps', 'project_default')),
+    gps_accuracy_m         NUMERIC(6,1),
+    note                   TEXT,
+    recorded_by            INT NOT NULL REFERENCES app_user(user_id),
+    recorded_at            TIMESTAMPTZ NOT NULL,   -- phone time when saved
+    synced_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
+    review_status          VARCHAR(10) NOT NULL DEFAULT 'pending' CHECK (review_status IN ('pending', 'approved', 'rejected')),
+    reviewed_by            INT REFERENCES app_user(user_id),
+    reviewed_at            TIMESTAMPTZ,
+    review_note            VARCHAR(300),
+    feature_in_newsletter  BOOLEAN NOT NULL DEFAULT false,
+    updated_by             INT REFERENCES app_user(user_id),
+    version                INT NOT NULL DEFAULT 1 CHECK (version >= 1),
+    payload_sha256         CHAR(64),   -- retry after a lost response = duplicate, not conflict
+    updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- coach_question: Question ID kept as PK (UUID made on the phone, so offline questions cannot duplicate).
+CREATE TABLE coach_question (
+    question_id            UUID PRIMARY KEY,   -- made on the phone
+    asked_by               INT NOT NULL REFERENCES app_user(user_id),
+    business_id            INT REFERENCES business(business_id),
+    lang                   VARCHAR(3) NOT NULL DEFAULT 'en' CHECK (lang IN ('en', 'pis')),
+    question_text          TEXT NOT NULL,
+    answer_text            TEXT,
+    helpful                BOOLEAN,
+    asked_at               TIMESTAMPTZ NOT NULL,
+    answered_at            TIMESTAMPTZ,
+    seen_at                TIMESTAMPTZ
+);
+
+-- inquiry_pillar: Bridge table (multi-select).
+CREATE TABLE inquiry_pillar (
+    inquiry_id             INT REFERENCES inquiry(inquiry_id) ON DELETE CASCADE,
+    pillar_id              SMALLINT REFERENCES pillar(pillar_id),
+    PRIMARY KEY (inquiry_id, pillar_id)
+);
+
+-- inquiry_support_type: Bridge table (multi-select).
+CREATE TABLE inquiry_support_type (
+    inquiry_id             INT REFERENCES inquiry(inquiry_id) ON DELETE CASCADE,
+    support_type_id        SMALLINT REFERENCES support_type(support_type_id),
+    PRIMARY KEY (inquiry_id, support_type_id)
+);
+
+-- ai_triage: Shares inquiry's key: inquiry_id is both PK and FK (one triage per inquiry), so no extra ID is needed.
+CREATE TABLE ai_triage (
+    inquiry_id             INT PRIMARY KEY REFERENCES inquiry(inquiry_id) ON DELETE CASCADE,
+    model_id               VARCHAR(80) NOT NULL,
+    suggested_type         VARCHAR(16),
+    suggested_pillar_id    SMALLINT REFERENCES pillar(pillar_id),
+    suggested_value        VARCHAR(6) CHECK (suggested_value IN ('high', 'medium', 'low')),
+    suggested_owner_id     INT REFERENCES app_user(user_id),
+    spam_flag              BOOLEAN NOT NULL DEFAULT false,
+    confidence             NUMERIC(3,2) CHECK (confidence BETWEEN 0 AND 1),
+    draft_reply            TEXT,
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 -- business_metric: DESIGN: subtype of field_entry (1:0..1). Only business_metrics entries have these columns, so splitting them out avoids mostly-empty columns.
@@ -533,6 +550,27 @@ CREATE TABLE story (
     updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- email_log: email_id replaces the weak natural key.
+CREATE TABLE email_log (
+    email_id               SERIAL PRIMARY KEY,
+    template               VARCHAR(16),
+    to_address             CITEXT NOT NULL,
+    contact_id             INT REFERENCES contact(contact_id),
+    entry_id               UUID REFERENCES field_entry(entry_id),
+    subject                VARCHAR(150),
+    inquiry_id             INT REFERENCES inquiry(inquiry_id),
+    newsletter_id          INT REFERENCES newsletter(newsletter_id),
+    sent_by                INT REFERENCES app_user(user_id),
+    body_text              TEXT,
+    ses_message_id         VARCHAR(100),
+    status                 VARCHAR(10) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'approved', 'sent', 'failed', 'bounced')),
+    ai_drafted             BOOLEAN NOT NULL DEFAULT false,
+    approved_by            INT REFERENCES app_user(user_id),
+    approved_at            TIMESTAMPTZ,
+    sent_at                TIMESTAMPTZ,
+    opened_at              TIMESTAMPTZ
+);
+
 -- entry_ai: Shares field_entry's key (1:0..1). Written only after an entry is approved. call_id links the AI call that produced it.
 CREATE TABLE entry_ai (
     entry_id               UUID PRIMARY KEY REFERENCES field_entry(entry_id) ON DELETE CASCADE,
@@ -541,6 +579,13 @@ CREATE TABLE entry_ai (
     model_id               VARCHAR(80) NOT NULL,
     call_id                BIGINT REFERENCES ai_call_log(call_id),
     created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- newsletter_source: Bridge table.
+CREATE TABLE newsletter_source (
+    newsletter_id          INT REFERENCES newsletter(newsletter_id) ON DELETE CASCADE,
+    entry_id               UUID REFERENCES field_entry(entry_id),
+    PRIMARY KEY (newsletter_id, entry_id)
 );
 
 -- ai_job: job_id replaces (Type, Created At). Typed FKs (entry, question, newsletter) instead of one text entity_id, so the database enforces that the target exists. CHECK: at most one is set.
@@ -566,59 +611,20 @@ CREATE TABLE ai_job (
      OR (job_type = 'weekly_digest' AND num_nonnulls(entry_id, question_id, newsletter_id) = 0))
 );
 
--- newsletter_source: Bridge table.
-CREATE TABLE newsletter_source (
-    newsletter_id          INT REFERENCES newsletter(newsletter_id) ON DELETE CASCADE,
-    entry_id               UUID REFERENCES field_entry(entry_id),
-    PRIMARY KEY (newsletter_id, entry_id)
+-- coach_question_card: Bridge table (which cards an answer used).
+CREATE TABLE coach_question_card (
+    question_id            UUID REFERENCES coach_question(question_id) ON DELETE CASCADE,
+    card_id                INT REFERENCES playbook_card(card_id),
+    PRIMARY KEY (question_id, card_id)
 );
 
--- inquiry_pillar: Bridge table (multi-select).
-CREATE TABLE inquiry_pillar (
-    inquiry_id             INT REFERENCES inquiry(inquiry_id) ON DELETE CASCADE,
-    pillar_id              SMALLINT REFERENCES pillar(pillar_id),
-    PRIMARY KEY (inquiry_id, pillar_id)
-);
-
--- inquiry_support_type: Bridge table (multi-select).
-CREATE TABLE inquiry_support_type (
-    inquiry_id             INT REFERENCES inquiry(inquiry_id) ON DELETE CASCADE,
-    support_type_id        SMALLINT REFERENCES support_type(support_type_id),
-    PRIMARY KEY (inquiry_id, support_type_id)
-);
-
--- email_log: email_id replaces the weak natural key.
-CREATE TABLE email_log (
-    email_id               SERIAL PRIMARY KEY,
-    template               VARCHAR(16),
-    to_address             CITEXT NOT NULL,
-    contact_id             INT REFERENCES contact(contact_id),
-    entry_id               UUID REFERENCES field_entry(entry_id),
-    subject                VARCHAR(150),
-    inquiry_id             INT REFERENCES inquiry(inquiry_id),
-    newsletter_id          INT REFERENCES newsletter(newsletter_id),
-    sent_by                INT REFERENCES app_user(user_id),
-    body_text              TEXT,
-    ses_message_id         VARCHAR(100),
-    status                 VARCHAR(10) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'approved', 'sent', 'failed', 'bounced')),
-    ai_drafted             BOOLEAN NOT NULL DEFAULT false,
-    approved_by            INT REFERENCES app_user(user_id),
-    approved_at            TIMESTAMPTZ,
-    sent_at                TIMESTAMPTZ,
-    opened_at              TIMESTAMPTZ
-);
-
--- ai_triage: Shares inquiry's key: inquiry_id is both PK and FK (one triage per inquiry), so no extra ID is needed.
-CREATE TABLE ai_triage (
-    inquiry_id             INT PRIMARY KEY REFERENCES inquiry(inquiry_id) ON DELETE CASCADE,
-    model_id               VARCHAR(80) NOT NULL,
-    suggested_type         VARCHAR(16),
-    suggested_pillar_id    SMALLINT REFERENCES pillar(pillar_id),
-    suggested_value        VARCHAR(6) CHECK (suggested_value IN ('high', 'medium', 'low')),
-    suggested_owner_id     INT REFERENCES app_user(user_id),
-    spam_flag              BOOLEAN NOT NULL DEFAULT false,
-    confidence             NUMERIC(3,2) CHECK (confidence BETWEEN 0 AND 1),
-    draft_reply            TEXT,
+-- ai_override: override_id replaces the 4-part key; now points to ai_triage through inquiry_id.
+CREATE TABLE ai_override (
+    override_id            SERIAL PRIMARY KEY,
+    inquiry_id             INT NOT NULL REFERENCES ai_triage(inquiry_id) ON DELETE CASCADE,
+    field_name             VARCHAR(20) NOT NULL,
+    staff_value            VARCHAR(50),
+    staff_id               INT NOT NULL REFERENCES app_user(user_id),
     created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -641,16 +647,6 @@ CREATE TABLE entry_ai_tag (
     entry_id               UUID REFERENCES entry_ai(entry_id) ON DELETE CASCADE,
     tag                    VARCHAR(40),
     PRIMARY KEY (entry_id, tag)
-);
-
--- ai_override: override_id replaces the 4-part key; now points to ai_triage through inquiry_id.
-CREATE TABLE ai_override (
-    override_id            SERIAL PRIMARY KEY,
-    inquiry_id             INT NOT NULL REFERENCES ai_triage(inquiry_id) ON DELETE CASCADE,
-    field_name             VARCHAR(20) NOT NULL,
-    staff_value            VARCHAR(50),
-    staff_id               INT NOT NULL REFERENCES app_user(user_id),
-    created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 

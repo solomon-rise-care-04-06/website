@@ -23,10 +23,15 @@ INSERT INTO project (pillar_id, name, slug, province_id, latitude, longitude, st
 
 -- Two businesses; business_metrics entries point at these (and the
 -- same_business_month conflict test needs two entries on one of them).
-INSERT INTO business (pillar_id, name, slug, province_id, latitude, longitude, status) VALUES
-  ((SELECT pillar_id FROM pillar WHERE slug = 'jobs'),
+-- Every business belongs to the project that started it (business.project_id).
+-- Both sit under the jobs project, so a test can send an entry with
+-- project = school + business = bakery and check the server corrects it.
+INSERT INTO business (project_id, pillar_id, name, slug, province_id, latitude, longitude, status) VALUES
+  ((SELECT project_id FROM project WHERE slug = 'test-market-vendors'),
+   (SELECT pillar_id FROM pillar WHERE slug = 'jobs'),
    'Test Bakery', 'test-bakery',
    (SELECT province_id FROM province WHERE name = 'Honiara'), -9.431000, 159.955000, 'active'),
-  ((SELECT pillar_id FROM pillar WHERE slug = 'jobs'),
+  ((SELECT project_id FROM project WHERE slug = 'test-market-vendors'),
+   (SELECT pillar_id FROM pillar WHERE slug = 'jobs'),
    'Test Sewing Group', 'test-sewing-group',
    (SELECT province_id FROM province WHERE name = 'Malaita'), -8.772000, 160.702000, 'active');
