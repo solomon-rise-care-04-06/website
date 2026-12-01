@@ -44,7 +44,7 @@ describe('payload_sha256 canonicalizer (shared by phone and server)', () => {
     const photoId = uuid();
     const consentId = uuid();
     const entryRecord = {
-      entry_id: uuid(), user_id: 1, entry_type: 'business_metrics', project_id: 1, business_id: 2,
+      entry_id: uuid(), user_id: 1, entry_type: 'business_metrics', project_id: null, business_id: 2,
       entry_date: '2026-11-28', people_served: null, latitude: -9.43191, longitude: 159.955612,
       gps_accuracy_m: 12.5, location_source: 'gps', note: 'Good month ✓ — Pijin: “Hem i gud”', recorded_at: '2026-11-28T22:01:02.123Z',
       metrics: { reporting_month: '2026-11-01', employee_count: 6, hours_worked: 240.5, revenue_sbd: 5200.75,
@@ -95,7 +95,11 @@ describeDb('POST /field/api/sync', () => {
       entry_id: uuid(), entry_type: 'visit', project_id: ids.school, business_id: null, entry_date: '2026-11-20',
       people_served: 12, latitude: -9.4319, longitude: 159.9556, gps_accuracy_m: 10, location_source: 'gps',
       note: 'Reading circle', recorded_at: '2026-11-20T01:00:00.000Z', metrics: null, story: null,
-      photo_ids: photos.map((p) => p.photo_id), base_version: 0, ...overrides,
+      photo_ids: photos.map((p) => p.photo_id), base_version: 0,
+      // Like the phone: a business entry sends project_id: null, unless a
+      // test deliberately sends both.
+      ...(overrides.business_id && !('project_id' in overrides) ? { project_id: null } : {}),
+      ...overrides,
     };
     return toWireEntryWithHash(rec, photos);
   };
@@ -202,19 +206,45 @@ describeDb('POST /field/api/sync', () => {
     expect((await query(`SELECT note FROM field_entry WHERE entry_id = $1`, [e.entry_id])).rows[0].note).toBe('Reading circle');
   });
 
-  it('business -> project: the server takes project_id from the business, ignoring the phone', async () => {
-    // Phone says project = school, but the bakery belongs to market vendors.
-    const e = await makeEntry({ entry_type: 'business_metrics', project_id: ids.school, business_id: ids.bakery,
+  it('a business entry stores business_id only (project_id NULL); its project is read through the business', async () => {
+    const e = await makeEntry({ entry_type: 'business_metrics', business_id: ids.bakery,
       people_served: null, metrics: metrics({ reporting_month: '2026-06-01' }) });
+    expect(e.project_id).toBeNull(); // what the phone sends
     const res = await sync(agent.token, { entries: [e] });
     expect(res.body.results[0].status).toBe('accepted');
-    const row = (await query(`SELECT project_id, business_id FROM field_entry WHERE entry_id = $1`, [e.entry_id])).rows[0];
-    expect(row).toEqual({ project_id: ids.vendors, business_id: ids.bakery });
-    // A business with no project at all on the phone still works.
-    const e2 = await makeEntry({ project_id: null, business_id: ids.sewing });
-    const res2 = await sync(agent.token, { entries: [e2] });
-    expect(res2.body.results[0].status).toBe('accepted');
-    expect((await query(`SELECT project_id FROM field_entry WHERE entry_id = $1`, [e2.entry_id])).rows[0].project_id).toBe(ids.vendors);
+    const row = (await query(
+      `SELECT e.project_id, e.business_id, COALESCE(e.project_id, b.project_id) AS effective_project
+         FROM field_entry e LEFT JOIN business b ON b.business_id = e.business_id WHERE e.entry_id = $1`,
+      [e.entry_id])).rows[0];
+    expect(row).toEqual({ project_id: null, business_id: ids.bakery, effective_project: ids.vendors });
+  });
+
+  it('exactly one place per entry: both, neither, or metrics without a business are invalid (batch still saves)', async () => {
+    const good = await makeEntry();
+    const both = await makeEntry({ project_id: ids.school, business_id: ids.bakery });
+    const neither = await makeEntry({ project_id: null, business_id: null });
+    const metricsNoBiz = await makeEntry({ entry_type: 'business_metrics', people_served: null, metrics: metrics() });
+    const res = await sync(agent.token, { entries: [both, good, neither, metricsNoBiz] });
+    expect(res.status).toBe(200);
+    expect(res.body.results.map((r) => r.status)).toEqual(['invalid', 'accepted', 'invalid', 'invalid']);
+    expect(res.body.results[0].errors[0].field).toBe('project_id');
+    expect(res.body.results[3].errors.map((x) => x.field)).toContain('business_id');
+    const n = await rowCount(`SELECT COUNT(*)::int AS n FROM field_entry WHERE entry_id = ANY($1)`,
+      [[both, neither, metricsNoBiz].map((x) => x.entry_id)]);
+    expect(n).toBe(0);
+  });
+
+  it('a business entry retried after a lost response is still "duplicate" (project_id: null hashes the same)', async () => {
+    const e = await makeEntry({ business_id: ids.sewing, note: 'Sewing group visit' });
+    expect((await sync(agent.token, { entries: [e] })).body.results[0].status).toBe('accepted');
+    // The phone never heard back, so it re-sends; it now carries the
+    // version the bootstrap told it about.
+    const retry = { ...e, base_version: 1 };
+    const res = await sync(agent.token, { entries: [retry] });
+    expect(res.body.results[0]).toMatchObject({ status: 'duplicate', version: 1 });
+    // And the stored hash is exactly the phone's hash.
+    const stored = (await query(`SELECT payload_sha256 FROM field_entry WHERE entry_id = $1`, [e.entry_id])).rows[0].payload_sha256;
+    expect(stored).toBe(e.payload_sha256);
   });
 
   it('same_business_month: saves the entry, adds a conflict pointing at the other one', async () => {

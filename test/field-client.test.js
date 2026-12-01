@@ -15,6 +15,9 @@ describe('validateEntry', () => {
   });
 
   it('needs a project and a date that is not in the future', () => {
+    // Both set is as wrong as neither: an entry is about exactly one place.
+    expect(validateEntry({ ...base, business_id: 2 }, opts)['f-place']).toBeTruthy();
+    expect(validateEntry({ ...base, project_id: null, business_id: 2 }, opts)['f-place']).toBeUndefined();
     const e = validateEntry({ ...base, project_id: null, entry_date: '2026-12-02' }, opts);
     expect(Object.keys(e).sort()).toEqual(['f-date', 'f-place']);
   });
@@ -32,7 +35,7 @@ describe('validateEntry', () => {
   });
 
   it('asks "are you sure" above 1,000,000 SBD revenue, without blocking', () => {
-    const e = { ...base, entry_type: 'business_metrics', business_id: 1, metrics: { reporting_month: '2026-11-01', revenue_sbd: 1_500_000 } };
+    const e = { ...base, entry_type: 'business_metrics', project_id: null, business_id: 1, metrics: { reporting_month: '2026-11-01', revenue_sbd: 1_500_000 } };
     expect(validateEntry(e, opts)).toEqual({});
     expect(needsRevenueConfirm(e)).toBe(true);
   });

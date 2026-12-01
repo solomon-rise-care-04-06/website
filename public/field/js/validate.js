@@ -33,7 +33,8 @@ const isNonNegNumber = (v) => !isBlank(v) && Number.isFinite(Number(v)) && Numbe
 export function validateEntry(entry, { today = localToday(), photos = [] } = {}) {
   const errors = {};
   if (!ENTRY_TYPES[entry.entry_type]) errors['f-type'] = 'Choose what kind of entry this is.';
-  if (!entry.project_id) errors['f-place'] = 'Choose the project or business.';
+  // Exactly one place (schema CHECK entry_project_or_business).
+  if (!entry.project_id === !entry.business_id) errors['f-place'] = 'Choose one project or business.';
 
   if (isBlank(entry.entry_date)) errors['f-date'] = 'Enter the date.';
   else if (entry.entry_date > today) errors['f-date'] = 'The date can’t be in the future.';

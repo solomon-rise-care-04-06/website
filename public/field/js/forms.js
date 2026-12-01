@@ -65,11 +65,10 @@ export async function entryForm({ user, entryId = null, keep = null }) {
 
   // ---------- place: one searchable list ----------
   // One <select> with two groups (Projects, Businesses). Option values are
-  // "p:<id>" or "b:<id>". Every business belongs to a project
-  // (business.project_id), so picking a business fills in the project, and
-  // picking a project leaves the business empty (plan §4). The server also
-  // re-derives project_id from the business (plan §3.3), so a stale list on
-  // the phone can't link an entry to the wrong project.
+  // "p:<id>" or "b:<id>". An entry is about exactly ONE place (schema CHECK
+  // entry_project_or_business): picking a business saves business_id only
+  // (project_id: null) and just SHOWS its project, read from
+  // business.project_id; picking a project saves project_id only (plan §4).
   const projectById = new Map(projects.map((p) => [p.project_id, p]));
   const placeSelect = h('select', { required: true },
     h('option', { value: '' }, 'Choose a project or business…'),
@@ -107,7 +106,7 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   const updatePillar = () => {
     const { b, p, best } = place();
     pillarText.textContent = best ? best.pillar : 'Chosen automatically from the place';
-    projectText.textContent = b ? (p ? p.name : 'Its project (sent with the next sync)') : p ? p.name : '—';
+    projectText.textContent = b ? (p ? `${p.name} (this business’s project)` : '—') : p ? p.name : '—';
     updateLocationChip();
   };
   placeSelect.addEventListener('change', updatePillar);
@@ -346,8 +345,8 @@ export async function entryForm({ user, entryId = null, keep = null }) {
       entry_id: existing?.entry_id || crypto.randomUUID(),
       user_id: user.user_id,
       entry_type: type,
-      // A business's project comes from the business itself.
-      project_id: b ? b.project_id : p ? p.project_id : null,
+      // Exactly one place: a business entry never stores a project.
+      project_id: b ? null : p ? p.project_id : null,
       business_id: b ? b.business_id : null,
       entry_date: dateInput.value,
       people_served: ['visit', 'people_served'].includes(type) ? numOrNull(peopleInput.value) : null,

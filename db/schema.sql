@@ -1,11 +1,12 @@
 -- =====================================================================
--- db/schema.sql  —  SRCA database (Solomon Rise & Care Association)
+-- db/schema.sql: SRCA database (Solomon Rise & Care Association)
 --
--- Generated from the "Surrogate Keys" tab of SRCA_Normalization_IS402.xlsx
--- (50 tables, 3NF) and matches the Lucid ERD "SRCA Database ERD (v2, grouped)".
--- Primary keys, foreign keys and unique keys come from the colour legend in
--- that tab. Required columns, defaults and allowed values are the team's
--- decisions from the field app plan. Tested on PostgreSQL 16.
+-- Generated from the "3rd Normal Form w IDs" tab of
+-- INTEX_Database_Normalization_4-06.xlsx (55 tables, 3NF) and matches the
+-- Lucid ERD "SRCA Database ERD". Primary keys, foreign keys and unique keys
+-- come from the colour legend in that tab. Required columns, defaults and
+-- allowed values are the team's decisions from the field app plan.
+-- Tested on PostgreSQL 16.
 --
 -- Key rule: rows the PHONE creates offline (field_entry, photo, story,
 -- consent_record, coach_question, field_session) use UUIDs made on the
@@ -14,7 +15,8 @@
 --
 -- Sections: 1 extensions · 2 tables (parents first) · 3 indexes ·
 --           4 reference data · 5 public views · 6 contact status trigger
--- Sample data lives in db/seed.sql, not here.
+-- Sample data lives in db/seed.sql, not here. The login library creates
+-- its own session table, which is not listed here.
 -- =====================================================================
 
 -- 1. Extensions
@@ -28,18 +30,28 @@ CREATE TABLE province (
     name                   VARCHAR(50) NOT NULL UNIQUE
 );
 
--- pillar: pillar_id replaces Pillar Name; name stays UNIQUE.
+-- pillar: pillar_id replaces Pillar Name; name stays UNIQUE. description and goals feed the Our Work pages.
 CREATE TABLE pillar (
     pillar_id              SMALLSERIAL PRIMARY KEY,
     name                   VARCHAR(50) NOT NULL UNIQUE,
     slug                   VARCHAR(50) NOT NULL UNIQUE,
-    sort_order             SMALLINT NOT NULL DEFAULT 0
+    sort_order             SMALLINT NOT NULL DEFAULT 0,
+    description            VARCHAR(300),
+    goals                  TEXT
 );
 
 -- support_type: DESIGN: lookup table added so Type of Support can only hold the 5 valid values.
 CREATE TABLE support_type (
     support_type_id        SMALLSERIAL PRIMARY KEY,
     name                   VARCHAR(30) NOT NULL UNIQUE
+);
+
+-- rubric_criterion: criterion_id replaces Rubric Criterion; name stays UNIQUE. One shared rubric for all university projects.
+CREATE TABLE rubric_criterion (
+    criterion_id           SMALLSERIAL PRIMARY KEY,
+    name                   VARCHAR(60) NOT NULL UNIQUE,
+    description            VARCHAR(300),
+    max_points             SMALLINT NOT NULL CHECK (max_points > 0)
 );
 
 -- organization: org_id replaces Organization Name (names change and can repeat).
@@ -295,9 +307,10 @@ CREATE TABLE governance_document (
     published_at           TIMESTAMPTZ
 );
 
--- playbook_card: card_id replaces Card Code. Text moved to playbook_card_text.
+-- playbook_card: card_id replaces Card Code as PK; card_code stays UNIQUE so staff and the coach can refer to cards by code. Text moved to playbook_card_text.
 CREATE TABLE playbook_card (
     card_id                SERIAL PRIMARY KEY,
+    card_code              VARCHAR(10) NOT NULL UNIQUE,
     topic                  VARCHAR(20) NOT NULL,
     sort_order             SMALLINT NOT NULL DEFAULT 0,
     version                INT NOT NULL DEFAULT 1,
@@ -306,7 +319,7 @@ CREATE TABLE playbook_card (
     updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- business: business_id replaces Business Name. DESIGN: project_id links each business to the SRCA project that started it (a project can start many businesses).
+-- business: business_id replaces Business Name. DESIGN: project_id links each business to the SRCA project that started it (a project can start many businesses). self_sustain_target_sbd and target_date drive the "progress toward self-sustaining" bar.
 CREATE TABLE business (
     business_id            SERIAL PRIMARY KEY,
     project_id             INT NOT NULL REFERENCES project(project_id),
@@ -318,10 +331,24 @@ CREATE TABLE business (
     latitude               NUMERIC(9,6) CHECK (latitude BETWEEN -90 AND 90),
     longitude              NUMERIC(9,6) CHECK (longitude BETWEEN -180 AND 180),
     start_date             DATE,
+    self_sustain_target_sbd NUMERIC(12,2) CHECK (self_sustain_target_sbd >= 0),   -- monthly revenue that covers all costs
+    target_date            DATE,
     status                 VARCHAR(16),
     is_public              BOOLEAN NOT NULL DEFAULT true,
     created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- business_version: NEW. version_id replaces (Business, Created At). Draft, publish and version history for business profiles.
+CREATE TABLE business_version (
+    version_id             SERIAL PRIMARY KEY,
+    business_id            INT NOT NULL REFERENCES business(business_id) ON DELETE CASCADE,
+    what_it_does           VARCHAR(300),
+    status                 VARCHAR(10) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published', 'archived')),
+    created_by             INT NOT NULL REFERENCES app_user(user_id),
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    published_by           INT REFERENCES app_user(user_id),
+    published_at           TIMESTAMPTZ
 );
 
 -- sync_log: sync_id replaces (Session ID, Started At). Proof for the acceptance test: received / new / duplicates per sync.
@@ -342,7 +369,7 @@ CREATE TABLE sync_log (
 CREATE TABLE project_supporter (
     project_id             INT REFERENCES project(project_id),
     contact_id             INT REFERENCES contact(contact_id),
-    relationship           VARCHAR(10) NOT NULL CHECK (relationship IN ('funder', 'partner')),
+    relationship           VARCHAR(10) NOT NULL CHECK (relationship IN ('donor', 'funder', 'partner')),
     receives_updates       BOOLEAN NOT NULL DEFAULT true,
     since                  DATE,
     PRIMARY KEY (project_id, contact_id)
@@ -383,16 +410,44 @@ CREATE TABLE inquiry (
     first_response_at      TIMESTAMPTZ
 );
 
--- university_application: application_id replaces (Project, Team Lead); team lead becomes contact_id.
+-- university_application: application_id replaces (Project, Team Lead); team lead becomes contact_id. Scores moved to application_score (one row per criterion per reviewer).
 CREATE TABLE university_application (
     application_id         SERIAL PRIMARY KEY,
     uproject_id            INT NOT NULL REFERENCES university_project(uproject_id) ON DELETE CASCADE,
     contact_id             INT NOT NULL REFERENCES contact(contact_id),
     team_size              SMALLINT,
     proposal               TEXT,
-    rubric_score           NUMERIC(4,1) CHECK (rubric_score >= 0),
     status                 VARCHAR(12) NOT NULL DEFAULT 'submitted',
     submitted_at           TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- application_score: NEW. score_id replaces the 4-part key; (application_id, criterion_id, reviewer_id) stays UNIQUE.
+CREATE TABLE application_score (
+    score_id               SERIAL PRIMARY KEY,
+    application_id         INT NOT NULL REFERENCES university_application(application_id) ON DELETE CASCADE,
+    criterion_id           SMALLINT NOT NULL REFERENCES rubric_criterion(criterion_id),
+    reviewer_id            INT NOT NULL REFERENCES app_user(user_id),
+    score                  NUMERIC(4,1) NOT NULL CHECK (score >= 0),   -- app also checks score <= rubric_criterion.max_points
+    comment                VARCHAR(300),
+    scored_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (application_id, criterion_id, reviewer_id)
+);
+
+-- milestone: NEW. milestone_id replaces (Application, Milestone Number); that pair stays UNIQUE. Funding is released per milestone after its progress report is approved.
+CREATE TABLE milestone (
+    milestone_id           SERIAL PRIMARY KEY,
+    application_id         INT NOT NULL REFERENCES university_application(application_id) ON DELETE CASCADE,
+    milestone_no           SMALLINT NOT NULL CHECK (milestone_no >= 1),
+    title                  VARCHAR(120) NOT NULL,
+    due_date               DATE,
+    funding_usd            NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (funding_usd >= 0),
+    status                 VARCHAR(10) NOT NULL DEFAULT 'open',
+    funds_released_at      TIMESTAMPTZ,
+    released_by            INT REFERENCES app_user(user_id),
+    progress_report        TEXT,
+    report_submitted_at    TIMESTAMPTZ,
+    report_approved_by     INT REFERENCES app_user(user_id),
+    UNIQUE (application_id, milestone_no)
 );
 
 -- fund_allocation: allocation_id replaces (Year, Category, Pillar); that combination stays UNIQUE.
@@ -418,9 +473,10 @@ CREATE TABLE playbook_card_text (
 );
 
 -- field_entry: Entry ID kept as the PK (UUID made on the phone, so a retried sync cannot duplicate). Business metric columns moved to business_metric.
+-- An entry is about a project OR a business, never both: a business entry's project comes from business.project_id, so storing it again would be a transitive dependency.
 CREATE TABLE field_entry (
     entry_id               UUID PRIMARY KEY,   -- made on the phone, so a retried sync cannot duplicate
-    project_id             INT NOT NULL REFERENCES project(project_id),
+    project_id             INT REFERENCES project(project_id),
     business_id            INT REFERENCES business(business_id),
     session_id             UUID REFERENCES field_session(session_id),
     entry_type             VARCHAR(16) NOT NULL CHECK (entry_type IN ('visit', 'people_served', 'business_metrics', 'story')),
@@ -442,7 +498,9 @@ CREATE TABLE field_entry (
     updated_by             INT REFERENCES app_user(user_id),
     version                INT NOT NULL DEFAULT 1 CHECK (version >= 1),
     payload_sha256         CHAR(64),   -- retry after a lost response = duplicate, not conflict
-    updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+    updated_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT entry_project_or_business CHECK (num_nonnulls(project_id, business_id) = 1),
+    CONSTRAINT entry_metrics_need_business CHECK (entry_type <> 'business_metrics' OR business_id IS NOT NULL)
 );
 
 -- coach_question: Question ID kept as PK (UUID made on the phone, so offline questions cannot duplicate).
@@ -550,6 +608,19 @@ CREATE TABLE story (
     updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- story_version: NEW. version_id replaces (Story, Created At). Draft, publish and version history for stories.
+CREATE TABLE story_version (
+    version_id             SERIAL PRIMARY KEY,
+    story_id               UUID NOT NULL REFERENCES story(story_id) ON DELETE CASCADE,
+    title                  VARCHAR(120) NOT NULL,
+    body                   TEXT NOT NULL,
+    status                 VARCHAR(10) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published', 'archived')),
+    created_by             INT NOT NULL REFERENCES app_user(user_id),
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    published_by           INT REFERENCES app_user(user_id),
+    published_at           TIMESTAMPTZ
+);
+
 -- email_log: email_id replaces the weak natural key.
 CREATE TABLE email_log (
     email_id               SERIAL PRIMARY KEY,
@@ -654,9 +725,11 @@ CREATE TABLE entry_ai_tag (
 -- 3. Indexes (beyond the ones PRIMARY KEY and UNIQUE create)
 -- =====================================================================
 -- Review queue: pending entries, oldest first.
-CREATE INDEX field_entry_review_idx  ON field_entry (review_status, recorded_at);
-CREATE INDEX field_entry_project_idx ON field_entry (project_id);
-CREATE INDEX field_entry_author_idx  ON field_entry (recorded_by);
+CREATE INDEX field_entry_review_idx   ON field_entry (review_status, recorded_at);
+CREATE INDEX field_entry_project_idx  ON field_entry (project_id);
+CREATE INDEX field_entry_business_idx ON field_entry (business_id);
+CREATE INDEX field_entry_author_idx   ON field_entry (recorded_by);
+CREATE INDEX business_project_idx     ON business (project_id);
 -- One business + reporting month lookup (same_business_month conflicts).
 CREATE INDEX business_metric_month_idx ON business_metric (reporting_month);
 CREATE INDEX photo_entry_idx  ON photo (entry_id);
@@ -667,6 +740,8 @@ CREATE INDEX alert_open_idx ON alert (entity_type, entity_id) WHERE resolved_at 
 CREATE INDEX entry_ai_tag_tag_idx ON entry_ai_tag (tag);
 CREATE INDEX contact_status_idx ON contact (status);
 CREATE INDEX inquiry_contact_idx ON inquiry (contact_id);
+CREATE INDEX business_version_business_idx ON business_version (business_id);
+CREATE INDEX story_version_story_idx ON story_version (story_id);
 
 -- ai_job: only one OPEN job per target, so double-clicking Approve can't
 -- queue the same job twice. Workers claim jobs with FOR UPDATE SKIP LOCKED.
@@ -685,10 +760,13 @@ CREATE INDEX ai_job_next_idx ON ai_job (run_after) WHERE status = 'queued';
 -- 4. Reference data: fixed lists from the brief, not sample data.
 --    (Sample projects, people and entries go in db/seed.sql.)
 -- =====================================================================
-INSERT INTO pillar (name, slug, sort_order) VALUES
-  ('Education',          'education',   1),
-  ('Basic human needs',  'basic-needs', 2),
-  ('Job creation',       'jobs',        3);
+INSERT INTO pillar (name, slug, sort_order, description, goals) VALUES
+  ('Education',    'education',    1, 'Help children read, learn and stay in school.',
+                                      'Stock 3 school libraries and train 6 teacher-librarians by 2027.'),
+  ('Basic Needs',  'basic-needs',  2, 'Clean water and safe shelter for families.',
+                                      'Clean water for 1,000 people and repair 20 homes by 2027.'),
+  ('Job Creation', 'job-creation', 3, 'Start small businesses and hire community members.',
+                                      'Launch 5 businesses and create 40 local jobs by 2028.');
 
 -- The nine provinces plus the Honiara capital territory.
 INSERT INTO province (name) VALUES
@@ -697,6 +775,12 @@ INSERT INTO province (name) VALUES
 
 INSERT INTO support_type (name) VALUES
   ('funding'), ('student_projects'), ('mentoring'), ('expertise'), ('in_kind');
+
+-- One shared rubric for every university application.
+INSERT INTO rubric_criterion (name, description, max_points) VALUES
+  ('Feasibility', 'Can the team deliver in one semester?',             10),
+  ('Impact',      'How much will this help SRCA staff or communities?', 10),
+  ('Team Skills', 'Does the team have the skills needed?',               5);
 
 -- Review-queue and dashboard flags. Plain SQL rules, no AI, so they are
 -- free and still work when the AI service is down.
@@ -785,6 +869,25 @@ WHERE ph.upload_status = 'uploaded'
         )
      )
   );
+
+-- Business profiles: progress toward self-sustaining, from the latest
+-- approved month. progress_pct = latest monthly revenue / target.
+CREATE VIEW v_business_progress AS
+SELECT b.business_id, b.name, b.slug, b.project_id, p.name AS project_name,
+       b.start_date, b.self_sustain_target_sbd, b.target_date,
+       lm.employee_count, lm.revenue_sbd, lm.reporting_month AS as_of,
+       ROUND(100 * lm.revenue_sbd / NULLIF(b.self_sustain_target_sbd, 0), 0) AS progress_pct
+FROM business b
+JOIN project p ON p.project_id = b.project_id
+LEFT JOIN LATERAL (
+    SELECT m.employee_count, m.revenue_sbd, m.reporting_month
+    FROM field_entry e
+    JOIN business_metric m ON m.entry_id = e.entry_id
+    WHERE e.business_id = b.business_id AND e.review_status = 'approved'
+    ORDER BY m.reporting_month DESC
+    LIMIT 1
+) lm ON true
+WHERE b.is_public;
 
 
 -- =====================================================================
