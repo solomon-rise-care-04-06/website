@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" class="public-screen">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#fbfaf2">
+    <meta name="description" content="Learn about Solomon Rise and Care Association and its work in the Solomon Islands.">
+    <title><%= title %> | Solomon Rise and Care</title>
+    <link rel="icon" href="/brand/03-symbol-only.svg" type="image/svg+xml">
+    <link rel="preload" href="/fonts/NunitoSans-300-350.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/css/tokens.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/fonts.css">
+    <link rel="stylesheet" href="/css/public-site.css">
+    <script type="module" src="/public-nav.js"></script>
+  </head>
+  <body>
+    <a class="public-skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="site-header-inner site-width">
+        <a class="header-logo" href="/home" aria-label="Solomon Rise and Care Home">
+          <img src="/brand/03-symbol-only.svg" alt="" width="900" height="810">
+          <span>SR&amp;C</span>
+        </a>
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="/home">Home</a>
+          <a href="/about">About</a>
+          <a href="/our-work">Our Work</a>
+          <details class="focus-nav">
+            <summary>Focus Areas</summary>
+            <ul class="focus-nav-links srca-card">
+              <li><a href="/our-work/education">Education</a></li>
+              <li><a href="/our-work/basic-needs">Basic Needs</a></li>
+              <li><a href="/our-work/job-creation">Job Creation</a></li>
+            </ul>
+          </details>
+          <a href="/our-work/impact-map">Impact Map</a>
+          <a href="/accountability">Accountability</a>
+        </nav>
+        <a class="srca-button site-contact" href="/contact">Contact</a>
+      </div>
+    </header>
+
+    <main id="main" class="site-width page-content srca-typography">
+      <%- include(contentView) %>
+    </main>
+  </body>
+</html>

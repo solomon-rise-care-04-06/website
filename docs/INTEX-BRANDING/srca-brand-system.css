@@ -1,0 +1,295 @@
+/*
+  SOLOMON RISE AND CARE
+  Brand tokens and website component reference | 1 December 2026
+
+  PURPOSE
+  A standalone stylesheet for developers building the SR&C website. The custom
+  properties below are the central reference for the selected palette, Nunito
+  Sans, type sizes, and interaction states. The .srca-* classes are a practical
+  starting point for common components. Component spacing, shapes, and data
+  colors include the visual directions approved so far. Some layout details
+  remain implementation defaults to refine with the team as pages are built.
+
+  HOW TO USE
+  1. Load this file once: <link rel="stylesheet" href="srca-brand-system.css">
+  2. Add class="srca" to the main app wrapper (or to <body>).
+  3. Use the documented .srca-* classes below where appropriate.
+     Color variables are available globally; component selectors are scoped to
+     .srca so the file can coexist with other styles during integration.
+  4. Use a real <button> for actions, an <a href> for links, <label> elements
+     for inputs, and <th scope="col"> for table column headings.
+
+  FONT
+  This import loads the free Nunito Sans variable font at weights 250-400.
+  It requires a network connection; the system font stack is the fallback.
+  For offline/self-hosted use, replace the import with a licensed variable
+  font file and an @font-face declaration. The logo package contains a static
+  250-weight font and its license; it does not contain all website weights.
+
+  IMAGES AND LOGOS
+  Use the approved image files from the logo package rather than recreating
+  the logo in CSS. Keep its aspect ratio. Photo choices and treatments are not
+  finalized. An arch-shaped photo frame was liked as a visual direction; the
+  helper below is optional and should not crop important subjects.
+
+  ACCESSIBILITY
+  The sage-on-cream pairing is 3.19:1: use it for large headings only (at least
+  24 CSS px at these light weights). Use navy or hunter green for smaller text.
+  White on hunter green is 8.05:1; white on navy is 14.64:1. Keep text contrast
+  at least 4.5:1 for normal text and 3:1 for large text. Check each combination
+  on the actual background, as well as focus indicators and component borders.
+  Do not rely on color alone to convey chart data, status, or errors.
+*/
+
+@import url('https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@250..400&display=swap');
+
+:root {
+  /* Selected palette. Pale blue is the lighter option still under review. */
+  --srca-hunter: #215B33;
+  --srca-sage: #6A9773;
+  --srca-navy: #102A43;
+  --srca-cream: #FBFAF2;
+  --srca-white: #FFFFFF;
+  --srca-jasmine: #FFD374;
+  --srca-pale-blue: #DCEBFA;
+  --srca-original-blue: #7AA9E2; /* Earlier option; not the default accent. */
+
+  /* Functional meanings. Green and cream lead; blue and yellow are accents. */
+  --srca-bg: var(--srca-cream);
+  --srca-surface: var(--srca-white);
+  --srca-text: var(--srca-navy);
+  --srca-link: var(--srca-hunter);
+  --srca-link-hover: var(--srca-navy);
+  --srca-heading: var(--srca-navy);
+  --srca-button-bg: var(--srca-hunter);
+  --srca-button-hover-bg: var(--srca-navy);
+  --srca-button-text: var(--srca-white);
+  --srca-focus: var(--srca-navy);
+  --srca-border: #526F5A; /* Proposed dark green-grey for visible boundaries. */
+  --srca-border-subtle: #D6E2D8; /* Decorative separators, not control borders. */
+  --srca-table-header-text: #102A1B; /* Darker green: 4.59:1 on sage. */
+  --srca-error: #A12727; /* Proposed functional color; verify in each context. */
+  --srca-error-bg: #FFF1F0;
+  --srca-success-bg: #E8F2E9;
+
+  --srca-font: 'Nunito Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --srca-weight-logo: 250;
+  --srca-weight-heading: 300;
+  --srca-weight-body: 350;
+  --srca-weight-button: 350;
+
+  /* Desktop and mobile values follow the typography master page. */
+  --srca-h1-size: 3rem;          /* 48px at a 16px root */
+  --srca-h2-size: 2.25rem;       /* 36px */
+  --srca-h3-size: 1.5rem;        /* 24px */
+  --srca-body-size: 1.125rem;    /* 18px */
+  --srca-button-size: 1rem;      /* 16px */
+  --srca-h1-leading: 1.15;       /* Proposed line heights. */
+  --srca-h2-leading: 1.2;
+  --srca-h3-leading: 1.3;
+  --srca-body-leading: 1.6;
+
+  /* Layout dimensions are proposed defaults, not fixed brand decisions. */
+  --srca-space-1: 0.25rem;
+  --srca-space-2: 0.5rem;
+  --srca-space-3: 0.75rem;
+  --srca-space-4: 1rem;
+  --srca-space-6: 1.5rem;
+  --srca-space-8: 2rem;
+  --srca-space-12: 3rem;
+  --srca-space-16: 4rem;
+  --srca-radius-sm: 0.375rem;
+  --srca-radius-md: 0.75rem;
+  --srca-radius-lg: 1.25rem;
+  --srca-radius-pill: 9999px;
+  --srca-content-width: 72rem;
+  --srca-transition: 160ms ease;
+}
+
+@media (max-width: 48rem) {
+  :root {
+    --srca-h1-size: 2.25rem;    /* 36px */
+    --srca-h2-size: 1.75rem;    /* 28px */
+    --srca-h3-size: 1.375rem;   /* 22px: do not use sage here on light bg. */
+    --srca-body-size: 1rem;     /* 16px */
+  }
+}
+
+/* 01. Foundation and typography */
+.srca, .srca * , .srca *::before, .srca *::after { box-sizing: border-box; }
+.srca {
+  background: var(--srca-bg);
+  color: var(--srca-text);
+  font-family: var(--srca-font);
+  font-size: var(--srca-body-size);
+  font-weight: var(--srca-weight-body);
+  line-height: var(--srca-body-leading);
+  -webkit-font-smoothing: antialiased;
+}
+.srca :is(h1, h2, h3) {
+  color: var(--srca-heading);
+  font-weight: var(--srca-weight-heading);
+  margin: 0 0 var(--srca-space-4);
+  overflow-wrap: anywhere;
+}
+.srca h1, .srca .srca-h1 { font-size: var(--srca-h1-size); line-height: var(--srca-h1-leading); }
+.srca h2, .srca .srca-h2 { font-size: var(--srca-h2-size); line-height: var(--srca-h2-leading); }
+.srca h3, .srca .srca-h3 { font-size: var(--srca-h3-size); line-height: var(--srca-h3-leading); }
+.srca p { margin: 0 0 var(--srca-space-4); }
+.srca .srca-logo-wordmark { color: var(--srca-navy); font-weight: var(--srca-weight-logo); }
+.srca .srca-heading-green { color: var(--srca-hunter); }
+/* Use this class only on text >= 24px on cream/white; H3 becomes 22px on mobile. */
+.srca .srca-heading-sage-large { color: var(--srca-sage); }
+@media (max-width: 48rem) {
+  .srca :is(h3, .srca-h3).srca-heading-sage-large { color: var(--srca-hunter); }
+}
+.srca :is(small, .srca-small) { font-size: 0.875rem; line-height: 1.5; }
+.srca a { color: var(--srca-link); text-decoration: underline; text-underline-offset: 0.18em; }
+.srca a:hover { color: var(--srca-link-hover); }
+.srca :focus-visible { outline: 3px solid var(--srca-focus); outline-offset: 3px; }
+.srca ::selection { background: var(--srca-pale-blue); color: var(--srca-navy); }
+
+/* 02. Containers, sections, and image shapes */
+.srca .srca-container { width: min(calc(100% - var(--srca-space-6) - var(--srca-space-6)), var(--srca-content-width)); margin-inline: auto; }
+.srca .srca-section { padding-block: clamp(3rem, 7vw, 5rem); }
+.srca .srca-surface { background: var(--srca-surface); color: var(--srca-text); }
+.srca .srca-surface-blue { background: var(--srca-pale-blue); color: var(--srca-navy); }
+.srca .srca-surface-green { background: var(--srca-hunter); color: var(--srca-white); }
+.srca .srca-surface-green :is(h1, h2, h3, p, a) { color: var(--srca-white); }
+.srca .srca-surface-green :focus-visible { outline-color: var(--srca-white); }
+.srca .srca-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: var(--srca-space-6); }
+.srca .srca-image-arch { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 50% 50% 0 0 / 40% 40% 0 0; }
+/* Choose an image crop and object-position that keep people and context visible. */
+
+/* 03. Buttons: green default, navy hover, white text */
+.srca .srca-button {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 2.75rem; padding: 0.7rem 1.5rem; gap: var(--srca-space-2);
+  border: 2px solid var(--srca-button-bg); border-radius: var(--srca-radius-pill);
+  background: var(--srca-button-bg); color: var(--srca-button-text);
+  font: inherit; font-size: var(--srca-button-size); font-weight: var(--srca-weight-button);
+  line-height: 1.25; text-align: center; text-decoration: none; cursor: pointer;
+  transition: background-color var(--srca-transition), border-color var(--srca-transition), color var(--srca-transition);
+}
+.srca .srca-button:hover { background: var(--srca-button-hover-bg); border-color: var(--srca-button-hover-bg); color: var(--srca-white); }
+.srca .srca-button:active { transform: translateY(1px); }
+.srca .srca-button[disabled], .srca .srca-button[aria-disabled='true'] { background: #DDE4DD; border-color: #DDE4DD; color: #4B5B4D; cursor: not-allowed; transform: none; }
+/* aria-disabled links still need JavaScript to prevent activation. */
+.srca .srca-button-secondary { background: transparent; color: var(--srca-hunter); border-color: var(--srca-hunter); }
+.srca .srca-button-secondary:hover { background: var(--srca-navy); color: var(--srca-white); border-color: var(--srca-navy); }
+/* On a pale blue panel, navy is the selected button treatment. */
+.srca .srca-surface-blue .srca-button:not(.srca-button-secondary):not([disabled]):not([aria-disabled='true']) { background: var(--srca-navy); border-color: var(--srca-navy); color: var(--srca-white); }
+.srca .srca-surface-blue .srca-button:not(.srca-button-secondary):not([disabled]):not([aria-disabled='true']):hover { background: var(--srca-hunter); border-color: var(--srca-hunter); }
+
+/* Circled chevrons: thin, one color, no arrow shaft or solid fill.
+   Example: <button class="srca-icon-button" aria-label="Next">
+     <span class="srca-chevron-icon" aria-hidden="true"></span></button>
+   Add .srca-chevron-icon--previous for a left chevron. For a card link,
+   place the same aria-hidden icon inside <a class="srca-card-link">.
+   Keyboard focus uses the separate :focus-visible ring defined above. */
+.srca .srca-icon-button { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; background: transparent; border: 0; border-radius: 50%; color: var(--srca-hunter); cursor: pointer; }
+.srca .srca-icon-button:hover, .srca .srca-card-link:hover { color: var(--srca-navy); }
+.srca .srca-icon-button:disabled { opacity: 0.5; cursor: not-allowed; }
+.srca .srca-chevron-icon { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; flex: none; border: 1px solid currentColor; border-radius: 50%; }
+.srca .srca-icon-button .srca-chevron-icon { width: 2rem; height: 2rem; }
+.srca .srca-chevron-icon::before { content: ''; width: 0.4rem; height: 0.4rem; border-top: 1.5px solid currentColor; border-right: 1.5px solid currentColor; transform: translateX(-0.05rem) rotate(45deg); }
+.srca .srca-chevron-icon--previous::before { transform: translateX(0.05rem) rotate(-135deg); }
+
+/* 04. Header, navigation, and footer */
+.srca .srca-header { background: var(--srca-bg); border-bottom: 1px solid var(--srca-border-subtle); }
+.srca .srca-header-inner { display: flex; align-items: center; justify-content: space-between; gap: var(--srca-space-6); min-height: 5rem; }
+.srca .srca-nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--srca-space-6); }
+.srca .srca-nav a { color: var(--srca-hunter); text-decoration: none; text-underline-offset: 0.35em; text-decoration-color: currentColor; }
+.srca .srca-nav a:hover { color: var(--srca-navy); text-decoration: underline; }
+.srca .srca-nav a[aria-current='page'] { text-decoration: underline; text-decoration-thickness: 2px; }
+.srca .srca-footer { background: var(--srca-cream); color: var(--srca-navy); border-top: 1px solid var(--srca-border-subtle); padding-block: var(--srca-space-12); }
+.srca .srca-footer a { color: var(--srca-hunter); }
+.srca .srca-footer a:hover { color: var(--srca-navy); }
+
+/* 05. Cards, lists, and small labels */
+.srca .srca-card { background: var(--srca-surface); border: 1px solid var(--srca-border-subtle); border-radius: var(--srca-radius-lg); padding: var(--srca-space-6); }
+.srca .srca-card > :last-child { margin-bottom: 0; }
+/* Card copy remains navy. Links use green and turn navy on hover. */
+.srca .srca-card :is(p, h2, h3) { color: var(--srca-navy); }
+.srca .srca-card-link { display: inline-flex; align-items: center; gap: var(--srca-space-2); }
+.srca .srca-tag { display: inline-flex; align-items: center; gap: var(--srca-space-2); background: #E8F2E9; color: var(--srca-hunter); border-radius: var(--srca-radius-pill); padding: 0.25rem 0.7rem; font-size: 0.875rem; }
+.srca .srca-list { padding-inline-start: 1.5rem; }
+.srca .srca-list li + li { margin-block-start: var(--srca-space-2); }
+
+/* Status pills use a text label as well as color. Stage names should match
+   SR&C's actual workflow; the reviewed examples were Started / In progress /
+   Complete. These are softer functional tints of the brand colors. */
+.srca .srca-status { display: inline-flex; align-items: center; padding: 0.25rem 0.7rem; border-radius: var(--srca-radius-pill); font-size: 0.875rem; }
+.srca .srca-status--started { background: var(--srca-pale-blue); color: var(--srca-navy); }
+.srca .srca-status--progress { background: #FFF0C7; color: #684400; }
+.srca .srca-status--complete { background: #E1F3DA; color: var(--srca-hunter); }
+
+/* 06. Forms. Associate each label with its control; connect errors with
+   aria-describedby and set aria-invalid="true" on the affected control. */
+.srca .srca-field { display: grid; gap: var(--srca-space-2); margin-block-end: var(--srca-space-6); }
+.srca .srca-label { color: var(--srca-navy); font-weight: var(--srca-weight-body); }
+.srca :is(.srca-input, .srca-select, .srca-textarea) {
+  width: 100%; min-height: 2.75rem; padding: 0.65rem 0.8rem;
+  border: 1.5px solid var(--srca-border); border-radius: var(--srca-radius-sm);
+  background: var(--srca-white); color: var(--srca-navy); font: inherit;
+}
+.srca .srca-textarea { min-height: 8rem; resize: vertical; }
+.srca :is(.srca-input, .srca-textarea)::placeholder { color: #526477; opacity: 1; }
+.srca :is(.srca-input, .srca-select, .srca-textarea)[aria-invalid='true'] { border-color: var(--srca-error); }
+.srca .srca-help { margin: 0; color: var(--srca-navy); font-size: 0.875rem; }
+.srca .srca-error-text { margin: 0; color: var(--srca-error); font-size: 0.875rem; }
+/* Native semantics remain: associate each checkbox with a real <label>.
+   Selected is a solid navy square without a checkmark or added 'Selected' text.
+   Preserve the browser's native checkbox in forced-colors mode. */
+.srca input[type='checkbox'] { appearance: none; display: inline-grid; place-content: center; width: 1.125rem; height: 1.125rem; margin: 0; border: 1.5px solid var(--srca-navy); border-radius: 0.2rem; background: var(--srca-white); cursor: pointer; vertical-align: middle; }
+.srca input[type='checkbox']:checked { border-color: var(--srca-navy); background: var(--srca-navy); }
+.srca input[type='checkbox']:disabled { opacity: 0.55; cursor: not-allowed; }
+.srca input[type='radio'] { accent-color: var(--srca-hunter); width: 1.125rem; height: 1.125rem; }
+@media (forced-colors: active) { .srca input[type='checkbox'] { appearance: auto; } }
+
+/* 07. Tables. Wrap in .srca-table-wrap so a wide table can scroll on mobile.
+   Keep headers in markup: <thead>, <th scope="col"> and <tbody>. */
+.srca .srca-table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--srca-border-subtle); border-radius: var(--srca-radius-md); }
+.srca .srca-table { width: 100%; min-width: 36rem; border-collapse: collapse; background: var(--srca-white); font-size: 1rem; text-align: left; }
+.srca .srca-table :is(th, td) { padding: 0.85rem 1rem; border-bottom: 1px solid var(--srca-border-subtle); vertical-align: top; }
+.srca .srca-table thead th { background: var(--srca-sage); color: var(--srca-table-header-text); font-weight: var(--srca-weight-body); }
+.srca .srca-table tbody th { background: var(--srca-white); color: var(--srca-navy); font-weight: var(--srca-weight-body); }
+/* No striped rows: keep all data rows white and use light dividers. */
+.srca .srca-table tbody tr { background: var(--srca-white); }
+.srca .srca-table tbody tr:last-child :is(th, td) { border-bottom: 0; }
+.srca .srca-table .srca-numeric { text-align: right; font-variant-numeric: tabular-nums; }
+.srca .srca-table caption { padding: var(--srca-space-4); color: var(--srca-navy); text-align: left; }
+
+/* 08. Charts and data. Use these tokens in a chart library, inline SVG, or
+   HTML elements. Provide visible labels, an accessible table or description,
+   and use line styles/patterns in addition to color. The chosen direction uses
+   navy, cool blue, and pale blue, without outlines. Pale blue has low contrast
+   on white: check real charts and adjust the surface or shade where needed. */
+.srca {
+  --srca-chart-1: var(--srca-navy);
+  --srca-chart-2: var(--srca-original-blue);
+  --srca-chart-3: var(--srca-pale-blue);
+  --srca-chart-accent: var(--srca-jasmine);
+  --srca-chart-grid: #B4C4B8;
+}
+.srca .srca-chart { background: var(--srca-white); color: var(--srca-navy); border: 1px solid var(--srca-border-subtle); border-radius: var(--srca-radius-lg); padding: var(--srca-space-6); }
+.srca .srca-chart-legend { display: flex; flex-wrap: wrap; gap: var(--srca-space-4); margin-block-start: var(--srca-space-4); }
+.srca .srca-chart-key { display: inline-flex; align-items: center; gap: var(--srca-space-2); }
+.srca .srca-chart-swatch { width: 0.9rem; height: 0.9rem; flex: none; border: 0; border-radius: 0.15rem; }
+.srca .srca-chart-swatch--1 { background: var(--srca-chart-1); }
+.srca .srca-chart-swatch--2 { background: var(--srca-chart-2); }
+.srca .srca-chart-swatch--3 { background: var(--srca-chart-3); }
+
+/* 09. Status, empty, and loading messages. Pair color with a text label. */
+.srca .srca-notice { border-inline-start: 4px solid var(--srca-hunter); background: var(--srca-success-bg); color: var(--srca-navy); padding: var(--srca-space-4); }
+.srca .srca-notice--error { border-color: var(--srca-error); background: var(--srca-error-bg); }
+.srca .srca-empty { padding: var(--srca-space-8); text-align: center; background: var(--srca-white); border: 1px solid var(--srca-border-subtle); border-radius: var(--srca-radius-md); }
+.srca .srca-skeleton { min-height: 1rem; border-radius: var(--srca-radius-sm); background: #DCE6DC; }
+.srca .srca-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+@media (max-width: 48rem) {
+  .srca .srca-header-inner { flex-wrap: wrap; padding-block: var(--srca-space-4); }
+  .srca .srca-nav { gap: var(--srca-space-4); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .srca *, .srca *::before, .srca *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+}

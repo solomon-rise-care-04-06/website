@@ -1,0 +1,11 @@
+<dl class="impact-metrics">
+  <% for (const result of impactResults) { %>
+    <div>
+      <dt><%= result.label %><%= result.atLeast ? ' (at least)' : '' %></dt>
+      <dd><%= result.displayValue %></dd>
+    </div>
+  <% } %>
+</dl>
+<% if (typeof snapshotDate !== 'undefined') { %>
+  <p>As of <time datetime="<%= snapshotDate %>"><%= snapshotLabel %></time>.</p>
+<% } %>
