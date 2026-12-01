@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#215B33">
+  <meta name="description" content="SRCA field app: record visits, results and photos, even with no signal.">
+  <title>SRCA Field</title>
+  <link rel="manifest" href="/field/manifest.webmanifest">
+  <link rel="icon" href="/field/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/field/icons/icon-192.png">
+  <link rel="stylesheet" href="/field/styles.css">
+  <!-- One module script, no inline JS: the CSP (routes/field.js) forbids
+       inline scripts so nothing injected into the page can read the token. -->
+  <script type="module" src="/field/js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <span class="brand">SRCA Field</span>
+    <!-- Online/offline shown as words, never colour alone. -->
+    <span id="net" class="net" aria-hidden="true"></span>
+  </header>
+
+  <!-- Screen readers hear sync and save messages from here (WCAG 4.1.3). -->
+  <div id="live" class="visually-hidden" role="status" aria-live="polite"></div>
+
+  <main id="main" tabindex="-1">
+    <!-- Shown until the modules load; if JS fails, the agent at least sees why. -->
+    <p class="loading">Loading the field app…</p>
+    <noscript><p>This app needs JavaScript turned on in Chrome.</p></noscript>
+  </main>
+
+  <nav id="tabs" class="tabs" aria-label="Main" hidden>
+    <a href="#/home" data-tab="home"><span aria-hidden="true">⌂</span>Home</a>
+    <a href="#/new" data-tab="new"><span aria-hidden="true">＋</span>New</a>
+    <a href="#/coach" data-tab="coach"><span aria-hidden="true">?</span>Coach<span id="coach-badge" class="badge" hidden></span></a>
+    <a href="#/me" data-tab="me"><span aria-hidden="true">☺</span>Me</a>
+  </nav>
+
+  <!-- The lock screen sits ON TOP of the current screen instead of replacing
+       it, so a half-filled form survives the 15-minute idle lock (plan §6). -->
+  <section id="lock" class="lock" hidden aria-labelledby="lock-title"></section>
+
+  <div id="toast" class="toast" hidden></div>
+</body>
+</html>
