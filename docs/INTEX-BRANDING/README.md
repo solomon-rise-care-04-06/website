@@ -1,7 +1,31 @@
-# INTEX branding reference
+# SR&C branding hub
 
-This folder is a copy of the INTEX BRANDING handoff materials. It includes the visual master, logo assets, exports, and the original logo package.
+Start here for the logo, brand guide, website design reference, and CSS. The files in this folder are the handoff materials copied from the INTEX BRANDING folder.
 
-For current website implementation, use the shared files in `public/css/tokens.css`, `public/css/components.css`, and `public/css/fonts.css`. The CSS files in this folder are handoff/reference copies and may be older; do not use them as a second source of truth. Some older brand-decision notes predate the master page and later approved website rules.
+## Visual guides
 
-The logo package includes the Nunito Sans license; the font has its own open-source license. Verify photo and logo usage rights before publication.
+- [Brand master page (PDF)](SRCA-brand-master.pdf) — palette, typography sizes, and color options.
+- [Website design system master (image)](SRCA-design-system-master.png) — website components and visual rules.
+- [Editable brand master (SVG)](SRCA-brand-master.svg) and [PNG](SRCA-brand-master.png).
+- [Brand decisions and logo usage](Solomon-Rise-and-Care-logos/Brand-decisions.md). Some notes predate the newer master page, including the note saying exact type sizes are unfinished.
+
+## Logo files
+
+- [All editable sources and SVG, PNG, and PDF exports](Solomon-Rise-and-Care-logos/).
+- [Downloadable logo package (ZIP)](Solomon-Rise-and-Care-logo-package.zip).
+- [Logo package instructions and font license](Solomon-Rise-and-Care-logos/README.txt).
+
+## Website CSS — current source of truth
+
+- [Colors, typography scale, spacing, and other tokens](../../public/css/tokens.css).
+- [Shared buttons, typography, forms, tables, cards, and other components](../../public/css/components.css).
+- [Nunito Sans font definitions](../../public/css/fonts.css) — optional for the public site and admin; field app can skip it.
+- [Public website styles](../../public/css/public-site.css).
+- [Instructions for using the shared CSS](../shared-brand-css.md).
+
+The CSS in `public/css` is the code used by the project. The original `srca-brand-system.css` and `website-css` folder here are handoff copies kept for reference, not a second source of truth.
+
+## Other handoff notes
+
+- [Public site content checklist](../public-site-content-checklist.md).
+- The Nunito Sans font has a separate open-source license, included with the font. The brief specifies that SRCA owns the logo and brand.
