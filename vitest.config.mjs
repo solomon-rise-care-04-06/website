@@ -13,6 +13,8 @@ export default defineConfig({
     // Playwright specs live in test/e2e and run with `npx playwright test`,
     // not vitest (Phase 2).
     exclude: [...configDefaults.exclude, 'test/e2e/**'],
+    // The client modules (public/field/js) are browser ES modules; Node runs
+    // the pure ones (validate.js, pin.js) as-is.
 
     // Drivers are forced to their offline modes so a test can never touch S3
     // or spend money on Bedrock, even if your .env says otherwise.
@@ -25,6 +27,8 @@ export default defineConfig({
       STORAGE_DRIVER: 'local',
       AI_DRIVER: 'fake',
       AI_FAKE_FAIL: '',
+      // Turns on the verifyPasswordAndTotp stub (lib/auth.js) for tests only.
+      FIELD_STUB_PASSWORD: 'test-only-password',
       DATABASE_URL: testDb,
       DATABASE_URL_TEST: testDb,
     },

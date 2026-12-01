@@ -45,6 +45,11 @@ app.use(requireHttps);
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json({ limit: '1mb' }));
 
+// The field app has a stricter CSP than the rest of the site (see
+// routes/field.js). It has to run before express.static, which serves the
+// field app's files and would otherwise answer first.
+app.use('/field', require('./routes/field').securityHeaders);
+
 // Static files are cached for a day: field staff pay for every byte they download.
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1d' }));
 
