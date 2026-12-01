@@ -1,0 +1,9 @@
+<dl class="impact-metrics">
+  <% for (const result of impactResults) { %>
+    <div>
+      <dt><%= result.label %></dt>
+      <dd><%= result.displayValue %></dd>
+    </div>
+  <% } %>
+</dl>
+<p>As of <time datetime="<%= snapshotDate %>"><%= snapshotLabel %></time>.</p>

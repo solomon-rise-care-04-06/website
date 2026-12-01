@@ -1,0 +1,11 @@
+{
+  "asOf": "2026-11",
+  "measures": [
+    { "label": "Children and youth supported in school", "value": 977, "headline": true },
+    { "label": "People served by water and sanitation projects", "value": 450, "atLeast": true, "headline": true },
+    { "label": "Local employees", "value": 110, "headline": true },
+    { "label": "Water, sanitation, and hygiene stations built", "value": 105 },
+    { "label": "Widows and single mothers receiving food support", "value": 65 },
+    { "label": "Microloans provided to start small businesses", "value": 600, "atLeast": true }
+  ]
+}

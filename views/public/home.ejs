@@ -1,8 +1,35 @@
-<%- include('../partials/head') %>
-<main id="main">
-  <h1>Solomon Rise &amp; Care</h1>
-  <p>Education, clean water and shelter, and jobs for communities in the Solomon Islands.</p>
-  <!-- TODO: pillars, headline results (calculated from approved field entries, with an as-of date), lead photo -->
-  <p><a class="button" href="/contact?type=donor">Get involved</a></p>
-</main>
-<%- include('../partials/foot') %>
+<section class="home-intro" aria-labelledby="home-title">
+  <h1 id="home-title">Growing together in the Solomon Islands</h1>
+  <p>Solomon Rise and Care Association helps families keep children in school, meet basic needs, and build livelihoods through local jobs. Our team is based in Honiara.</p>
+  <a class="button page-action" href="/our-work">Explore our work</a>
+</section>
+
+<section class="content-section" aria-labelledby="home-impact-title">
+  <h2 class="srca-heading--hunter" id="home-impact-title">Impact at a glance</h2>
+  <%- include('impact') %>
+  <a class="page-link" href="/our-work#impact">See more results</a>
+</section>
+
+<section id="our-work" class="content-section" aria-labelledby="work-title">
+  <h2 class="srca-heading--hunter" id="work-title">Our three focus areas</h2>
+  <div class="home-pillars">
+    <div>
+      <h3 class="srca-heading--sage-large">Education</h3>
+      <p>Help children stay in school through tuition support, school supplies, and mentoring.</p>
+    </div>
+    <div>
+      <h3 class="srca-heading--sage-large">Basic needs</h3>
+      <p>Improve access to clean water and sanitation, repair homes, and provide food and emergency assistance.</p>
+    </div>
+    <div>
+      <h3 class="srca-heading--sage-large">Job creation</h3>
+      <p>Give people the work experience to earn a living and prepare to run a business of their own.</p>
+    </div>
+  </div>
+</section>
+
+<section id="contact" class="content-section" aria-labelledby="home-support-title">
+  <h2 class="srca-heading--hunter" id="home-support-title">How you can help</h2>
+  <p>Ask about giving, propose a student project, or support local businesses with your expertise, time, or supplies.</p>
+  <a class="page-link" href="/contact">Get in touch</a>
+</section>

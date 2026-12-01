@@ -1,8 +1,42 @@
-<%- include('../partials/head') %>
-<main id="main">
-  <h1>Contact us</h1>
-  <!-- TODO: named contact person(s), full inquiry form per the field list in the brief -->
-  <form method="post" action="/inquiries">
+<section class="work-intro" aria-labelledby="contact-title">
+  <h1 id="contact-title">Contact</h1>
+  <p>Get in touch with the Honiara team to ask about giving, propose a partnership, or learn more about our work.</p>
+</section>
+
+<section class="content-section" aria-labelledby="office-title">
+  <h2 class="srca-heading--hunter" id="office-title">Honiara office</h2>
+  <address>
+    Solomon Rise and Care Association<br>
+    Unit F, ACE Compound, Kukum Highway<br>
+    Honiara, Solomon Islands<br>
+    Mailing address: PO Box 739, Honiara, Solomon Islands
+  </address>
+  <ul>
+    <li><a href="mailto:solomonriseandcare@gmail.com">solomonriseandcare@gmail.com</a></li>
+    <li><a href="tel:+6777150132">+677 715 0132</a></li>
+    <li><a href="tel:+6777566868">+677 756 6868</a></li>
+  </ul>
+</section>
+
+<section id="donate" class="content-section" aria-labelledby="donate-title">
+  <h2 class="srca-heading--hunter" id="donate-title">Giving and funding</h2>
+  <p>Ask how to give, discuss the work you want to support, or propose a funded project.</p>
+  <a class="page-link" href="mailto:solomonriseandcare@gmail.com?subject=Giving%20and%20funding%20inquiry">Email us about giving</a>
+</section>
+
+<section class="content-section" aria-labelledby="partnerships-title">
+  <h2 class="srca-heading--hunter" id="partnerships-title">Partnerships</h2>
+  <h3 class="srca-heading--sage-large">Universities and student teams</h3>
+  <p>Get in touch about a student project that addresses a need in the Solomon Islands.</p>
+  <a class="page-link" href="mailto:solomonriseandcare@gmail.com?subject=University%20partnership%20inquiry">Email us about a university partnership</a>
+  <h3 class="srca-heading--sage-large">Businesses and community partners</h3>
+  <p>Ask about sharing expertise, mentoring local teams, or providing supplies and other in-kind support.</p>
+  <a class="page-link" href="mailto:solomonriseandcare@gmail.com?subject=Business%20or%20community%20partnership%20inquiry">Email us about a business or community partnership</a>
+</section>
+
+<section class="content-section" aria-labelledby="inquiry-title">
+  <h2 class="srca-heading--hunter" id="inquiry-title">Send an inquiry</h2>
+  <form class="inquiry-form" method="post" action="/inquiries">
     <label for="inquiryType">Inquiry type</label>
     <select id="inquiryType" name="inquiryType" required>
       <% ['donor','funder','university','business','volunteer','other'].forEach(function (t) { %>
@@ -16,7 +50,6 @@
     <label for="message">Message</label>
     <textarea id="message" name="message" required></textarea>
     <label><input type="checkbox" name="consent" required> I agree to be contacted by SRCA</label>
-    <button type="submit">Send</button>
+    <button type="submit" class="button">Send</button>
   </form>
-</main>
-<%- include('../partials/foot') %>
+</section>
