@@ -33,6 +33,9 @@ export default defineConfig({
       AI_FAKE_FAIL: '',
       // Turns on the verifyPasswordAndTotp stub (lib/auth.js) for tests only.
       FIELD_STUB_PASSWORD: 'test-only-password',
+      // Fixed so test/helpers/staff-session.js can sign session cookies the
+      // app will accept (the /admin/review tests).
+      SESSION_SECRET: 'vitest-only-session-secret',
       DATABASE_URL: testDb,
       DATABASE_URL_TEST: testDb,
     },

@@ -1,0 +1,211 @@
+// /admin/review (Phase 3) and, in Phase 4, /admin/conflicts. Owner: Michael.
+// Heidi links these into her admin navigation (plan §5, #15); this file never
+// touches her routes/admin.js.
+//
+// Mounted in app.js BEFORE routes/admin.js, at the same /admin prefix, so
+// these paths are answered here and everything else falls through to Heidi.
+//
+// Access (plan §5):
+//   * Heidi's requireLogin (middleware/requireLogin.js) gates every page:
+//     not signed in or mfaPassed !== true -> redirect to /admin/login;
+//     a role not listed -> 403.
+//   * GET: admin, editor, viewer (viewer sees everything, read only).
+//   * POST: admin, editor. A viewer gets 403 from the server even if they
+//     craft the request by hand; the buttons are also hidden for them.
+//   * POST also needs a same-origin Origin header (lib/same-origin.js).
+const express = require('express');
+const requireLogin = require('../middleware/requireLogin');
+const { requireSameOrigin } = require('../lib/same-origin');
+const review = require('../lib/review');
+const { createStorage } = require('../lib/storage');
+
+const router = express.Router();
+
+const READ_ROLES = ['admin', 'editor', 'viewer'];
+const WRITE_ROLES = ['admin', 'editor'];
+const canRead = requireLogin(...READ_ROLES);
+const canWrite = requireLogin(...WRITE_ROLES);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// These pages hold people's names, consents and GPS: never cache them in the
+// browser or a proxy. With S3 photos, the review page shows presigned S3
+// URLs, so the bucket's origin is added to img-src (the site-wide CSP from
+// helmet in app.js only allows 'self').
+router.use('/review', (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  if (process.env.STORAGE_DRIVER === 's3' && process.env.S3_BUCKET) {
+    const s3 = `https://${process.env.S3_BUCKET}.s3.${process.env.AWS_REGION || 'us-west-2'}.amazonaws.com`;
+    const csp = res.get('Content-Security-Policy');
+    if (csp) res.set('Content-Security-Policy', csp.replace(/img-src ([^;]*)/, `img-src $1 ${s3}`));
+  }
+  next();
+});
+
+// ---------------------------------------------------------------------------
+// View helpers
+// ---------------------------------------------------------------------------
+const ENTRY_TYPES = { visit: 'Visit', people_served: 'People served', business_metrics: 'Business numbers', story: 'Story' };
+// Times are shown in Honiara time: that's when the agent actually did the
+// work, and "recorded at 7 pm" means something only in the field's clock.
+const timeFmt = new Intl.DateTimeFormat('en-AU', {
+  timeZone: 'Pacific/Guadalcanal', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit',
+});
+const fmtTime = (t) => (t ? `${timeFmt.format(new Date(t))}` : '—');
+const fmtNum = (n) => (n == null ? '—' : Number(n).toLocaleString('en-AU', { maximumFractionDigits: 2 }));
+
+router.use('/review', (req, res, next) => {
+  const user = req.session && req.session.user;
+  res.locals.entryTypes = ENTRY_TYPES;
+  res.locals.fmtTime = fmtTime;
+  res.locals.fmtNum = fmtNum;
+  res.locals.canWrite = Boolean(user && WRITE_ROLES.includes(user.role));
+  next();
+});
+
+// One-shot message carried across a redirect (Post/Redirect/Get), so a
+// browser refresh after Approve doesn't re-send the form.
+function takeFlash(req) {
+  const f = req.session.reviewFlash || null;
+  delete req.session.reviewFlash;
+  return f;
+}
+
+// ---------------------------------------------------------------------------
+// GET /admin/review?status=pending|approved|rejected&page=N
+// ---------------------------------------------------------------------------
+router.get('/review', canRead, async (req, res, next) => {
+  try {
+    const page = Number.parseInt(req.query.page, 10);
+    const data = await review.listEntries({ status: String(req.query.status || 'pending'), page });
+    res.render('admin/review-list', { title: 'Review field entries', ...data, flash: takeFlash(req) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// GET /admin/review/:entryId
+// ---------------------------------------------------------------------------
+async function renderDetail(req, res, entryId, { status = 200, message = null, errors = {}, values = null } = {}) {
+  const detail = await review.getEntryDetail(entryId);
+  if (!detail) return res.status(404).render('public/404', { title: 'Page not found' });
+
+  // Signed, expiring photo URLs (local HMAC link or S3 presigned GET).
+  // Photos still uploading from the phone have no file yet.
+  const storage = createStorage();
+  for (const p of detail.photos) {
+    p.url = p.upload_status === 'uploaded' ? await storage.getPhotoUrl(p.photo_id, 'web') : null;
+  }
+
+  const { entry, metrics } = detail;
+  // The edit form shows what was submitted if it failed validation,
+  // otherwise the saved values.
+  const form = values || {
+    version: entry.version,
+    entry_date: entry.entry_date,
+    people_served: entry.people_served ?? '',
+    note: entry.note ?? '',
+    ...Object.fromEntries(review.METRIC_FIELDS.map((k) => [k, metrics ? metrics[k] ?? '' : ''])),
+  };
+  form.version = entry.version;
+
+  res.status(status).render('admin/review-detail', {
+    title: `Review: ${entry.place}`,
+    ...detail,
+    form,
+    errors,
+    message: message || takeFlash(req),
+  });
+}
+
+router.get('/review/:entryId', canRead, async (req, res, next) => {
+  try {
+    if (!UUID_RE.test(req.params.entryId)) return res.status(404).render('public/404', { title: 'Page not found' });
+    await renderDetail(req, res, req.params.entryId.toLowerCase());
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// POST actions. Order matters: login/role first (so a viewer or field user
+// gets 403 and a non-MFA session is sent to log in), then the Origin check.
+// ---------------------------------------------------------------------------
+function entryParam(req, res, next) {
+  if (!UUID_RE.test(req.params.entryId)) return res.status(404).render('public/404', { title: 'Page not found' });
+  req.entryId = req.params.entryId.toLowerCase();
+  next();
+}
+const post = (path, handler) => router.post(path, canWrite, requireSameOrigin, entryParam, async (req, res, next) => {
+  try {
+    await handler(req, res);
+  } catch (err) {
+    next(err);
+  }
+});
+
+const ALREADY = (s) => `Already ${s}. Nothing was changed.`;
+
+post('/review/:entryId/approve', async (req, res) => {
+  const out = await review.approveEntry({
+    entryId: req.entryId,
+    userId: req.session.user.id,
+    featureInNewsletter: req.body.feature_in_newsletter === 'on',
+    ip: req.ip,
+  });
+  if (out.result === 'not_found') return res.status(404).render('public/404', { title: 'Page not found' });
+  if (out.result === 'already') {
+    return renderDetail(req, res, req.entryId, { status: 409, message: { type: 'error', text: ALREADY(out.review_status) } });
+  }
+  if (out.result === 'conflict') {
+    return renderDetail(req, res, req.entryId, {
+      status: 409,
+      message: { type: 'error', text: 'This entry has an open sync conflict. Resolve it in Conflicts before approving.' },
+    });
+  }
+  req.session.reviewFlash = { type: 'success', text: 'Approved. It now counts on the public site.' };
+  res.redirect(303, '/admin/review');
+});
+
+post('/review/:entryId/reject', async (req, res) => {
+  const out = await review.rejectEntry({
+    entryId: req.entryId, userId: req.session.user.id, note: req.body.review_note, ip: req.ip,
+  });
+  if (out.result === 'not_found') return res.status(404).render('public/404', { title: 'Page not found' });
+  if (out.result === 'invalid') {
+    return renderDetail(req, res, req.entryId, { status: 400, errors: { review_note: out.error } });
+  }
+  if (out.result === 'already') {
+    return renderDetail(req, res, req.entryId, { status: 409, message: { type: 'error', text: ALREADY(out.review_status) } });
+  }
+  req.session.reviewFlash = { type: 'success', text: 'Sent back to the field agent with your note.' };
+  res.redirect(303, '/admin/review');
+});
+
+post('/review/:entryId/edit', async (req, res) => {
+  const out = await review.editEntry({ entryId: req.entryId, userId: req.session.user.id, form: req.body, ip: req.ip });
+  if (out.result === 'not_found') return res.status(404).render('public/404', { title: 'Page not found' });
+  if (out.result === 'invalid') {
+    return renderDetail(req, res, req.entryId, {
+      status: 400, errors: out.errors, values: req.body,
+      message: { type: 'error', text: 'Some values need fixing. Nothing was saved.' },
+    });
+  }
+  if (out.result === 'stale') {
+    // Re-render with the CURRENT copy (the reload), not the reviewer's
+    // values, so they see what changed before trying again.
+    return renderDetail(req, res, req.entryId, {
+      status: 409,
+      message: { type: 'error', text: 'This entry changed since you opened it. The page now shows the latest version; make your change again.' },
+    });
+  }
+  if (out.result === 'not_pending') {
+    return renderDetail(req, res, req.entryId, {
+      status: 409, message: { type: 'error', text: `Only pending entries can be edited. This one is ${out.review_status}.` },
+    });
+  }
+  req.session.reviewFlash = { type: 'success', text: `Saved. The entry is now version ${out.version}.` };
+  res.redirect(303, `/admin/review/${req.entryId}`);
+});
+
+module.exports = router;
