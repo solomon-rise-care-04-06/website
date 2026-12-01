@@ -12,11 +12,15 @@
 // installs alongside the old one and WAITS; the page shows "Update ready, tap
 // to reload". We don't skipWaiting() on our own, because swapping the code
 // under a half-filled form could break it.
-const CACHE_VERSION = 'srca-field-v2';
+const CACHE_VERSION = 'srca-field-v3';
 
 const SHELL = [
   '/field/',
-  '/field/styles.css',
+  // Shared stylesheets (Ash's). Outside /field/ but needed offline, so they
+  // are precached too. A change to either needs a CACHE_VERSION bump.
+  '/css/tokens.css',
+  '/css/components.css',
+  '/field/field.css',
   '/field/manifest.webmanifest',
   '/field/icons/icon-192.png',
   '/field/icons/icon-512.png',

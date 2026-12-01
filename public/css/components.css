@@ -1,0 +1,4 @@
+/* PLACEHOLDER. Ash's shared component styles replace this file.
+   It exists now only so the field app's service worker can precache it
+   (a missing file would make the whole install fail).
+   Field-only rules live in /field/field.css, which loads after this file. */

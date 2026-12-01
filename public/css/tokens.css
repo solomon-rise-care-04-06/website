@@ -1,0 +1,36 @@
+/* TEMPORARY design tokens. Ash's shared stylesheet replaces this file.
+   Field app and admin pages use ONLY these variables (no hard-coded colours
+   or spacing), so when Ash's file lands with the same names, everything
+   picks up the final values without touching any other CSS.
+
+   Colours: brand palette from Brand-decisions.md (plan §2).
+   Contrast on --cream: navy 14.1:1, hunter 7.6:1, white-on-hunter 7.9:1,
+   sage 3.19:1 (large text or decoration only). */
+:root {
+  --hunter: #215B33;   /* buttons, links, headings */
+  --navy: #102A43;     /* body text, button hover/focus */
+  --cream: #FBFAF2;    /* page background */
+  --white: #FFFFFF;
+  --sage: #6A9773;     /* large text / decoration only */
+  --jasmine: #FFD374;  /* accent, always with navy text */
+  --blue: #7AA9E2;     /* occasional accent */
+
+  /* Spacing scale (4 px steps at the small end). */
+  --space-1: 0.25rem;  /*  4px */
+  --space-2: 0.5rem;   /*  8px */
+  --space-3: 0.75rem;  /* 12px */
+  --space-4: 1rem;     /* 16px */
+  --space-5: 1.5rem;   /* 24px */
+  --space-6: 2rem;     /* 32px */
+
+  --radius: 10px;
+
+  /* Used as `outline: var(--focus-ring)`. Navy on cream is 14:1, well past
+     the 3:1 WCAG asks of a focus indicator. */
+  --focus-ring: 3px solid var(--navy);
+
+  /* PROPOSED ADDITION for Ash (not in the agreed list): error text and
+     invalid-field borders. No brand colour fits; 6.9:1 on cream. Errors
+     also carry an icon and text, never colour alone. */
+  --danger: #A61B1B;
+}

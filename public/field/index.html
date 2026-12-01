@@ -9,7 +9,11 @@
   <link rel="manifest" href="/field/manifest.webmanifest">
   <link rel="icon" href="/field/icons/icon-192.png">
   <link rel="apple-touch-icon" href="/field/icons/icon-192.png">
-  <link rel="stylesheet" href="/field/styles.css">
+  <!-- Shared tokens + components (Ash), then field-only rules. No web
+       fonts: the field app uses the phone's system font to save data. -->
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/field/field.css">
   <!-- One module script, no inline JS: the CSP (routes/field.js) forbids
        inline scripts so nothing injected into the page can read the token. -->
   <script type="module" src="/field/js/app.js"></script>

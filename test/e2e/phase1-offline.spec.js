@@ -28,6 +28,11 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   // ---------- 1. sign in, set PIN ----------
   await page.goto('/field/');
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  // Styles come from the shared tokens: a hunter-green button on cream,
+  // and the phone's system font (no web font in the field app).
+  await expect(page.getByRole('button', { name: 'Sign in' })).toHaveCSS('background-color', 'rgb(33, 91, 51)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(251, 250, 242)');
+  expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^system-ui/);
   await page.getByLabel('Email').fill('agent@example.org');
   await page.getByLabel('Password').fill('test-only-password');
   await page.getByLabel('6-digit code').fill('000000');
@@ -108,6 +113,8 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   // ---------- 4. close the app, still offline ----------
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Hello, Test Field Agent' })).toBeVisible();
+  // Offline, the shared /css/ files can only come from the SW precache.
+  await expect(page.getByRole('button', { name: 'Unlock' })).toHaveCSS('background-color', 'rgb(33, 91, 51)');
   await page.getByLabel('PIN', { exact: true }).fill('2580');
   await page.getByRole('button', { name: 'Unlock' }).click();
 
