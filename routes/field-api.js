@@ -1,6 +1,6 @@
 // /field/api/*: the JSON API the field app's phone code calls. Owner: Michael.
 //
-// Phase 1: login, logout, bootstrap. Phase 2 adds sync and photo upload.
+// Phase 1: login, logout, bootstrap. Phase 2: sync, photo upload + confirm.
 // Everything is JSON in and out; the phone never gets HTML from here, and the
 // service worker never caches these responses (plan §6: data lives in
 // IndexedDB, not in the HTTP cache).
@@ -11,6 +11,7 @@ const { z } = require('zod');
 const { query } = require('../db/pool');
 const { verifyPasswordAndTotp } = require('../lib/auth');
 const { createFieldSession, requireFieldUser, FIELD_ROLES } = require('../lib/field-auth');
+const { processSync } = require('../lib/sync');
 
 const router = express.Router();
 
@@ -194,6 +195,27 @@ router.get('/bootstrap', async (req, res, next) => {
       questions: questions.rows,
     });
   } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// POST /field/api/sync  (plan §3.3 step 2). All the rules live in lib/sync.js;
+// the route only connects the signed-in agent and their session.
+// ---------------------------------------------------------------------------
+router.post('/sync', async (req, res, next) => {
+  try {
+    const out = await processSync({
+      body: req.body,
+      user: { user_id: req.fieldUser.user_id },
+      sessionId: req.fieldUser.session_id,
+    });
+    const { rows: [{ server_time }] } = await query(`SELECT now() AS server_time`);
+    res.json({ server_time, ...out });
+  } catch (err) {
+    if (err.status === 400) {
+      return res.status(400).json({ error: 'The sync batch was not in the right shape.', code: 'validation', fields: err.fields });
+    }
     next(err);
   }
 });
