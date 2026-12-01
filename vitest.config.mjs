@@ -1,0 +1,41 @@
+// Test settings (plan §8). Run with `npx vitest run` or `npm test`; never plain
+// `vitest`, which starts watch mode and never exits.
+import { defineConfig, configDefaults } from 'vitest/config';
+import dotenv from 'dotenv';
+
+// Read DATABASE_URL_TEST from .env if it's there. Nothing else from .env is
+// passed to the tests (see env below).
+dotenv.config();
+const testDb = process.env.DATABASE_URL_TEST || '';
+
+export default defineConfig({
+  test: {
+    // Playwright specs live in test/e2e and run with `npx playwright test`,
+    // not vitest (Phase 2).
+    exclude: [...configDefaults.exclude, 'test/e2e/**'],
+
+    // Drivers are forced to their offline modes so a test can never touch S3
+    // or spend money on Bedrock, even if your .env says otherwise.
+    //
+    // DATABASE_URL is overwritten with the TEST database (or emptied). app.js
+    // loads .env with dotenv, but dotenv never overrides a variable that's
+    // already set, so this is what stops a test from wiping your dev data.
+    env: {
+      NODE_ENV: 'test',
+      STORAGE_DRIVER: 'local',
+      AI_DRIVER: 'fake',
+      AI_FAKE_FAIL: '',
+      DATABASE_URL: testDb,
+      DATABASE_URL_TEST: testDb,
+    },
+
+    // Rebuilds the test database once per run (skipped if DATABASE_URL_TEST
+    // isn't set).
+    globalSetup: ['test/setup/global-db.js'],
+
+    // One test file at a time: the DB tests share a single database, and
+    // parallel workers would also each load sharp, which costs RAM this Mac
+    // doesn't have.
+    fileParallelism: false,
+  },
+});
