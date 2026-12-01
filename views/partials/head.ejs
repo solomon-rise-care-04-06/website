@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= title %></title>
   <link rel="stylesheet" href="/css/site.css">
+  <% if (typeof publicBrand !== 'undefined' && publicBrand) { %>
+    <link rel="stylesheet" href="/css/tokens.css">
+    <link rel="stylesheet" href="/css/fonts.css">
+    <link rel="stylesheet" href="/css/components.css">
+  <% } %>
 </head>
-<body>
+<body<% if (typeof publicBrand !== 'undefined' && publicBrand) { %> class="srca-public srca-typography"<% } %>>
   <a class="skip-link" href="#main">Skip to content</a>

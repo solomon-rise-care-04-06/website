@@ -15,3 +15,6 @@ button, .button { display: inline-block; margin-top: 1rem; padding: 0.6rem 1rem;
 .skip-link { position: absolute; left: -999px; }
 .skip-link:focus { left: 1rem; top: 1rem; background: #fff; padding: 0.5rem; }
 .site-footer { padding: 1rem; text-align: center; font-size: 0.9rem; }
+
+/* Public pages opt into the approved light palette; admin and field stay separate. */
+body.srca-public { color: var(--navy); background: var(--cream); }
