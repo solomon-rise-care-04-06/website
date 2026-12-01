@@ -2,7 +2,7 @@
 
 Owner: Michael · Written Tue Dec 1 2026 · Everything due Thu Dec 3, 11:59 PM
 
-Put this file in the repo at `docs/field-app-plan.md`. The database is one file, `db/schema.sql`. It's generated from the Surrogate Keys tab of Michael's normalization workbook and matches the Lucid ERD; it holds all 50 tables, reference data, the public views and the contact-status trigger. Decisions are numbered (#1–#17) to match `claude/Field app decisions` in the project.
+Put this file in the repo at `docs/field-app-plan.md`. The database is one file, `db/schema.sql`. It matches the "3rd Normal Form w IDs" tab of `INTEX_Database_Normalization_4-06.xlsx` and the Lucid ERD; it holds all 55 tables, reference data, the public views (`v_public_results`, `v_map_points`, `v_public_photos`, `v_business_progress`) and the contact-status trigger. Sample data is in `db/seed.sql`. Decisions are numbered (#1–#17) to match `claude/Field app decisions` in the project.
 
 ---
 
@@ -164,7 +164,7 @@ tests/
   "consents":  [{ "consent_id": "uuid", "person_name": "...", "method": "verbal", "is_minor": false, "guardian_name": null,
                   "allow_website": true, "allow_newsletter": false, "given_at": "ISO" }],
   "entries":   [{ "entry_id": "uuid", "base_version": 0, "payload_sha256": "...", "entry_type": "business_metrics",
-                  "project_id": 3, "business_id": 7,
+                  "project_id": null, "business_id": 7,
                   "entry_date": "2026-11-28", "people_served": null, "latitude": -9.43, "longitude": 159.95,
                   "gps_accuracy_m": 12, "location_source": "gps", "note": "...", "recorded_at": "ISO",
                   "metrics": { "reporting_month": "2026-11-01", "employee_count": 6, "hours_worked": 240,
@@ -189,7 +189,7 @@ tests/
 | Exists, `version > base_version` (a reviewer edited it meanwhile) | Store incoming as `sync_conflict` type `same_entry` (both full JSON copies); **don't overwrite** | `conflict` |
 | New or updated `business_metrics`, and another non-rejected entry has the same `business_id` + `reporting_month` | Save this entry normally, then add `sync_conflict` type `same_business_month` pointing at the other entry | `accepted` + `conflict` flag |
 
-- When an entry has a `business_id`, the server sets `project_id` from `business.project_id` and ignores the project the phone sent, so an entry can never point at a business from a different project.
+- An entry is about a project **or** a business, never both (`entry_project_or_business` CHECK in the final schema). The phone sends exactly one of `project_id` / `business_id`; zod rejects a payload with both or neither, and `business_metrics` must have `business_id` (`entry_metrics_need_business`). A business entry's project and pillar are read through `business.project_id` (`LEFT JOIN business b … COALESCE(e.project_id, b.project_id)`), never stored on the entry.
 - Consents are inserted with `ON CONFLICT (consent_id) DO NOTHING`. The field app never edits a consent; only an admin can withdraw one.
 - Coach questions: insert with `ON CONFLICT DO NOTHING`; answering is covered in §7.
 - Every call writes one `sync_log` row with all of its counts.
@@ -226,9 +226,9 @@ Everything follows the walkthrough mockup and its colors. All tap targets are at
    - **Recent entries** list, each with a status pill: *On this phone* · *Sent* · *Approved, now on the map* · *Needs fixing* (shows the reviewer's note) · *Reviewer is checking a conflict*.
    - A Coach badge when an answer has arrived (#14).
 4. **New entry** (one scrolling form; the type buttons at the top change the fields #5):
-   - **Place:** one searchable list of projects and businesses from `ref`. Picking a business fills in its project (`business.project_id`), and picking a project leaves the business empty. The pillar shows as read-only text, filled in automatically from the place.
+   - **Place:** one searchable list of projects and businesses from `ref`. Picking a business sets only `business_id` (its project shows as read-only text from `business.project_id`); picking a project sets only `project_id`. The pillar shows as read-only text, filled in automatically from the place.
    - **Date:** today by default.
-   - **Location chip:** GPS starts when the form opens, using `enableHighAccuracy: true`, a 30 s timeout and up to 5 minutes' cached position. It shows "Location ✓ ±12 m," and after 30 s falls back to "Using project location (approximate)" (#8). A Retry button is next to it.
+   - **Location chip:** GPS starts when the form opens, using `enableHighAccuracy: true`, a 30 s timeout and up to 5 minutes' cached position. It shows "Location ✓ ±12 m," and after 30 s falls back to "Using project location (approximate)", which is the business's own location for a business entry (#8). A Retry button is next to it.
    - **Fields by type:**
      - *Visit:* people present (optional), what happened (note)
      - *People served:* total (required) (#6)
