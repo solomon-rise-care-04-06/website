@@ -50,7 +50,11 @@ describeDb('schema.sql setup flow', () => {
   });
 
   it('loaded the test seed: one agent, one editor, two projects, two businesses', async () => {
-    const users = await query(`SELECT role FROM app_user ORDER BY role`);
+    // Look up the seed's own rows: other test files may add users of their
+    // own (they share one database), so counting all users would be flaky.
+    const users = await query(
+      `SELECT email, role FROM app_user WHERE email IN ('agent@example.org', 'editor@example.org') ORDER BY role`
+    );
     expect(users.rows.map((r) => r.role)).toEqual(['editor', 'field']);
     const counts = await query(`SELECT (SELECT COUNT(*) FROM project)::int AS p, (SELECT COUNT(*) FROM business)::int AS b`);
     expect(counts.rows[0]).toEqual({ p: 2, b: 2 });
