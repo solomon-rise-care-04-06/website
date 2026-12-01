@@ -21,27 +21,29 @@
 <section id="donate" class="content-section" aria-labelledby="donate-title">
   <h2 class="srca-heading--hunter" id="donate-title">Giving and funding</h2>
   <p>Ask how to give, discuss the work you want to support, or propose a funded project.</p>
-  <a class="page-link" href="mailto:solomonriseandcare@gmail.com?subject=Giving%20and%20funding%20inquiry">Email us about giving</a>
+  <a class="page-link" href="/contact?type=donor#inquiry">Start a giving inquiry</a>
 </section>
 
 <section class="content-section" aria-labelledby="partnerships-title">
   <h2 class="srca-heading--hunter" id="partnerships-title">Partnerships</h2>
   <h3 class="srca-heading--sage-large">Universities and student teams</h3>
   <p>Get in touch about a student project that addresses a need in the Solomon Islands.</p>
-  <a class="page-link" href="mailto:solomonriseandcare@gmail.com?subject=University%20partnership%20inquiry">Email us about a university partnership</a>
+  <a class="page-link" href="/contact?type=university#inquiry">Start a university inquiry</a>
   <h3 class="srca-heading--sage-large">Businesses and community partners</h3>
   <p>Ask about sharing expertise, mentoring local teams, or providing supplies and other in-kind support.</p>
-  <a class="page-link" href="mailto:solomonriseandcare@gmail.com?subject=Business%20or%20community%20partnership%20inquiry">Email us about a business or community partnership</a>
+  <a class="page-link" href="/contact?type=business#inquiry">Start a business inquiry</a>
 </section>
 
-<section class="content-section" aria-labelledby="inquiry-title">
+<section id="inquiry" class="content-section" aria-labelledby="inquiry-title">
   <h2 class="srca-heading--hunter" id="inquiry-title">Send an inquiry</h2>
+  <p>The inquiry form will open for submissions once it is connected to SR&amp;C’s inquiry system.</p>
   <form class="inquiry-form" method="post" action="/inquiries">
     <label for="inquiryType">Inquiry type</label>
     <select id="inquiryType" name="inquiryType" required>
-      <% ['donor','funder','university','business','volunteer','other'].forEach(function (t) { %>
-        <option value="<%= t %>" <%= inquiryType === t ? 'selected' : '' %>><%= t %></option>
-      <% }) %>
+      <option value="">Select an inquiry type</option>
+      <% for (const [value, label] of Object.entries(inquiryTypes)) { %>
+        <option value="<%= value %>" <%= inquiryType === value ? "selected" : "" %>><%= label %></option>
+      <% } %>
     </select>
     <label for="name">Name</label>
     <input id="name" name="name" required>
@@ -50,6 +52,6 @@
     <label for="message">Message</label>
     <textarea id="message" name="message" required></textarea>
     <label><input type="checkbox" name="consent" required> I agree to be contacted by SRCA</label>
-    <button type="submit" class="button">Send</button>
+    <button type="submit" class="button" disabled>Send inquiry</button>
   </form>
 </section>

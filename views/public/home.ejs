@@ -1,35 +1,67 @@
-<section class="home-intro" aria-labelledby="home-title">
-  <h1 id="home-title">Growing together in the Solomon Islands</h1>
-  <p>Solomon Rise and Care Association helps families keep children in school, meet basic needs, and build livelihoods through local jobs. Our team is based in Honiara.</p>
-  <a class="button page-action" href="/our-work">Explore our work</a>
+<section class="home-intro" aria-labelledby="mission-title">
+  <h1 class="srca-heading--hunter" id="mission-title">Our Mission</h1>
+  <blockquote>
+    <p>Bridge the gap between need and opportunity, with dignity, faith and self-reliance.</p>
+  </blockquote>
+  <div class="mission-gallery" role="group" aria-label="Photos from the Solomon Islands">
+    <div class="mission-gallery-track" id="mission-photos" tabindex="0" role="group" aria-label="Photo slides">
+      <img src="/photos/mission-waterfront.webp" width="1536" height="1080"
+           alt="A wooden pier extends over the water in front of homes along a forested shore.">
+      <img src="/photos/mission-building-crew.webp" width="2400" height="1688" loading="lazy"
+           alt="A crew works together to lay concrete blocks.">
+      <img src="/photos/mission-home-framing.webp" width="1536" height="1080" loading="lazy"
+           alt="A timber house frame under construction among banana trees.">
+      <img src="/photos/mission-hammock.webp" width="1500" height="1055" loading="lazy"
+           alt="Three children sit together in a blue hammock under banana trees.">
+    </div>
+    <div class="mission-gallery-controls" hidden>
+      <button type="button" class="srca-icon-button" data-photo-step="-1" aria-label="Previous photo" aria-controls="mission-photos">
+        <span class="srca-chevron srca-chevron--previous" aria-hidden="true"></span>
+      </button>
+      <div class="mission-gallery-dots" role="group" aria-label="Choose a photo">
+        <button type="button" class="srca-icon-button" data-photo-index="0" aria-label="Waterfront" aria-current="true"></button>
+        <button type="button" class="srca-icon-button" data-photo-index="1" aria-label="Crew laying blocks"></button>
+        <button type="button" class="srca-icon-button" data-photo-index="2" aria-label="Home under construction"></button>
+        <button type="button" class="srca-icon-button" data-photo-index="3" aria-label="Children in a hammock"></button>
+      </div>
+      <button type="button" class="srca-icon-button" data-photo-step="1" aria-label="Next photo" aria-controls="mission-photos">
+        <span class="srca-chevron" aria-hidden="true"></span>
+      </button>
+    </div>
+  </div>
 </section>
+<script type="module" src="/mission-gallery.js"></script>
 
-<section class="content-section" aria-labelledby="home-impact-title">
-  <h2 class="srca-heading--hunter" id="home-impact-title">Impact at a glance</h2>
+<section class="home-impact" aria-labelledby="home-impact-title">
+  <h2 class="srca-heading--hunter" id="home-impact-title">Impact</h2>
   <%- include('impact') %>
-  <a class="page-link" href="/our-work#impact">See more results</a>
 </section>
 
-<section id="our-work" class="content-section" aria-labelledby="work-title">
-  <h2 class="srca-heading--hunter" id="work-title">Our three focus areas</h2>
-  <div class="home-pillars">
+<section id="our-work" class="content-section home-focus" aria-labelledby="work-title">
+  <h2 class="srca-heading--hunter" id="work-title">Our focus areas</h2>
+  <div class="pillar-grid">
     <div>
-      <h3 class="srca-heading--sage-large">Education</h3>
+      <h3><a class="srca-link" href="/our-work/education">Education</a></h3>
       <p>Help children stay in school through tuition support, school supplies, and mentoring.</p>
     </div>
     <div>
-      <h3 class="srca-heading--sage-large">Basic needs</h3>
+      <h3><a class="srca-link" href="/our-work/basic-needs">Basic needs</a></h3>
       <p>Improve access to clean water and sanitation, repair homes, and provide food and emergency assistance.</p>
     </div>
     <div>
-      <h3 class="srca-heading--sage-large">Job creation</h3>
+      <h3><a class="srca-link" href="/our-work/job-creation">Job creation</a></h3>
       <p>Give people the work experience to earn a living and prepare to run a business of their own.</p>
     </div>
   </div>
 </section>
 
-<section id="contact" class="content-section" aria-labelledby="home-support-title">
-  <h2 class="srca-heading--hunter" id="home-support-title">How you can help</h2>
-  <p>Ask about giving, propose a student project, or support local businesses with your expertise, time, or supplies.</p>
-  <a class="page-link" href="/contact">Get in touch</a>
+<section class="home-values" aria-labelledby="home-values-title">
+  <h2 class="srca-heading--hunter" id="home-values-title">What guides us</h2>
+  <ul role="list">
+    <li>Faith in action</li>
+    <li>Compassion</li>
+    <li>Integrity</li>
+    <li>Self-reliance</li>
+    <li>Family-centered support</li>
+  </ul>
 </section>
