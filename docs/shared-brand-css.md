@@ -27,3 +27,20 @@ accessibility with the brand owner. The chart colors and arch photo shape remain
 available as design directions. These CSS files do not implement chart tooltips,
 mobile navigation, form validation, or other JavaScript behavior. Check contrast
 on the actual background, especially sage small text and pale-blue chart marks.
+
+## Typography and shared components
+
+Use `srca-typography` on a section to apply the responsive type scale and
+navy body text. Headings default to navy; add `srca-heading--hunter` or
+`srca-heading--sage-large` where appropriate. Sage on cream or white is for
+text at least 24 CSS pixels at the selected light weight; the H3 helper changes
+to hunter at the mobile breakpoint. Avoid sage on smaller text or backgrounds
+where its contrast is insufficient. A site's own CSS may affect precedence.
+
+Use the opt-in `srca-nav`, `srca-footer`, `srca-surface-blue`, table, field,
+chart, legend, list, and loading classes where those components are needed.
+The three chart tokens are `--chart-1`, `--chart-2`, and `--chart-3`; provide
+legible labels and do not rely on color alone. Wrap wide tables in
+`srca-table-wrap` for scrolling on narrow screens. A blue surface uses navy
+primary buttons. Existing site-specific styles continue to take precedence
+until a page explicitly adopts the shared components.

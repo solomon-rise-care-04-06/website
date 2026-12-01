@@ -47,6 +47,18 @@
   --status-complete-bg: #E1F3DA;
   --disabled-bg: #DDE4DD;
   --disabled-text: #4B5B4D;
+  --placeholder-text: #526477;
+  --skeleton-bg: #DCE6DC;
+  --chart-grid: #B4C4B8;
+  --chart-1: var(--navy);
+  --chart-2: var(--blue);
+  --chart-3: var(--pale-blue);
+  --chart-accent: var(--jasmine);
+  --radius-field: 0.375rem;
+  --radius-panel: 1.25rem;
+  --content-width: 72rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
   --control-height: 2.75rem;
   --button-height: 3.375rem;
 }
