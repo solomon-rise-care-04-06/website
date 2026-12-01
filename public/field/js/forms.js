@@ -409,6 +409,8 @@ export async function entryForm({ user, entryId = null, keep = null }) {
     }
     gps?.cancel();
     cleanup();
+    // app.js listens: asks for a Background Sync and, with signal, syncs now.
+    window.dispatchEvent(new CustomEvent('field:saved', { detail: { entry_id: entry.entry_id } }));
     const visit = [...allVisitConsents()].filter((c) => !state.newConsents.has(c.consent_id) || usedIds.has(c.consent_id));
     savedScreen({ entry, keep: { project_id: entry.project_id, business_id: entry.business_id, entry_date: entry.entry_date, entry_type: entry.entry_type, location: state.location, visitConsents: visit } });
   }

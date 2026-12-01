@@ -5,6 +5,7 @@ import * as store from './db.js';
 import { api } from './api.js';
 import { hashPin, verifyPin, isValidPin, MAX_PIN_FAILS } from './pin.js';
 import { ENTRY_TYPES } from './validate.js';
+import { onWifi } from './sync-engine.js';
 
 // ---------------------------------------------------------------------------
 // Sign in (needs signal) -> Set PIN
@@ -165,9 +166,12 @@ export const STATUS = {
   approved: { cls: 'approved', icon: '✓', text: 'Approved, now on the map' },
   rejected: { cls: 'rejected', icon: '!', text: 'Needs fixing' },
   conflict: { cls: 'conflict', icon: '⚖', text: 'Reviewer is checking a conflict' },
+  // The server refused it (e.g. a place that was deleted): fix and save again.
+  invalid: { cls: 'rejected', icon: '!', text: 'Not accepted, needs fixing' },
 };
 export function statusOf(e) {
   if (e.sync_state === 'conflict') return STATUS.conflict;
+  if (e.sync_state === 'local' && e.last_error) return STATUS.invalid;
   if (e.sync_state === 'locked' || e.server_status?.status === 'approved') return STATUS.approved;
   if (e.server_status?.status === 'rejected' && e.sync_state !== 'local') return STATUS.rejected;
   if (e.sync_state === 'local') return STATUS.local;
@@ -178,6 +182,7 @@ const pill = (st) => h('span', { class: `srca-badge pill ${st.cls}` }, h('span',
 
 export async function bannerText(user, { syncing = false, lastError = null } = {}) {
   const { entriesWaiting, photosWaiting, needsAttention } = await store.queueCounts(user.user_id);
+  const { wifi_only_photos: wifiOnly } = await store.getSettings();
   const plural = (n, w) => `${n} ${n === 1 ? w : w.replace(/y$/, 'ie') + 's'}`; // entry -> entries
   if (syncing) return { cls: '', text: 'Syncing…' };
   if (needsAttention) return { cls: 'alert', text: `${plural(needsAttention, 'entry')} need${needsAttention === 1 ? 's' : ''} your attention` };
@@ -185,6 +190,11 @@ export async function bannerText(user, { syncing = false, lastError = null } = {
     const parts = [];
     if (entriesWaiting) parts.push(plural(entriesWaiting, 'entry'));
     if (photosWaiting) parts.push(plural(photosWaiting, 'photo'));
+    // Plan §3.4: "4 photos waiting for Wi-Fi" when only photos are left and
+    // the Wi-Fi-only setting is holding them back.
+    if (!entriesWaiting && wifiOnly && !onWifi() && navigator.onLine) {
+      return { cls: 'warn', text: `${plural(photosWaiting, 'photo')} waiting for Wi-Fi` };
+    }
     const where = !navigator.onLine ? ' · No signal' : lastError ? ' · Will try again soon' : '';
     return { cls: 'warn', text: `${parts.join(' and ')} waiting${where}` };
   }
@@ -272,6 +282,11 @@ export async function entryDetailScreen({ user, entryId }) {
   render(
     h('h1', {}, ENTRY_TYPES[e.entry_type]),
     st === STATUS.rejected ? h('div', { class: 'banner alert' }, h('p', {}, `Reviewer’s note: ${e.server_status.note || '(no note)'}`)) : null,
+    // Why the server refused it, in the server's own words (plan §3.3).
+    st === STATUS.invalid ? h('div', { class: 'banner alert' },
+      h('p', {}, e.last_error.status === 'forbidden'
+        ? 'This entry belongs to another agent on the server, so it can’t be sent from here.'
+        : `The server didn’t accept this entry: ${(e.last_error.errors || []).map((x) => x.message).join(' ') || 'unknown reason'}. Edit it and save to send it again.`)) : null,
     h('dl', { class: 'kv' }, rows.map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
     m ? [h('h2', {}, `Business numbers, ${m.reporting_month?.slice(0, 7)}`),
       h('dl', { class: 'kv' },

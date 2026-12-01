@@ -12,7 +12,12 @@
 // installs alongside the old one and WAITS; the page shows "Update ready, tap
 // to reload". We don't skipWaiting() on our own, because swapping the code
 // under a half-filled form could break it.
-const CACHE_VERSION = 'srca-field-v5';
+// A MODULE worker (registered with type: 'module' in app.js), so it can
+// import the page's own sync engine for Background Sync below.
+import { syncNow } from './js/sync-engine.js';
+import * as store from './js/db.js';
+
+const CACHE_VERSION = 'srca-field-v6';
 
 const SHELL = [
   '/field/',
@@ -27,6 +32,8 @@ const SHELL = [
   '/field/vendor/idb.js',
   '/field/js/app.js',
   '/field/js/api.js',
+  '/field/js/canonical.js',
+  '/field/js/payload.js',
   '/field/js/consent.js',
   '/field/js/db.js',
   '/field/js/forms.js',
@@ -98,4 +105,22 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-// Phase 2 adds: self.addEventListener('sync', ...) for Background Sync.
+// Background Sync (plan §3.3): Chrome fires this when the phone has a
+// connection again, even if the app was closed. It runs the SAME syncNow as
+// the page; the Web Lock inside it means the page and this worker never
+// sync at the same time. Only the agent who last used the phone is synced
+// (their token is in IndexedDB); other agents on a shared phone sync next
+// time they unlock.
+self.addEventListener('sync', (event) => {
+  if (event.tag !== 'srca-sync') return;
+  event.waitUntil((async () => {
+    const uid = await store.currentUserId();
+    const user = uid ? await store.getUser(uid) : null;
+    if (!user?.token) return;
+    const res = await syncNow(user, { reason: 'background' });
+    // Tell any open page to redraw its banner and statuses.
+    for (const client of await self.clients.matchAll({ type: 'window' })) client.postMessage({ type: 'SYNC_DONE' });
+    // Throwing makes Chrome retry the sync event later with its own backoff.
+    if (!res.ok && !res.skipped) throw res.error || new Error('sync failed');
+  })());
+});

@@ -14,7 +14,7 @@ import * as store from './db.js';
 import { api, onAuthFailure } from './api.js';
 import { parseHash, go, markTab } from './router.js';
 import { startIdleTimer } from './pin.js';
-import { syncNow, onSyncStatus } from './sync-engine.js';
+import { syncNow, onSyncStatus, backoffDelay } from './sync-engine.js';
 import { entryForm } from './forms.js';
 import * as screens from './screens.js';
 
@@ -27,7 +27,18 @@ const tabs = document.getElementById('tabs');
 async function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
   // Scope /field/ keeps the worker away from the public and admin sites.
-  const reg = await navigator.serviceWorker.register('/field/sw.js', { scope: '/field/' });
+  // type: 'module' lets the worker import the same sync-engine.js the page
+  // uses, so a Background Sync can run a full sync with the app closed
+  // (Chrome on Android, our target, supports module service workers).
+  const reg = await navigator.serviceWorker.register('/field/sw.js', { scope: '/field/', type: 'module' });
+  // The worker finished a Background Sync: refresh what's on screen.
+  navigator.serviceWorker.addEventListener('message', (event) => {
+    if (event.data?.type === 'SYNC_DONE' && state.unlocked) {
+      screens.refreshBanner(state.user, state.sync);
+      const { name, params } = parseHash();
+      if (name === 'home' || (name === 'entry' && params[1] !== 'edit')) route();
+    }
+  });
   const hadController = !!navigator.serviceWorker.controller;
   const offerUpdate = (worker) => toast('Update ready.', {
     label: 'Tap to reload',
@@ -74,6 +85,7 @@ async function startAs(user, { message } = {}) {
 
 function lock() {
   if (!state.user) return;
+  scheduleNext(null);
   state.unlocked = false;
   showTabs(false);
   screens.showLock({
@@ -154,13 +166,51 @@ async function route() {
 window.addEventListener('hashchange', route);
 
 // ---------------------------------------------------------------------------
-// Sync triggers (Phase 1: app open, coming online, "Sync now")
+// Sync triggers (plan §3.3): app open, coming online, "Sync now", a save,
+// every 60 s while the queue isn't empty, and Background Sync in the service
+// worker. All of them go through syncNow, whose Web Lock means only one runs
+// at a time, so overlapping triggers are harmless.
 // ---------------------------------------------------------------------------
+const TIMER_MS = 60_000;
+let timer = null;
+let failures = 0;
+
+function scheduleNext(ms) {
+  clearTimeout(timer);
+  timer = ms == null ? null : setTimeout(() => runSync('timer'), ms);
+}
+
+// Ask Chrome to wake the service worker when there's a connection, even if
+// the app is closed by then. Best effort: not every browser has it.
+function requestBackgroundSync() {
+  navigator.serviceWorker?.ready
+    .then((reg) => reg.sync?.register('srca-sync'))
+    .catch(() => {});
+}
+
 async function runSync(reason) {
   if (!state.unlocked || !state.user?.token) return;
-  const res = await syncNow(state.user, { reason });
+  const user = state.user;
+  const res = await syncNow(user, { reason });
   if (reason === 'manual' && res.skipped === 'offline') announce('No signal. Everything is saved on this phone.');
+  if (state.user !== user) return; // switched agent meanwhile
+
+  // A failed run backs off (10 s, 30 s, 2 min, 10 min, 30 min); otherwise
+  // check again in 60 s while anything is still waiting.
+  if (res.ok) failures = 0;
+  else if (!res.skipped) failures += 1;
+  const { entriesWaiting, photosWaiting } = await store.queueCounts(user.user_id);
+  const waiting = entriesWaiting + photosWaiting > 0;
+  if (!res.ok && !res.skipped) scheduleNext(backoffDelay(failures));
+  else scheduleNext(waiting ? TIMER_MS : null);
+  if (waiting) requestBackgroundSync();
 }
+
+// forms.js fires this after "Save on this phone".
+window.addEventListener('field:saved', () => {
+  requestBackgroundSync();
+  if (navigator.onLine) runSync('saved');
+});
 
 onSyncStatus((s) => {
   state.sync = { syncing: s.state === 'syncing', lastError: s.state === 'error' ? s.error : null };
