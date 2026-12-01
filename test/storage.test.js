@@ -8,7 +8,7 @@ import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import storageModule from '../lib/storage.js';
 
-const { createStorage, processPhoto, keyFor } = storageModule;
+const { createStorage, processPhoto, keyFor, verifyLocalPhotoUrl } = storageModule;
 const FIX = path.join(__dirname, 'fixtures');
 const PHOTO_ID = '6f1c2b6e-1d2a-4c55-9a51-0b7f3c2d9e10';
 
@@ -97,8 +97,24 @@ describe('local storage driver', () => {
     }
   });
 
-  it('readTarget points /media at a file for local, nothing for a missing photo', async () => {
-    expect(await storage.readTarget(keyFor(PHOTO_ID, 'web'))).toHaveProperty('file');
-    expect(await storage.readTarget(keyFor('00000000-0000-4000-8000-000000000000', 'web'))).toBeNull();
+  it('getPhotoUrl gives a signed, expiring local URL that cannot be edited', async () => {
+    const url = await storage.getPhotoUrl(PHOTO_ID, 'web');
+    const u = new URL(url, 'http://x');
+    const [, , , id, size] = u.pathname.split('/');
+    const exp = u.searchParams.get('exp');
+    const sig = u.searchParams.get('sig');
+
+    expect(verifyLocalPhotoUrl(id, size, exp, sig)).toBe(true);
+    // Swapping the size, photo or expiry breaks the signature.
+    expect(verifyLocalPhotoUrl(id, 'original', exp, sig)).toBe(false);
+    expect(verifyLocalPhotoUrl('00000000-0000-4000-8000-000000000000', size, exp, sig)).toBe(false);
+    expect(verifyLocalPhotoUrl(id, size, String(Number(exp) + 60), sig)).toBe(false);
+    // An expired link is refused even with a valid signature.
+    const expired = new URL(await storage.getPhotoUrl(PHOTO_ID, 'web', -10), 'http://x');
+    expect(verifyLocalPhotoUrl(id, size, expired.searchParams.get('exp'), expired.searchParams.get('sig'))).toBe(false);
+  });
+
+  it('getPhotoUrl returns null for a photo that was never uploaded', async () => {
+    expect(await storage.getPhotoUrl('00000000-0000-4000-8000-000000000000', 'web')).toBeNull();
   });
 });
