@@ -12,7 +12,7 @@
 // installs alongside the old one and WAITS; the page shows "Update ready, tap
 // to reload". We don't skipWaiting() on our own, because swapping the code
 // under a half-filled form could break it.
-const CACHE_VERSION = 'srca-field-v3';
+const CACHE_VERSION = 'srca-field-v4';
 
 const SHELL = [
   '/field/',

@@ -1,22 +1,18 @@
 /* Field-app-only rules. Load order (index.html):
-     /css/tokens.css      design tokens (Ash; temporary copy until hers lands)
+     /css/tokens.css      design tokens (Ash)
      /css/components.css  shared components (Ash)
      /field/field.css     this file
    Rule for this file: colours and spacing come ONLY from tokens.css
-   variables. The few derived values (borders, backdrop) are mixed from
-   those tokens with color-mix(), so changing a token changes them too. */
+   variables. components.css classes are opt-in (srca-*), so they don't
+   restyle this markup; fonts.css is deliberately NOT loaded (no web fonts). */
 
 :root {
   /* Field-only sizes, built from the spacing scale. */
   --tap: calc(var(--space-6) + var(--space-4));          /* 48px: every target (plan §4; WCAG 2.5.8 needs 24) */
   --tabs-h: calc(var(--space-6) * 2);                    /* 64px bottom tab bar */
-  /* Derived colours (no new hex values):
-     --line: input borders, about 5.4:1 on cream, past the 3:1 that WCAG
-     1.4.11 asks for form controls. --border: decorative card edges. */
-  --line: color-mix(in srgb, var(--navy) 70%, var(--white));
-  --border: color-mix(in srgb, var(--navy) 18%, var(--cream));
+  /* Ash's functional tokens (tokens.css) for borders and errors; only the
+     dialog backdrop is mixed here, from navy, so no new hex value appears. */
   --backdrop: color-mix(in srgb, var(--navy) 60%, transparent);
-  --muted-bg: color-mix(in srgb, var(--navy) 10%, var(--cream));
 
   /* System fonts only: a web font costs data the agents pay for (plan §2).
      Set on :root AND re-applied to form controls below, so a web font
@@ -56,7 +52,7 @@ p { margin: var(--space-2) 0; }
    cream gap, so the ring shows even around a navy (focused) button. */
 :focus-visible {
   outline: var(--focus-ring);
-  outline-offset: var(--space-1);
+  outline-offset: var(--focus-offset);
 }
 
 .visually-hidden {
@@ -111,14 +107,14 @@ input[type=date], input[type=month], input[type=search], select, textarea {
   width: 100%; min-height: var(--tap);
   padding: var(--space-2) var(--space-3);
   font: inherit; color: var(--navy); background: var(--white);
-  border: 2px solid var(--line); border-radius: var(--radius);
+  border: 2px solid var(--border-control); border-radius: var(--radius);
 }
 textarea { min-height: calc(var(--space-6) * 3); }
-input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true] { border-color: var(--danger); border-width: 3px; }
-fieldset { border: 2px solid var(--line); border-radius: var(--radius); padding: var(--space-3) var(--space-4); margin: var(--space-4) 0; }
+input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true] { border-color: var(--error); border-width: 3px; }
+fieldset { border: 2px solid var(--border-control); border-radius: var(--radius); padding: var(--space-3) var(--space-4); margin: var(--space-4) 0; }
 .choice { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap); font-weight: 400; }
 .choice input { width: var(--space-5); height: var(--space-5); margin: 0; accent-color: var(--hunter); }
-.error { color: var(--danger); font-weight: 600; margin: var(--space-1) 0 0; }
+.error { color: var(--error); font-weight: 600; margin: var(--space-1) 0 0; }
 .error::before { content: "⚠ "; }
 .error:empty { display: none; }
 .readonly { padding: var(--space-2) 0; font-weight: 600; }
@@ -135,11 +131,11 @@ fieldset { border: 2px solid var(--line); border-radius: var(--radius); padding:
 .types input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .types input:checked + span::before { content: "✓ "; }
 .types label:has(input:checked) { background: var(--hunter); color: var(--white); }
-.types label:has(input:focus-visible) { outline: var(--focus-ring); outline-offset: var(--space-1); }
+.types label:has(input:focus-visible) { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 
 /* ---------- cards, banners, pills ---------- */
 .card {
-  background: var(--white); border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--white); border: 1px solid var(--border-subtle); border-radius: var(--radius);
   padding: var(--space-3) var(--space-4); margin: var(--space-3) 0;
 }
 .banner {
@@ -148,12 +144,12 @@ fieldset { border: 2px solid var(--line); border-radius: var(--radius); padding:
   padding: var(--space-3) var(--space-4); margin: var(--space-2) 0 var(--space-4);
 }
 .banner.warn { border-left-color: var(--jasmine); }
-.banner.alert { border-left-color: var(--danger); }
+.banner.alert { border-left-color: var(--error); }
 .entry-list { list-style: none; padding: 0; margin: 0; }
 .entry-list a {
   display: flex; gap: var(--space-3); align-items: center; justify-content: space-between;
   min-height: var(--tabs-h); padding: var(--space-3) var(--space-4); margin: var(--space-2) 0;
-  background: var(--white); border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--white); border: 1px solid var(--border-subtle); border-radius: var(--radius);
   color: var(--navy); text-decoration: none;
 }
 .entry-list a:hover { border-color: var(--hunter); }
@@ -166,7 +162,7 @@ fieldset { border: 2px solid var(--line); border-radius: var(--radius); padding:
 .pill.local { color: var(--navy); }
 .pill.sent { color: var(--hunter); }
 .pill.approved { color: var(--white); background: var(--hunter); border-color: var(--hunter); }
-.pill.rejected { color: var(--danger); }
+.pill.rejected { color: var(--error); }
 .pill.conflict { color: var(--navy); background: var(--jasmine); border-color: var(--jasmine); }
 .badge {
   display: inline-block; min-width: var(--space-5); height: var(--space-5); margin-left: var(--space-1);
@@ -176,7 +172,7 @@ fieldset { border: 2px solid var(--line); border-radius: var(--radius); padding:
 .chip {
   display: inline-flex; align-items: center; gap: var(--space-2); min-height: calc(var(--space-6) + var(--space-2));
   padding: var(--space-2) var(--space-3); border-radius: 999px; background: var(--white);
-  border: 2px solid var(--line); font-weight: 600;
+  border: 2px solid var(--border-control); font-weight: 600;
 }
 
 /* ---------- photos ---------- */
@@ -184,7 +180,7 @@ fieldset { border: 2px solid var(--line); border-radius: var(--radius); padding:
 .photo-item { display: grid; grid-template-columns: calc(var(--space-6) * 3) 1fr; gap: var(--space-3); align-items: start; }
 .photo-item img {
   width: calc(var(--space-6) * 3); height: calc(var(--space-6) * 3);
-  object-fit: cover; border-radius: var(--radius); background: var(--muted-bg);
+  object-fit: cover; border-radius: var(--radius); background: var(--skeleton-bg);
 }
 .file-input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 
@@ -201,7 +197,7 @@ dialog::backdrop { background: var(--backdrop); }
 .tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
   display: grid; grid-template-columns: repeat(4, 1fr);
-  height: var(--tabs-h); background: var(--white); border-top: 1px solid var(--border);
+  height: var(--tabs-h); background: var(--white); border-top: 1px solid var(--border-subtle);
 }
 .tabs a {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
