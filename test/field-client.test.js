@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { validateEntry, validateConsent, needsRevenueConfirm, localToday } from '../public/field/js/validate.js';
 import { hashPin, verifyPin, isValidPin } from '../public/field/js/pin.js';
+import { backoffDelay, BATCH_SIZE } from '../public/field/js/sync-engine.js';
 
 const base = { entry_type: 'visit', project_id: 1, entry_date: '2026-11-28' };
 const opts = { today: '2026-12-01' };
@@ -15,7 +16,7 @@ describe('validateEntry', () => {
 
   it('needs a project and a date that is not in the future', () => {
     const e = validateEntry({ ...base, project_id: null, entry_date: '2026-12-02' }, opts);
-    expect(Object.keys(e).sort()).toEqual(['f-date', 'f-project']);
+    expect(Object.keys(e).sort()).toEqual(['f-date', 'f-place']);
   });
 
   it('requires a whole, non-negative total for people served (#6)', () => {
@@ -27,7 +28,7 @@ describe('validateEntry', () => {
 
   it('checks business numbers: business, month, no negatives', () => {
     const e = validateEntry({ ...base, entry_type: 'business_metrics', metrics: { reporting_month: '2027-01-01', revenue_sbd: -1 } }, opts);
-    expect(Object.keys(e).sort()).toEqual(['f-business', 'f-month', 'f-revenue_sbd']);
+    expect(Object.keys(e).sort()).toEqual(['f-month', 'f-place', 'f-revenue_sbd']);
   });
 
   it('asks "are you sure" above 1,000,000 SBD revenue, without blocking', () => {
@@ -87,5 +88,13 @@ describe('PIN', () => {
     expect(await verifyPin('2580', a)).toBe(true);
     expect(await verifyPin('2581', a)).toBe(false);
     expect(await verifyPin('2580', {})).toBe(false);
+  });
+});
+
+// Retry delays (plan §3.4): 10 s, 30 s, 2 min, 10 min, then every 30 min.
+describe('sync engine backoff', () => {
+  it('follows the plan’s schedule and stays at 30 min', () => {
+    expect([1, 2, 3, 4, 5, 6, 50].map(backoffDelay)).toEqual([10e3, 30e3, 120e3, 600e3, 1800e3, 1800e3, 1800e3]);
+    expect(BATCH_SIZE).toBe(25);
   });
 });

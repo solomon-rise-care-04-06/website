@@ -33,7 +33,7 @@ const isNonNegNumber = (v) => !isBlank(v) && Number.isFinite(Number(v)) && Numbe
 export function validateEntry(entry, { today = localToday(), photos = [] } = {}) {
   const errors = {};
   if (!ENTRY_TYPES[entry.entry_type]) errors['f-type'] = 'Choose what kind of entry this is.';
-  if (!entry.project_id) errors['f-project'] = 'Choose the project.';
+  if (!entry.project_id) errors['f-place'] = 'Choose the project or business.';
 
   if (isBlank(entry.entry_date)) errors['f-date'] = 'Enter the date.';
   else if (entry.entry_date > today) errors['f-date'] = 'The date can’t be in the future.';
@@ -49,7 +49,7 @@ export function validateEntry(entry, { today = localToday(), photos = [] } = {})
   }
 
   if (entry.entry_type === 'business_metrics') {
-    if (!entry.business_id) errors['f-business'] = 'Choose the business these numbers are for.';
+    if (!entry.business_id) errors['f-place'] = 'Choose the business these numbers are for (not just the project).';
     const m = entry.metrics || {};
     if (isBlank(m.reporting_month)) errors['f-month'] = 'Choose the month these numbers cover.';
     else if (m.reporting_month > today.slice(0, 7) + '-01') errors['f-month'] = 'The month can’t be in the future.';

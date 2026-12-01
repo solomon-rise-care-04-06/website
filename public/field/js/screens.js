@@ -5,6 +5,7 @@ import * as store from './db.js';
 import { api } from './api.js';
 import { hashPin, verifyPin, isValidPin, MAX_PIN_FAILS } from './pin.js';
 import { ENTRY_TYPES } from './validate.js';
+import { onWifi } from './sync-engine.js';
 
 // ---------------------------------------------------------------------------
 // Sign in (needs signal) -> Set PIN
@@ -14,8 +15,8 @@ export function signInScreen({ onSignedIn, message = null }) {
   const password = h('input', { type: 'password', autocomplete: 'current-password', required: true });
   // one-time-code lets Android offer the code from an authenticator app.
   const code = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, pattern: '\\d{6}', required: true });
-  const status = h('p', { class: 'error', id: 'signin-error', role: 'alert' });
-  const submit = h('button', { type: 'submit', class: 'big' }, 'Sign in');
+  const status = h('p', { class: 'srca-error', id: 'signin-error', role: 'alert' });
+  const submit = h('button', { type: 'submit', class: 'srca-button big' }, 'Sign in');
 
   const form = h('form', {
     novalidate: true,
@@ -91,7 +92,7 @@ export function setPinScreen({ user, onDone }) {
   },
   field({ id: 'p-pin', label: 'Choose a 4-number PIN', hint: 'You’ll use it to open the app, even with no signal. It never leaves this phone.', input: pin }),
   field({ id: 'p-again', label: 'Type the PIN again', input: again }),
-  h('button', { type: 'submit', class: 'big' }, 'Set PIN'));
+  h('button', { type: 'submit', class: 'srca-button big' }, 'Set PIN'));
   render(h('h1', {}, `Welcome, ${user.full_name}`), form);
 }
 
@@ -133,13 +134,13 @@ export function showLock({ user, onUnlock, onSignedOut, onSwitch }) {
     },
   },
   field({ id: 'u-pin', label: 'PIN', input: pin }),
-  h('button', { type: 'submit', class: 'big' }, 'Unlock'));
+  h('button', { type: 'submit', class: 'srca-button big' }, 'Unlock'));
 
   lockEl.replaceChildren(
     h('h1', { id: 'lock-title', tabindex: '-1' }, `Hello, ${user.full_name}`),
     h('p', {}, 'Enter your PIN to open the app.'),
     form,
-    h('button', { type: 'button', class: 'link', onclick: () => { lockEl.hidden = true; document.getElementById('main').inert = false; onSwitch(); } }, 'Not you? Switch user'));
+    h('button', { type: 'button', class: 'link srca-link', onclick: () => { lockEl.hidden = true; document.getElementById('main').inert = false; onSwitch(); } }, 'Not you? Switch user'));
   // inert: the form underneath can't be tabbed into or read while locked.
   document.getElementById('main').inert = true;
   lockEl.hidden = false;
@@ -152,8 +153,8 @@ export async function switchUserScreen({ onPick, onNewSignIn }) {
     h('h1', {}, 'Who is using the phone?'),
     h('p', {}, 'Each agent’s entries stay separate and are never deleted when you switch.'),
     h('div', { class: 'stack' },
-      users.map((u) => h('button', { type: 'button', class: 'secondary big', onclick: () => onPick(u) }, u.full_name)),
-      h('button', { type: 'button', class: 'big', onclick: onNewSignIn }, 'Sign in another agent')));
+      users.map((u) => h('button', { type: 'button', class: 'srca-button srca-button--secondary big', onclick: () => onPick(u) }, u.full_name)),
+      h('button', { type: 'button', class: 'srca-button big', onclick: onNewSignIn }, 'Sign in another agent')));
 }
 
 // ---------------------------------------------------------------------------
@@ -165,19 +166,23 @@ export const STATUS = {
   approved: { cls: 'approved', icon: '✓', text: 'Approved, now on the map' },
   rejected: { cls: 'rejected', icon: '!', text: 'Needs fixing' },
   conflict: { cls: 'conflict', icon: '⚖', text: 'Reviewer is checking a conflict' },
+  // The server refused it (e.g. a place that was deleted): fix and save again.
+  invalid: { cls: 'rejected', icon: '!', text: 'Not accepted, needs fixing' },
 };
 export function statusOf(e) {
   if (e.sync_state === 'conflict') return STATUS.conflict;
+  if (e.sync_state === 'local' && e.last_error) return STATUS.invalid;
   if (e.sync_state === 'locked' || e.server_status?.status === 'approved') return STATUS.approved;
   if (e.server_status?.status === 'rejected' && e.sync_state !== 'local') return STATUS.rejected;
   if (e.sync_state === 'local') return STATUS.local;
   return STATUS.sent;
 }
 // Text + icon, never colour alone (plan §4).
-const pill = (st) => h('span', { class: `pill ${st.cls}` }, h('span', { 'aria-hidden': 'true' }, `${st.icon} `), st.text);
+const pill = (st) => h('span', { class: `srca-badge pill ${st.cls}` }, h('span', { 'aria-hidden': 'true' }, `${st.icon} `), st.text);
 
 export async function bannerText(user, { syncing = false, lastError = null } = {}) {
   const { entriesWaiting, photosWaiting, needsAttention } = await store.queueCounts(user.user_id);
+  const { wifi_only_photos: wifiOnly } = await store.getSettings();
   const plural = (n, w) => `${n} ${n === 1 ? w : w.replace(/y$/, 'ie') + 's'}`; // entry -> entries
   if (syncing) return { cls: '', text: 'Syncing…' };
   if (needsAttention) return { cls: 'alert', text: `${plural(needsAttention, 'entry')} need${needsAttention === 1 ? 's' : ''} your attention` };
@@ -185,6 +190,11 @@ export async function bannerText(user, { syncing = false, lastError = null } = {
     const parts = [];
     if (entriesWaiting) parts.push(plural(entriesWaiting, 'entry'));
     if (photosWaiting) parts.push(plural(photosWaiting, 'photo'));
+    // Plan §3.4: "4 photos waiting for Wi-Fi" when only photos are left and
+    // the Wi-Fi-only setting is holding them back.
+    if (!entriesWaiting && wifiOnly && !onWifi() && navigator.onLine) {
+      return { cls: 'warn', text: `${plural(photosWaiting, 'photo')} waiting for Wi-Fi` };
+    }
     const where = !navigator.onLine ? ' · No signal' : lastError ? ' · Will try again soon' : '';
     return { cls: 'warn', text: `${parts.join(' and ')} waiting${where}` };
   }
@@ -201,12 +211,12 @@ export async function homeScreen({ user, onSyncNow, syncState }) {
   const bannerEl = h('div', { class: `banner ${banner.cls}`, id: 'sync-banner' },
     // role=status: TalkBack announces changes to the sync state (plan §4).
     h('p', { role: 'status', id: 'sync-banner-text' }, banner.text),
-    h('button', { type: 'button', class: 'secondary', onclick: onSyncNow, disabled: syncState?.syncing }, 'Sync now'));
+    h('button', { type: 'button', class: 'srca-button srca-button--secondary', onclick: onSyncNow, disabled: syncState?.syncing }, 'Sync now'));
 
   render(
     h('h1', {}, `Hello, ${user.full_name.split(' ')[0]}`),
     bannerEl,
-    h('a', { class: 'button big', href: '#/new' }, '＋ New entry'),
+    h('a', { class: 'srca-button big', href: '#/new' }, '＋ New entry'),
     h('h2', {}, 'Recent entries'),
     entries.length
       ? h('ul', { class: 'entry-list' }, entries.slice(0, 50).map((e) => h('li', {},
@@ -237,7 +247,7 @@ export async function refreshBanner(user, syncState) {
 export async function entryDetailScreen({ user, entryId }) {
   const e = await store.getEntry(entryId);
   if (!e || e.user_id !== user.user_id) {
-    render(h('h1', {}, 'Entry not found'), h('a', { class: 'button', href: '#/home' }, 'Back to Home'));
+    render(h('h1', {}, 'Entry not found'), h('a', { class: 'srca-button', href: '#/home' }, 'Back to Home'));
     return;
   }
   const [projects, businesses, photos] = await Promise.all([store.getRef('projects'), store.getRef('businesses'), store.photosForEntry(entryId)]);
@@ -272,6 +282,11 @@ export async function entryDetailScreen({ user, entryId }) {
   render(
     h('h1', {}, ENTRY_TYPES[e.entry_type]),
     st === STATUS.rejected ? h('div', { class: 'banner alert' }, h('p', {}, `Reviewer’s note: ${e.server_status.note || '(no note)'}`)) : null,
+    // Why the server refused it, in the server's own words (plan §3.3).
+    st === STATUS.invalid ? h('div', { class: 'banner alert' },
+      h('p', {}, e.last_error.status === 'forbidden'
+        ? 'This entry belongs to another agent on the server, so it can’t be sent from here.'
+        : `The server didn’t accept this entry: ${(e.last_error.errors || []).map((x) => x.message).join(' ') || 'unknown reason'}. Edit it and save to send it again.`)) : null,
     h('dl', { class: 'kv' }, rows.map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
     m ? [h('h2', {}, `Business numbers, ${m.reporting_month?.slice(0, 7)}`),
       h('dl', { class: 'kv' },
@@ -283,17 +298,17 @@ export async function entryDetailScreen({ user, entryId }) {
     e.story ? [h('h2', {}, e.story.title), h('p', { lang: e.story.language }, e.story.body),
       e.story.consent_ids?.length ? h('p', {}, `People named: ${e.story.consent_ids.map((id) => consents.get(id)?.person_name).filter(Boolean).join(', ')}`) : null] : null,
     photos.length ? [h('h2', {}, `Photos (${photos.length})`),
-      h('div', { class: 'photos' }, photos.map((p) => h('div', { class: 'card photo-item' }, thumb(p),
+      h('div', { class: 'photos' }, photos.map((p) => h('div', { class: 'srca-card photo-item' }, thumb(p),
         h('div', {},
           h('p', {}, p.alt_text),
-          h('p', { class: 'hint' }, p.has_people
+          h('p', { class: 'srca-help' }, p.has_people
             ? `People: ${(p.consent_ids || []).map((id) => consents.get(id)?.person_name).filter(Boolean).join(', ')}`
             : 'No people in this photo'),
-          h('p', { class: 'hint' }, p.upload_state === 'done' ? 'Uploaded' : 'Waiting to upload')))))] : null,
+          h('p', { class: 'srca-help' }, p.upload_state === 'done' ? 'Uploaded' : 'Waiting to upload')))))] : null,
     h('div', { class: 'row' },
-      editable ? h('a', { class: 'button', href: `#/entry/${e.entry_id}/edit` }, st === STATUS.rejected ? 'Fix and resubmit' : 'Edit') : null,
+      editable ? h('a', { class: 'srca-button', href: `#/entry/${e.entry_id}/edit` }, st === STATUS.rejected ? 'Fix and resubmit' : 'Edit') : null,
       !editable ? h('p', {}, e.sync_state === 'locked' ? 'Approved entries can’t be changed.' : 'A reviewer is comparing two versions of this entry. You can’t change it until they finish.') : null,
-      h('a', { class: 'button secondary', href: '#/home' }, 'Back')));
+      h('a', { class: 'srca-button srca-button--secondary', href: '#/home' }, 'Back')));
 }
 
 // ---------------------------------------------------------------------------
@@ -338,12 +353,12 @@ export async function meScreen({ user, onSwitch, onSignOut }) {
       h('dt', {}, 'Storage used'), h('dd', {}, est ? `${formatBytes(est.usage)}${persisted ? '' : ' (the phone may clear it if storage runs low)'}` : 'Unknown')),
     h('h2', {}, 'Settings'),
     h('label', { class: 'choice' }, wifi, 'Upload photos on Wi-Fi only'),
-    h('p', { class: 'hint' }, 'Entries still send on mobile data. Photos wait until Wi-Fi.'),
+    h('p', { class: 'srca-help' }, 'Entries still send on mobile data. Photos wait until Wi-Fi.'),
     field({ id: 'me-lang', label: 'Playbook language', input: lang }),
     h('div', { class: 'stack' },
-      h('button', { type: 'button', class: 'secondary big', onclick: onSwitch }, 'Switch user'),
+      h('button', { type: 'button', class: 'srca-button srca-button--secondary big', onclick: onSwitch }, 'Switch user'),
       h('button', {
-        type: 'button', class: 'secondary big',
+        type: 'button', class: 'srca-button srca-button--secondary big',
         onclick: async () => {
           const { entriesWaiting, photosWaiting } = await store.queueCounts(user.user_id);
           if (entriesWaiting || photosWaiting) {

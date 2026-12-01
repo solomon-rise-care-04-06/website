@@ -22,6 +22,10 @@ test('records all 4 entry types offline and keeps them after the app is closed',
     if (msg.type() === 'error') problems.push(`console: ${msg.text()}`);
   });
 
+  // No web fonts in the field app (plan §2): fail on any font request.
+  const fontRequests = [];
+  page.on('request', (r) => { if (r.resourceType() === 'font' || r.url().includes('/fonts/')) fontRequests.push(r.url()); });
+
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ latitude: -9.4319, longitude: 159.9556, accuracy: 12 });
 
@@ -49,6 +53,11 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   // otherwise the reload in step 4 has nothing to serve it.
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
 
+  // 48px targets (plan §4) on Ash's srca-button with the phone override.
+  const small = await page.evaluate(() => [...document.querySelectorAll('button, a.srca-button')]
+    .filter((b) => b.offsetParent && b.getBoundingClientRect().height < 48).map((b) => b.textContent));
+  expect(small).toEqual([]);
+
   // ---------- 2. airplane mode ----------
   await context.setOffline(true);
   await expect(page.locator('#net')).toHaveText('No signal');
@@ -56,8 +65,9 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   // ---------- 3a. visit with a photo, no people ----------
   await page.getByRole('link', { name: '＋ New entry' }).click();
   await expect(page.getByRole('heading', { name: 'New entry' })).toBeVisible();
-  await page.getByLabel('Project').selectOption({ label: 'Test School Literacy' });
+  await page.getByLabel('Project or business').selectOption({ label: 'Test School Literacy' });
   await expect(page.locator('#f-pillar')).toHaveText('Education');
+  await expect(page.locator('#f-project')).toHaveText('Test School Literacy');
   await expect(page.locator('#f-location')).toContainText('Location ±12 m');
   await page.getByLabel('What happened').fill('Reading circle with year 3.');
   await page.locator('input[type=file][capture]').setInputFiles(path.join(FIX, 'photo-4mb.jpg'));
@@ -68,7 +78,7 @@ test('records all 4 entry types offline and keeps them after the app is closed',
 
   // ---------- 3b. "Add another here": people served ----------
   await page.getByRole('button', { name: 'Add another here' }).click();
-  await expect(page.getByLabel('Project')).toHaveValue(/\d+/); // place kept
+  await expect(page.getByLabel('Project or business')).toHaveValue(/^p:\d+$/); // place kept
   await page.locator('#f-type').getByText('People served', { exact: true }).click();
   await page.getByLabel('Total people served (required)').fill('34');
   await page.getByRole('button', { name: 'Save on this phone' }).click();
@@ -78,8 +88,11 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   // ---------- 3c. business numbers + photo WITH a person (consent) ----------
   await page.getByRole('link', { name: '＋ New entry' }).click();
   await page.locator('#f-type').getByText('Business numbers', { exact: true }).click();
-  await page.getByLabel('Project').selectOption({ label: 'Test Market Vendors' });
-  await page.getByLabel('Business (if this is about one)').selectOption({ label: 'Test Bakery' });
+  // The search box narrows the one list; picking the business fills in its project.
+  await page.getByLabel('Find a place').fill('bak');
+  await page.getByLabel('Project or business').selectOption({ label: 'Test Bakery (Test Market Vendors)' });
+  await expect(page.locator('#f-project')).toHaveText('Test Market Vendors');
+  await expect(page.locator('#f-pillar')).toHaveText('Job creation');
   await page.getByLabel('Month these numbers cover').fill('2026-11');
   await page.getByLabel('Employees').fill('6');
   await page.getByLabel('Revenue (SBD)').fill('5200');
@@ -101,7 +114,7 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   // ---------- 3d. story ----------
   await page.getByRole('link', { name: '＋ New entry' }).click();
   await page.locator('#f-type').getByText('Story', { exact: true }).click();
-  await page.getByLabel('Project').selectOption({ label: 'Test School Literacy' });
+  await page.getByLabel('Project or business').selectOption({ label: 'Test School Literacy' });
   await page.getByLabel('Story title').fill('A new reading corner');
   await page.getByLabel('The story', { exact: true }).fill('The school built shelves from old pallets.');
   await page.getByRole('button', { name: 'Save on this phone' }).click();
@@ -136,6 +149,8 @@ test('records all 4 entry types offline and keeps them after the app is closed',
     return {
       photos: photos.map((p) => ({ w: p.width_px, h: p.height_px, bytes: p.blob.size, thumb: p.thumb.size, state: p.upload_state, sha: p.sha256.length })),
       consents: consents.map((c) => ({ name: c.person_name, web: c.allow_website, synced: c.synced })),
+      bizEntry: await all('entries').then((es) => es.find((e) => e.entry_type === 'business_metrics')),
+      bakery: await new Promise((res) => { const r = d.transaction('ref').objectStore('ref').get('businesses'); r.onsuccess = () => res(r.result.items.find((b) => b.name === 'Test Bakery')); }),
     };
   });
   expect(stored.photos).toHaveLength(2);
@@ -148,6 +163,9 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   }
   expect(stored.photos.some((p) => p.h > p.w)).toBe(true); // portrait fixture stayed portrait
   expect(stored.consents).toEqual([{ name: 'Mere Tagini', web: true, synced: false }]);
+  // Business picked -> project_id is that business's project (from bootstrap).
+  expect(stored.bizEntry.business_id).toBe(stored.bakery.business_id);
+  expect(stored.bizEntry.project_id).toBe(stored.bakery.project_id);
 
   // Opening an entry works offline too.
   await page.locator('.entry-list a', { hasText: 'Business numbers' }).click();
@@ -155,4 +173,5 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   await expect(page.getByText('People: Mere Tagini')).toBeVisible();
 
   expect(problems).toEqual([]);
+  expect(fontRequests).toEqual([]);
 });

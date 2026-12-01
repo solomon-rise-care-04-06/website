@@ -2,6 +2,8 @@
 // `vitest`, which starts watch mode and never exits.
 import { defineConfig, configDefaults } from 'vitest/config';
 import dotenv from 'dotenv';
+import os from 'os';
+import path from 'path';
 
 // Read DATABASE_URL_TEST from .env if it's there. Nothing else from .env is
 // passed to the tests (see env below).
@@ -25,6 +27,8 @@ export default defineConfig({
     env: {
       NODE_ENV: 'test',
       STORAGE_DRIVER: 'local',
+      // Photos written by route tests go to the OS temp folder, never ./uploads.
+      UPLOAD_DIR: path.join(os.tmpdir(), 'srca-field-vitest-uploads'),
       AI_DRIVER: 'fake',
       AI_FAKE_FAIL: '',
       // Turns on the verifyPasswordAndTotp stub (lib/auth.js) for tests only.

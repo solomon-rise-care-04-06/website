@@ -22,14 +22,14 @@ export async function entryForm({ user, entryId = null, keep = null }) {
     render(
       h('h1', {}, 'New entry'),
       h('p', {}, 'This phone doesn’t have the project list yet. Connect to the internet once and tap “Sync now” on Home.'),
-      h('a', { class: 'button', href: '#/home' }, 'Back to Home'));
+      h('a', { class: 'srca-button', href: '#/home' }, 'Back to Home'));
     return;
   }
 
   // ---------- load the entry being edited, if any ----------
   const existing = entryId ? await store.getEntry(entryId) : null;
   if (entryId && (!existing || existing.user_id !== user.user_id)) {
-    render(h('h1', {}, 'Entry not found'), h('a', { class: 'button', href: '#/home' }, 'Back to Home'));
+    render(h('h1', {}, 'Entry not found'), h('a', { class: 'srca-button', href: '#/home' }, 'Back to Home'));
     return;
   }
   // Approved entries are read-only (#10). While a reviewer is choosing
@@ -63,49 +63,58 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   const v = existing || {};
   const preType = existing?.entry_type || keep?.entry_type || 'visit';
 
-  // ---------- place pickers ----------
-  // Two pickers because of the schema: every entry needs a project
-  // (field_entry.project_id NOT NULL) and may also be about one business
-  // (business_id is optional, and a business isn't tied to one project).
-  const projectSelect = h('select', { required: true },
-    h('option', { value: '' }, 'Choose a project…'),
-    projects.map((p) => h('option', { value: p.project_id }, p.name)));
-  projectSelect.value = String(v.project_id || keep?.project_id || '');
-  const businessSelect = h('select', {},
-    h('option', { value: '' }, 'No business (project only)'),
-    businesses.map((b) => h('option', { value: b.business_id }, b.name)));
-  businessSelect.value = String(v.business_id || keep?.business_id || '');
+  // ---------- place: one searchable list ----------
+  // One <select> with two groups (Projects, Businesses). Option values are
+  // "p:<id>" or "b:<id>". Every business belongs to a project
+  // (business.project_id), so picking a business fills in the project, and
+  // picking a project leaves the business empty (plan §4). The server also
+  // re-derives project_id from the business (plan §3.3), so a stale list on
+  // the phone can't link an entry to the wrong project.
+  const projectById = new Map(projects.map((p) => [p.project_id, p]));
+  const placeSelect = h('select', { required: true },
+    h('option', { value: '' }, 'Choose a project or business…'),
+    h('optgroup', { label: 'Projects' }, projects.map((p) => h('option', { value: `p:${p.project_id}` }, p.name))),
+    h('optgroup', { label: 'Businesses' }, businesses.map((b) => {
+      const parent = projectById.get(b.project_id);
+      return h('option', { value: `b:${b.business_id}` }, parent ? `${b.name} (${parent.name})` : b.name);
+    })));
+  const startBiz = v.business_id || keep?.business_id;
+  const startProj = v.project_id || keep?.project_id;
+  placeSelect.value = startBiz ? `b:${startBiz}` : startProj ? `p:${startProj}` : '';
 
   // "Searchable": typing narrows the list. A native <select> stays the most
-  // accessible picker on Android (TalkBack, keyboard), so we filter its
-  // options rather than build a custom combobox.
+  // accessible picker on Android (TalkBack, keyboard), so we hide options
+  // that don't match rather than build a custom combobox. Like a list
+  // comprehension filter in Python, but toggling .hidden in place.
   const filterInput = h('input', {
-    type: 'search', placeholder: 'Type to narrow the lists', autocomplete: 'off',
+    type: 'search', placeholder: 'Type part of a name', autocomplete: 'off',
     oninput: () => {
       const q = filterInput.value.trim().toLowerCase();
-      for (const sel of [projectSelect, businessSelect]) {
-        [...sel.options].forEach((o, i) => { o.hidden = i > 0 && q !== '' && !o.textContent.toLowerCase().includes(q); });
+      for (const o of placeSelect.querySelectorAll('optgroup option')) {
+        o.hidden = q !== '' && !o.textContent.toLowerCase().includes(q);
       }
     },
   });
 
   const pillarText = h('p', { class: 'readonly', id: 'f-pillar' });
+  const projectText = h('p', { class: 'readonly', id: 'f-project' });
   const place = () => {
-    const b = businesses.find((x) => String(x.business_id) === businessSelect.value);
-    const p = projects.find((x) => String(x.project_id) === projectSelect.value);
+    const [kind, id] = placeSelect.value.split(':');
+    const b = kind === 'b' ? businesses.find((x) => String(x.business_id) === id) : undefined;
+    const p = kind === 'p' ? projectById.get(Number(id)) : b ? projectById.get(b.project_id) : undefined;
     return { b, p, best: b || p };
   };
   const updatePillar = () => {
-    const { best } = place();
+    const { b, p, best } = place();
     pillarText.textContent = best ? best.pillar : 'Chosen automatically from the place';
+    projectText.textContent = b ? (p ? p.name : 'Its project (sent with the next sync)') : p ? p.name : '—';
     updateLocationChip();
   };
-  projectSelect.addEventListener('change', updatePillar);
-  businessSelect.addEventListener('change', updatePillar);
+  placeSelect.addEventListener('change', updatePillar);
 
   // ---------- type switcher ----------
   const typeGroup = h('fieldset', { class: 'types', id: 'f-type', 'aria-describedby': 'f-type-error' },
-    h('legend', { class: 'visually-hidden' }, 'Type of entry'),
+    h('legend', { class: 'srca-visually-hidden' }, 'Type of entry'),
     Object.entries(ENTRY_TYPES).map(([value, label]) =>
       h('label', {}, h('input', { type: 'radio', name: 'entry_type', value, checked: value === preType, onchange: () => showType(value) }), h('span', {}, label))));
 
@@ -114,7 +123,7 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   const dateInput = h('input', { type: 'date', max: today, value: v.entry_date || keep?.entry_date || today });
 
   const chipText = h('span', {});
-  const retryBtn = h('button', { type: 'button', class: 'secondary', onclick: () => runGps() }, 'Retry GPS');
+  const retryBtn = h('button', { type: 'button', class: 'srca-button srca-button--secondary', onclick: () => runGps() }, 'Retry GPS');
   const chip = h('div', { class: 'row', id: 'f-location' }, h('span', { class: 'chip' }, chipText), retryBtn);
   function updateLocationChip() {
     const loc = state.location;
@@ -179,11 +188,11 @@ export async function entryForm({ user, entryId = null, keep = null }) {
     field({ id: 'f-story-title', label: 'Story title', input: storyTitle }),
     field({ id: 'f-story-body', label: 'The story', input: storyBody }),
     field({ id: 'f-story-lang', label: 'Language of the story', input: storyLang }),
-    h('div', { class: 'card' },
+    h('div', { class: 'srca-card' },
       h('p', {}, 'Does the story name any people? Each person named needs their consent.'),
       storyPeople,
       h('button', {
-        type: 'button', class: 'secondary',
+        type: 'button', class: 'srca-button srca-button--secondary',
         onclick: async () => {
           const res = await pickConsents({ title: 'Who is named in this story?', visitConsents: allVisitConsents(), selectedIds: state.storyConsentIds, userId: user.user_id });
           if (!res) return;
@@ -202,9 +211,9 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   const photoList = h('div', { class: 'photos', id: 'f-photos', tabindex: '-1' });
   const cameraInput = h('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'file-input', tabindex: '-1', 'aria-hidden': 'true', onchange: (e) => addPhoto(e.target) });
   const galleryInput = h('input', { type: 'file', accept: 'image/*', class: 'file-input', tabindex: '-1', 'aria-hidden': 'true', onchange: (e) => addPhoto(e.target) });
-  const takeBtn = h('button', { type: 'button', onclick: () => cameraInput.click() }, '📷 Take photo');
-  const galleryBtn = h('button', { type: 'button', class: 'secondary', onclick: () => galleryInput.click() }, 'Choose from gallery');
-  const photoCount = h('p', { class: 'hint' });
+  const takeBtn = h('button', { type: 'button', class: 'srca-button', onclick: () => cameraInput.click() }, '📷 Take photo');
+  const galleryBtn = h('button', { type: 'button', class: 'srca-button srca-button--secondary', onclick: () => galleryInput.click() }, 'Choose from gallery');
+  const photoCount = h('p', { class: 'srca-help' });
 
   function consentById(id) {
     return state.newConsents.get(id) || state.visitConsents.find((c) => c.consent_id === id);
@@ -261,15 +270,15 @@ export async function entryForm({ user, entryId = null, keep = null }) {
         h('label', { class: 'choice' }, h('input', { type: 'radio', name: `people-${p.photo_id}`, checked: p.has_people === true, onchange: () => { p.has_people = true; drawPhotos(); choosePeople(p); } }), 'Yes'),
         p.has_people ? h('div', {},
           h('p', {}, names.length ? `With consent: ${names.join(', ')}` : 'No consent added yet.'),
-          h('button', { type: 'button', class: 'secondary', onclick: () => choosePeople(p) }, 'Who is in it?')) : null,
-        h('p', { class: 'error', id: `f-photo-${i}-people-error` }));
-      return h('div', { class: 'card photo-item' },
+          h('button', { type: 'button', class: 'srca-button srca-button--secondary', onclick: () => choosePeople(p) }, 'Who is in it?')) : null,
+        h('p', { class: 'srca-error', id: `f-photo-${i}-people-error` }));
+      return h('div', { class: 'srca-card photo-item' },
         p.previewUrl ? h('img', { src: p.previewUrl, alt: p.alt_text || `Photo ${n}`, width: 96, height: 96 }) : h('span', {}),
         h('div', {},
           field({ id: `f-photo-${i}-caption`, label: `Photo ${n} caption`, hint: 'One line, e.g. “Mary’s bakery stall at the market”', input: caption }),
           peopleSet,
-          uploaded ? h('p', { class: 'hint' }, 'Already uploaded, so it can’t be removed here.')
-            : h('button', { type: 'button', class: 'link', onclick: () => removePhoto(i) }, `Remove photo ${n}`)));
+          uploaded ? h('p', { class: 'srca-help' }, 'Already uploaded, so it can’t be removed here.')
+            : h('button', { type: 'button', class: 'link srca-link', onclick: () => removePhoto(i) }, `Remove photo ${n}`)));
     }));
   }
 
@@ -299,25 +308,25 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   }
 
   // ---------- save ----------
-  const saveBtn = h('button', { type: 'submit', class: 'big' }, 'Save on this phone');
+  const saveBtn = h('button', { type: 'submit', class: 'srca-button big' }, 'Save on this phone');
   const form = h('form', { novalidate: true, onsubmit: (e) => { e.preventDefault(); save(); } },
     typeGroup,
-    h('p', { class: 'error', id: 'f-type-error' }),
+    h('p', { class: 'srca-error', id: 'f-type-error' }),
     field({ id: 'f-filter', label: 'Find a place', input: filterInput }),
-    field({ id: 'f-project', label: 'Project', input: projectSelect }),
-    field({ id: 'f-business', label: 'Business (if this is about one)', input: businessSelect }),
-    h('div', { class: 'field' }, h('span', { class: 'hint' }, 'Pillar'), pillarText),
+    field({ id: 'f-place', label: 'Project or business', hint: 'For business numbers, choose the business.', input: placeSelect }),
+    h('div', { class: 'field srca-field' }, h('span', { class: 'srca-help' }, 'Project'), projectText),
+    h('div', { class: 'field srca-field' }, h('span', { class: 'srca-help' }, 'Pillar'), pillarText),
     field({ id: 'f-date', label: 'Date', input: dateInput }),
     chip,
     visitOrPeople,
     metricsGroup,
     storyGroup,
     h('h2', {}, 'Photos'),
-    h('p', { class: 'hint' }, `Up to ${MAX_PHOTOS}. Each one is shrunk on the phone before it’s saved.`),
+    h('p', { class: 'srca-help' }, `Up to ${MAX_PHOTOS}. Each one is shrunk on the phone before it’s saved.`),
     h('div', { class: 'row' }, takeBtn, galleryBtn, cameraInput, galleryInput),
     photoCount,
     photoList,
-    h('p', { class: 'error', id: 'f-photos-error' }),
+    h('p', { class: 'srca-error', id: 'f-photos-error' }),
     noteField,
     saveBtn);
 
@@ -337,7 +346,8 @@ export async function entryForm({ user, entryId = null, keep = null }) {
       entry_id: existing?.entry_id || crypto.randomUUID(),
       user_id: user.user_id,
       entry_type: type,
-      project_id: p ? p.project_id : null,
+      // A business's project comes from the business itself.
+      project_id: b ? b.project_id : p ? p.project_id : null,
       business_id: b ? b.business_id : null,
       entry_date: dateInput.value,
       people_served: ['visit', 'people_served'].includes(type) ? numOrNull(peopleInput.value) : null,
@@ -399,6 +409,8 @@ export async function entryForm({ user, entryId = null, keep = null }) {
     }
     gps?.cancel();
     cleanup();
+    // app.js listens: asks for a Background Sync and, with signal, syncs now.
+    window.dispatchEvent(new CustomEvent('field:saved', { detail: { entry_id: entry.entry_id } }));
     const visit = [...allVisitConsents()].filter((c) => !state.newConsents.has(c.consent_id) || usedIds.has(c.consent_id));
     savedScreen({ entry, keep: { project_id: entry.project_id, business_id: entry.business_id, entry_date: entry.entry_date, entry_type: entry.entry_type, location: state.location, visitConsents: visit } });
   }
@@ -426,8 +438,8 @@ export async function entryForm({ user, entryId = null, keep = null }) {
       h('h1', {}, '✓ Saved on this phone'),
       h('p', {}, `${ENTRY_TYPES[entry.entry_type]} for ${formatDate(entry.entry_date)}. It will be sent when the phone has signal.`),
       h('div', { class: 'stack' },
-        h('button', { type: 'button', class: 'big', onclick: () => entryForm({ user, keep: next }) }, 'Add another here'),
-        h('a', { class: 'button secondary big', href: '#/home' }, 'Done')));
+        h('button', { type: 'button', class: 'srca-button big', onclick: () => entryForm({ user, keep: next }) }, 'Add another here'),
+        h('a', { class: 'srca-button srca-button--secondary big', href: '#/home' }, 'Done')));
     announce('Saved on this phone.');
   }
 }

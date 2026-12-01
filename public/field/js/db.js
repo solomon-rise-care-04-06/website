@@ -127,8 +127,12 @@ export async function saveEntryBundle({ entry, photos, consents, removedPhotoIds
 export async function queueCounts(userId) {
   const [entries, photos] = await Promise.all([entriesFor(userId), photosFor(userId)]);
   return {
-    entriesWaiting: entries.filter((e) => e.sync_state === 'local').length,
-    photosWaiting: photos.filter((p) => p.upload_state !== 'done').length,
-    needsAttention: entries.filter((e) => e.server_status?.status === 'rejected' || e.sync_state === 'conflict').length,
+    // An entry the server refused as invalid isn't "waiting": it needs the
+    // agent to fix it, so it counts under needsAttention instead.
+    entriesWaiting: entries.filter((e) => e.sync_state === 'local' && !e.last_error).length,
+    // 'rejected' = the server said the file isn't a photo; retrying can't help.
+    photosWaiting: photos.filter((p) => p.upload_state !== 'done' && p.upload_state !== 'rejected').length,
+    needsAttention: entries.filter((e) => (e.server_status?.status === 'rejected' && e.sync_state !== 'local')
+      || e.sync_state === 'conflict' || (e.sync_state === 'local' && e.last_error)).length,
   };
 }

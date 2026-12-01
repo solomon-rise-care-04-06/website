@@ -53,7 +53,7 @@ export function pickConsents({ title, visitConsents, selectedIds = [], userId })
 
     const scriptText = h('p', { lang: 'en' }, SCRIPT.en);
     const langBtn = h('button', {
-      type: 'button', class: 'secondary', 'aria-pressed': 'false',
+      type: 'button', class: 'srca-button srca-button--secondary', 'aria-pressed': 'false',
       onclick: () => {
         lang = lang === 'en' ? 'pis' : 'en';
         scriptText.textContent = SCRIPT[lang];
@@ -64,7 +64,7 @@ export function pickConsents({ title, visitConsents, selectedIds = [], userId })
         draftNote.hidden = lang !== 'pis';
       },
     }, 'Show in Pijin');
-    const draftNote = h('p', { class: 'hint', hidden: true }, 'Pijin text is a draft until SRCA staff check it.');
+    const draftNote = h('p', { class: 'srca-help', hidden: true }, 'Pijin text is a draft until SRCA staff check it.');
 
     const nameInput = h('input', { type: 'text', autocomplete: 'off', maxlength: 100 });
     const guardianInput = h('input', { type: 'text', autocomplete: 'off', maxlength: 100 });
@@ -76,17 +76,17 @@ export function pickConsents({ title, visitConsents, selectedIds = [], userId })
     const methodRadios = Object.entries(METHODS).map(([value, label]) =>
       h('label', { class: 'choice' }, h('input', { type: 'radio', name: 'c-method', value, id: value === 'verbal' ? 'c-method' : undefined }), label));
 
-    const addForm = h('div', { class: 'card' },
+    const addForm = h('div', { class: 'srca-card' },
       h('h3', {}, 'Add a person'),
-      h('div', { class: 'script' }, h('p', { class: 'hint' }, 'Read this to them first:'), scriptText, draftNote, langBtn),
+      h('div', { class: 'script' }, h('p', { class: 'srca-help' }, 'Read this to them first:'), scriptText, draftNote, langBtn),
       field({ id: 'c-name', label: 'Their name', input: nameInput }),
-      h('fieldset', { 'aria-describedby': 'c-method-error' }, h('legend', {}, 'How did they give consent?'), methodRadios, h('p', { class: 'error', id: 'c-method-error' })),
+      h('fieldset', { 'aria-describedby': 'c-method-error' }, h('legend', {}, 'How did they give consent?'), methodRadios, h('p', { class: 'srca-error', id: 'c-method-error' })),
       h('label', { class: 'choice' }, minorBox, 'Under 18?'),
       guardianField,
       h('label', { class: 'choice' }, websiteBox, 'OK to show on the SRCA website?'),
       h('label', { class: 'choice' }, newsletterBox, 'OK to use in the newsletter?'),
       h('button', {
-        type: 'button',
+        type: 'button', class: 'srca-button',
         onclick: () => {
           const consent = {
             consent_id: crypto.randomUUID(),
@@ -124,8 +124,8 @@ export function pickConsents({ title, visitConsents, selectedIds = [], userId })
       list,
       addForm,
       h('div', { class: 'row' },
-        h('button', { type: 'button', onclick: () => close({ consentIds: [...selected], newConsents: added.filter((c) => selected.has(c.consent_id)) }) }, 'Done'),
-        h('button', { type: 'button', class: 'secondary', onclick: () => close(null) }, 'Cancel')));
+        h('button', { type: 'button', class: 'srca-button', onclick: () => close({ consentIds: [...selected], newConsents: added.filter((c) => selected.has(c.consent_id)) }) }, 'Done'),
+        h('button', { type: 'button', class: 'srca-button srca-button--secondary', onclick: () => close(null) }, 'Cancel')));
     // Esc = cancel, same as the button.
     dialog.addEventListener('cancel', (e) => { e.preventDefault(); close(null); });
 
