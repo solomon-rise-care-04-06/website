@@ -103,6 +103,8 @@ describeDb('field sign-in and tokens', () => {
     expect(res.body.businesses.map((b) => [b.name, b.project_id])).toEqual([
       ['Test Bakery', vendors], ['Test Sewing Group', vendors],
     ]);
+    // Cards carry their card_code (NOT NULL UNIQUE in the final schema).
+    expect(res.body.cards.map((c) => [c.card_code, Object.keys(c.texts).sort()])).toEqual([['T-PRICE', ['en', 'pis']]]);
     expect(res.body.projects.map((p) => [p.name, p.pillar])).toContainEqual(['Test School Literacy', 'Education']);
     expect(res.body.businesses).toHaveLength(2);
     const ids = res.body.entries.map((e) => e.entry_id);

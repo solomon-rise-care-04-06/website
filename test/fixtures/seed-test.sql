@@ -17,7 +17,7 @@ INSERT INTO project (pillar_id, name, slug, province_id, latitude, longitude, st
   ((SELECT pillar_id FROM pillar WHERE slug = 'education'),
    'Test School Literacy', 'test-school-literacy',
    (SELECT province_id FROM province WHERE name = 'Honiara'), -9.433000, 159.950000, 'active'),
-  ((SELECT pillar_id FROM pillar WHERE slug = 'jobs'),
+  ((SELECT pillar_id FROM pillar WHERE slug = 'job-creation'),
    'Test Market Vendors', 'test-market-vendors',
    (SELECT province_id FROM province WHERE name = 'Malaita'), -8.770000, 160.700000, 'active');
 
@@ -28,10 +28,18 @@ INSERT INTO project (pillar_id, name, slug, province_id, latitude, longitude, st
 -- project = school + business = bakery and check the server corrects it.
 INSERT INTO business (project_id, pillar_id, name, slug, province_id, latitude, longitude, status) VALUES
   ((SELECT project_id FROM project WHERE slug = 'test-market-vendors'),
-   (SELECT pillar_id FROM pillar WHERE slug = 'jobs'),
+   (SELECT pillar_id FROM pillar WHERE slug = 'job-creation'),
    'Test Bakery', 'test-bakery',
    (SELECT province_id FROM province WHERE name = 'Honiara'), -9.431000, 159.955000, 'active'),
   ((SELECT project_id FROM project WHERE slug = 'test-market-vendors'),
-   (SELECT pillar_id FROM pillar WHERE slug = 'jobs'),
+   (SELECT pillar_id FROM pillar WHERE slug = 'job-creation'),
    'Test Sewing Group', 'test-sewing-group',
    (SELECT province_id FROM province WHERE name = 'Malaita'), -8.772000, 160.702000, 'active');
+
+-- One playbook card in both languages. card_code is NOT NULL UNIQUE in the
+-- final schema; staff and the Coach refer to cards by it.
+INSERT INTO playbook_card (card_code, topic, sort_order) VALUES ('T-PRICE', 'pricing', 1);
+INSERT INTO playbook_card_text (card_id, lang, title, problem_signs, what_to_say, exercise)
+SELECT card_id, lang, title, 'Selling below cost.', 'Add up what one loaf costs to make.', 'Price three items together.'
+  FROM playbook_card, (VALUES ('en', 'Test pricing card'), ('pis', 'Test praes kad')) AS t(lang, title)
+ WHERE card_code = 'T-PRICE';

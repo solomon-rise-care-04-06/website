@@ -251,8 +251,10 @@ export async function entryDetailScreen({ user, entryId }) {
     return;
   }
   const [projects, businesses, photos] = await Promise.all([store.getRef('projects'), store.getRef('businesses'), store.photosForEntry(entryId)]);
-  const project = projects.find((p) => p.project_id === e.project_id);
+  // A business entry has no project_id of its own: its project is the
+  // business's (same rule as COALESCE(e.project_id, b.project_id) on the server).
   const business = businesses.find((b) => b.business_id === e.business_id);
+  const project = projects.find((p) => p.project_id === (e.project_id ?? business?.project_id));
   const consentIds = new Set([...photos.flatMap((p) => p.consent_ids || []), ...(e.story?.consent_ids || [])]);
   const consents = new Map((await Promise.all([...consentIds].map((id) => store.getConsent(id)))).filter(Boolean).map((c) => [c.consent_id, c]));
 

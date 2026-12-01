@@ -17,7 +17,7 @@ const FIELD_TABLES = [
   'coach_question', 'coach_question_card', 'playbook_card', 'playbook_card_text',
   'ai_call_log', 'ai_job', 'audit_log', 'project_supporter',
 ];
-const VIEWS = ['v_public_results', 'v_map_points', 'v_public_photos'];
+const VIEWS = ['v_public_results', 'v_map_points', 'v_public_photos', 'v_business_progress'];
 
 describeDb('schema.sql setup flow', () => {
   afterAll(async () => {
@@ -58,6 +58,19 @@ describeDb('schema.sql setup flow', () => {
     expect(users.rows.map((r) => r.role)).toEqual(['editor', 'field']);
     const counts = await query(`SELECT (SELECT COUNT(*) FROM project)::int AS p, (SELECT COUNT(*) FROM business)::int AS b`);
     expect(counts.rows[0]).toEqual({ p: 2, b: 2 });
+  });
+
+  it('field_entry is about exactly one place, and business numbers need a business', async () => {
+    const { rows: [ids] } = await query(
+      `SELECT (SELECT project_id FROM project LIMIT 1) AS p, (SELECT business_id FROM business LIMIT 1) AS b,
+              (SELECT user_id FROM app_user WHERE role = 'field' LIMIT 1) AS u`);
+    const insert = (project, business, type = 'visit') => query(
+      `INSERT INTO field_entry (entry_id, project_id, business_id, entry_type, entry_date, recorded_by, recorded_at)
+       VALUES (gen_random_uuid(), $1, $2, $3, CURRENT_DATE, $4, now())`, [project, business, type, ids.u]);
+    await expect(insert(ids.p, ids.b)).rejects.toThrow(/entry_project_or_business/);
+    await expect(insert(null, null)).rejects.toThrow(/entry_project_or_business/);
+    await expect(insert(ids.p, null, 'business_metrics')).rejects.toThrow(/entry_metrics_need_business/);
+    await expect(insert(null, ids.b, 'business_metrics')).resolves.toBeTruthy();
   });
 
   it('requires every business to belong to a project', async () => {

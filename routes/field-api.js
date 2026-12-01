@@ -123,8 +123,8 @@ router.get('/bootstrap', async (req, res, next) => {
 
     // Pillar comes from the place (3NF: it's not stored on the entry), so the
     // phone gets the pillar name with each project and business. Each
-    // business carries its project_id, so picking a business on the phone
-    // fills in the project without asking (plan §4).
+    // business carries its project_id, so the phone can SHOW a business's
+    // project (read-only); entries about a business store business_id only.
     const projects = await query(
       `SELECT p.project_id, p.name, pl.name AS pillar, p.latitude::float AS latitude,
               p.longitude::float AS longitude, p.status
@@ -146,7 +146,7 @@ router.get('/bootstrap', async (req, res, next) => {
     // { en: {...}, pis: {...} } per card inside Postgres. Inactive cards are
     // sent too (is_active=false) so the phone knows to remove them.
     const cards = await query(
-      `SELECT c.card_id, c.topic, c.sort_order, c.version, c.is_active,
+      `SELECT c.card_id, c.card_code, c.topic, c.sort_order, c.version, c.is_active,
               COALESCE(json_object_agg(t.lang, json_build_object(
                 'title', t.title, 'problem_signs', t.problem_signs,
                 'what_to_say', t.what_to_say, 'exercise', t.exercise))

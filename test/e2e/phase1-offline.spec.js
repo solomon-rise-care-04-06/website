@@ -91,8 +91,8 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   // The search box narrows the one list; picking the business fills in its project.
   await page.getByLabel('Find a place').fill('bak');
   await page.getByLabel('Project or business').selectOption({ label: 'Test Bakery (Test Market Vendors)' });
-  await expect(page.locator('#f-project')).toHaveText('Test Market Vendors');
-  await expect(page.locator('#f-pillar')).toHaveText('Job creation');
+  await expect(page.locator('#f-project')).toHaveText('Test Market Vendors (this business’s project)');
+  await expect(page.locator('#f-pillar')).toHaveText('Job Creation');
   await page.getByLabel('Month these numbers cover').fill('2026-11');
   await page.getByLabel('Employees').fill('6');
   await page.getByLabel('Revenue (SBD)').fill('5200');
@@ -163,9 +163,10 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   }
   expect(stored.photos.some((p) => p.h > p.w)).toBe(true); // portrait fixture stayed portrait
   expect(stored.consents).toEqual([{ name: 'Mere Tagini', web: true, synced: false }]);
-  // Business picked -> project_id is that business's project (from bootstrap).
+  // Business picked -> business_id only; the entry stores no project
+  // (schema CHECK entry_project_or_business).
   expect(stored.bizEntry.business_id).toBe(stored.bakery.business_id);
-  expect(stored.bizEntry.project_id).toBe(stored.bakery.project_id);
+  expect(stored.bizEntry.project_id).toBeNull();
 
   // Opening an entry works offline too.
   await page.locator('.entry-list a', { hasText: 'Business numbers' }).click();
