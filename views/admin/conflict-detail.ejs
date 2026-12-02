@@ -70,6 +70,7 @@
 
   <% if (editable) { %>
   <form method="post" action="/admin/conflicts/<%= c.conflict_id %>/resolve">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <input type="hidden" name="left_version" value="<%= left.version %>">
     <% if (isPair) { %><input type="hidden" name="right_version" value="<%= right.version %>"><% } %>
 

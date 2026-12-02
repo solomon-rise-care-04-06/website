@@ -4,7 +4,8 @@ const section = document.querySelector('[data-impact-map]');
 
 if (section) {
   const locations = [...section.querySelectorAll('[data-map-location]')];
-  const filter = section.querySelector('#impact-map-category-filter');
+  const filter = section.querySelector('.impact-map-filter');
+  const filterButtons = [...filter.querySelectorAll('[data-map-filter]')];
   const locationList = section.querySelector('#impact-location-list');
   const empty = section.querySelector('[data-location-empty]');
   const loadButton = section.querySelector('[data-map-load]');
@@ -60,6 +61,9 @@ if (section) {
   }
 
   function filterLocations(category) {
+    for (const button of filterButtons) {
+      button.setAttribute('aria-pressed', String(button.dataset.mapFilter === category));
+    }
     let pinNumber = 0;
     for (const item of locations) {
       item.hidden = category !== 'all' && item.dataset.category !== category;
@@ -185,9 +189,10 @@ if (section) {
     if (bottom <= 0 || top >= window.innerHeight) mapElement.scrollIntoView({ block: 'center' });
   }
 
-  section.querySelector('.impact-map-filter').hidden = false;
-  filter.addEventListener('change', () => filterLocations(filter.value));
-  filterLocations(filter.value);
+  for (const button of filterButtons) {
+    button.addEventListener('click', () => filterLocations(button.dataset.mapFilter));
+  }
+  filter.hidden = false;
 
   if (section.querySelector('[data-map-ready]')) {
     for (const item of locations) {

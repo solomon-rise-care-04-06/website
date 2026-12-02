@@ -38,7 +38,7 @@ async function loadFieldReportMetrics(scope) {
       AND entry.review_status = 'approved'
   `, [scope]);
   if (result.value === null) return [];
-  const label = scope === 'education' ? 'People served by education projects' : 'People served by basic-needs projects';
+  const label = scope === 'education' ? 'People counted in education field reports' : 'People served by basic-needs projects';
   return [{ label, value: result.value }];
 }
 
@@ -79,4 +79,43 @@ export async function loadMapLocations() {
   `);
   const asOf = locations.reduce((latest, location) => !latest || location.asOf > latest ? location.asOf : latest, null);
   return { locations, asOf, unavailable: false };
+}
+
+export async function loadFundingAllocations() {
+  if (!pool) return [];
+  const { rows } = await pool.query(`
+    WITH latest_report AS (
+      SELECT a.fiscal_year, d.document_id, d.title
+      FROM public.fund_allocation a
+      JOIN public.governance_document d ON d.document_id = a.source_document_id
+      WHERE d.is_public AND d.published_at <= now() AND a.amount_usd > 0
+      ORDER BY a.fiscal_year DESC, d.published_at DESC, d.document_id DESC
+      LIMIT 1
+    )
+    SELECT r.fiscal_year, r.title AS source_title, a.category,
+           p.slug AS pillar_slug, p.name AS pillar_name, sum(a.amount_usd) AS amount_usd
+    FROM latest_report r
+    JOIN public.fund_allocation a
+      ON a.source_document_id = r.document_id AND a.fiscal_year = r.fiscal_year
+    LEFT JOIN public.pillar p ON p.pillar_id = a.pillar_id
+    WHERE a.amount_usd > 0
+    GROUP BY r.fiscal_year, r.title, a.category, p.slug, p.name, p.sort_order
+    ORDER BY p.sort_order NULLS LAST, a.category
+  `);
+  return rows;
+}
+
+export async function loadBusinessProfiles() {
+  if (!pool) return [];
+  const { rows } = await pool.query(`
+    SELECT b.name, b.what_it_does AS description,
+           to_char(b.start_date, 'YYYY-MM-DD') AS "startDate",
+           v.employee_count AS employees, v.progress_pct::float8 AS progress,
+           to_char(v.as_of, 'YYYY-MM') AS "reportingMonth"
+    FROM public.business b
+    LEFT JOIN public.v_business_progress v USING (business_id)
+    WHERE b.is_public AND b.status = 'operating'
+    ORDER BY b.name, b.business_id
+  `);
+  return rows;
 }

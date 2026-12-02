@@ -9,8 +9,8 @@
 
    Font: ONE web font, Nunito Sans 300-350 as a 31 KB woff2, declared here
    with font-display: swap (text shows at once in the system font, then
-   swaps). It's preloaded in index.html and precached by sw.js, so it
-   downloads once. fonts.css is NOT loaded: it also declares the 113 KB
+   swaps). It's precached by sw.js, so it downloads once. Not preloaded:
+   on Slow 3G that slowed the first screen (Lighthouse, Phase 6). fonts.css is NOT loaded: it also declares the 113 KB
    weight-250 .ttf, which the field app must never fetch. The public logo's
    weight 250 is therefore shown here at 300. */
 

@@ -18,7 +18,7 @@ Find the logo files, visual guides, and website CSS in the [SR&C branding hub](d
 ```bash
 cp .env.example .env        # then fill in DB_SECRET_ARN, AWS_REGION and SESSION_SECRET
 npm install
-npm run db:init             # creates and seeds the tables (needs database access)
+npm run db:init             # LOCAL database only: creates the tables and loads DEMO data. Never against RDS (see below)
 npm run dev                 # http://localhost:8080
 npm test                    # runs once and exits
 ```
@@ -82,6 +82,47 @@ load `.env`, so they work from PowerShell as well as Unix shells. Keep
 `MFA_ENCRYPTION_KEY` and `SESSION_SECRET` in the deployment secret store, never
 in source control. Back up the MFA encryption key: losing it prevents enrolled
 staff from verifying their authenticator codes.
+
+## Field app (`/field`)
+
+An offline-first phone app for SRCA field agents in the Solomon Islands: record visits, people served, business numbers and stories with photos and consent, with no signal; sync later. A small Coach answers business questions from playbook cards and, when the phone syncs, from Claude. Staff review what arrives at `/admin/review` and `/admin/conflicts`.
+
+Docs:
+- [Staff guide: reviewing field entries](docs/admin-guide-field.md) (for SRCA staff)
+- [Runbook](docs/runbook.md): sync stuck, photo uploads, Coach, keys, lost phones, RDS scripts
+- [Threat model, AI disclosure, known issues and quality checks](docs/field-app-handoff.md)
+- [Design plan](docs/field-app-plan.md): how sync, photos and the Coach work, and why
+
+### Run it locally
+
+1. Postgres running locally, with two databases: one for development and one for tests whose name contains `test` (the test setup refuses any other name, because it wipes the database).
+2. In `.env` (git-ignored; copy `.env.example`):
+   - `DATABASE_URL=postgres://.../srca_dev` and `DATABASE_URL_TEST=postgres://.../srca_field_test`
+   - `SESSION_SECRET=` any long random string
+   - `FIELD_STUB_PASSWORD=` a made-up password (see below)
+3. `npm install`, then `npm run db:init` against the **local** database only, then `npm run dev` and open http://localhost:8080/field/.
+4. Sign in on the phone screen with any field user's email, the stub password, and code `000000`.
+5. Tests: `npx vitest run` (unit and API, about 10 s) and `npx playwright test` (browser, about 20 s). Both use the test database, which they rebuild, and start and stop their own server.
+
+### Settings for the field app
+
+| Variable | What it does |
+|---|---|
+| `AI_DRIVER` | `fake` (default: canned answers, no network, used by every test) or `anthropic` (real Coach answers) |
+| `ANTHROPIC_API_KEY` | The Anthropic key, needed only with `AI_DRIVER=anthropic`. Locally in `.env`; on Beanstalk an environment secret from Secrets Manager. Never in code or git. |
+| `ANTHROPIC_MODEL` | Default `claude-opus-5-5`. Keep `AI_PRICE_INPUT_PER_MTOK` / `AI_PRICE_OUTPUT_PER_MTOK` matched to it so logged costs are right. |
+| `STORAGE_DRIVER` | `local` (photos on disk under `UPLOAD_DIR`, for development and tests) or `s3` |
+| `S3_BUCKET`, `AWS_REGION` | The private photo bucket and its Region, with `STORAGE_DRIVER=s3`. The phone uploads straight to S3 with a short-lived presigned POST. |
+| `MFA_ENCRYPTION_KEY` | 64 hex characters. Encrypts staff authenticator secrets (Heidi's login). On AWS it lives in Secrets Manager as `srca/mfa-encryption-key`. Changing or losing it means resetting every staff authenticator. |
+| `FIELD_STUB_PASSWORD` | **Development and tests only.** Lets any field user sign in with this password and code `000000`. The app ignores it unless `NODE_ENV` is `development` or `test`, so it can't work in production. |
+
+### Never run `npm run db:init` against RDS
+
+`db:init` applies `db/schema.sql` and Frankie's **demo** data (`db/seed.sql`). On the production database that would clash with or overwrite real records. On RDS, run only the two scripts that are safe to repeat, as `srca_owner` from the jump box: `db/admin_auth_migration.sql` and `db/seed/playbook_cards.sql`. Exact steps are in the [runbook](docs/runbook.md#run-the-admin-auth-migration-and-playbook-cards-on-rds).
+
+### Updating the phone app
+
+The service worker keeps the app on the phone. After changing any file under `public/field/` (or `tokens.css` / `components.css`, which it also caches), bump `CACHE_VERSION` in `public/field/sw.js`. Phones then show "Update ready, tap to reload".
 
 ## Project layout
 

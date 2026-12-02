@@ -22,7 +22,7 @@ const ORIGIN = `http://${HOST}`;
 const uuid = () => crypto.randomUUID();
 
 describeDb('/admin/review', () => {
-  let ids, agentToken, cookies;
+  let ids, agentToken, cookies, csrf;
   // Projects this file adds. Removed again in afterAll: other test files
   // share the database and count projects and businesses.
   const createdProjects = [];
@@ -60,7 +60,7 @@ describeDb('/admin/review', () => {
   // ---- reviewer side ------------------------------------------------------
   const get = (path, who = 'editor') => request(app).get(path).set('Host', HOST).set('Cookie', cookies[who]);
   const post = (path, form = {}, who = 'editor') => request(app).post(path).set('Host', HOST).set('Origin', ORIGIN)
-    .set('Cookie', cookies[who]).type('form').send(form);
+    .set('Cookie', cookies[who]).type('form').send({ _csrf: csrf[who], ...form });
   const approve = (id, form, who) => post(`/admin/review/${id}/approve`, form, who);
   const entryRow = async (id) => (await query(`SELECT * FROM field_entry WHERE entry_id = $1`, [id])).rows[0];
   const jobs = async (id) => (await query(
@@ -97,15 +97,22 @@ describeDb('/admin/review', () => {
               (SELECT user_id FROM app_user WHERE email='admin@example.org') AS admin`);
     ids = r;
 
-    const mk = async (id, role, mfaPassed = true) => (await createStaffSession(pool, { id, role, mfaPassed }, SECRET)).cookie;
-    cookies = {
+    // Each staff session carries Heidi's CSRF token (staff-session.js); every
+    // POST below sends it as _csrf, as the real forms do.
+    const mk = async (id, role, mfaPassed = true) => {
+      const s = await createStaffSession(pool, { id, role, mfaPassed }, SECRET);
+      return { cookie: s.cookie, csrf: s.csrf };
+    };
+    const made = {
       editor: await mk(ids.editor, 'editor'),
       admin: await mk(ids.admin, 'admin'),
       viewer: await mk(ids.viewer, 'viewer'),
       field: await mk(ids.agent, 'field'),
       noMfa: await mk(ids.editor, 'editor', false),
-      none: '',
+      none: { cookie: '', csrf: '' },
     };
+    cookies = Object.fromEntries(Object.entries(made).map(([k, v]) => [k, v.cookie]));
+    csrf = Object.fromEntries(Object.entries(made).map(([k, v]) => [k, v.csrf]));
   });
   afterAll(async () => {
     // Everything hanging off the extra projects (and their businesses), then
@@ -137,12 +144,45 @@ describeDb('/admin/review', () => {
     expect((await entryRow(e.entry_id)).review_status).toBe('pending');
   });
 
-  it('a field account cannot use an admin session on any page or action', async () => {
+  // Heidi's requireLogin re-reads app_user on every request: a session whose
+  // user has no staff role (field) is ended and sent to the login page.
+  it('field role -> signed out and sent to login on every page and action', async () => {
     const e = await newEntry();
-    expect((await get('/admin/review', 'field')).status).toBe(302);
-    expect((await get(`/admin/review/${e.entry_id}`, 'field')).status).toBe(302);
-    expect((await approve(e.entry_id, {}, 'field')).status).toBe(302);
+    for (const res of [
+      await get('/admin/review', 'field'),
+      await get(`/admin/review/${e.entry_id}`, 'field'),
+      await approve(e.entry_id, {}, 'field'),
+    ]) {
+      expect(res.status).toBe(302);
+      expect(res.headers.location).toMatch(/^\/admin\/login\?next=/);
+    }
     expect((await entryRow(e.entry_id)).review_status).toBe('pending');
+  });
+
+  it('a deactivated staff member is signed out on their next request (Heidi\'s re-check)', async () => {
+    const { rows: [u] } = await query(
+      `INSERT INTO app_user (email, full_name, role) VALUES ($1, 'Leaving Editor', 'editor') RETURNING user_id`,
+      [`leaving-${uuid()}@example.org`]);
+    const s = await createStaffSession(pool, { id: u.user_id, role: 'editor' }, SECRET);
+    const ok = await request(app).get('/admin/review').set('Host', HOST).set('Cookie', s.cookie);
+    expect(ok.status).toBe(200);
+    await query(`UPDATE app_user SET is_active = false WHERE user_id = $1`, [u.user_id]);
+    const after = await request(app).get('/admin/review').set('Host', HOST).set('Cookie', s.cookie);
+    expect(after.status).toBe(302);
+    expect(after.headers.location).toMatch(/^\/admin\/login\?next=/);
+    await query(`DELETE FROM app_user WHERE user_id = $1`, [u.user_id]);
+  });
+
+  it('pages show Heidi\'s account area (email, role, Log out with _csrf) and every form carries _csrf', async () => {
+    const e = await newEntry();
+    const list = await get('/admin/review');
+    expect(list.text).toContain('editor@example.org');
+    expect(list.text).toMatch(/<span class="admin-role">Editor<\/span>/);
+    expect(list.text).toContain('<form method="post" action="/admin/logout">');
+    const detail = await get(`/admin/review/${e.entry_id}`);
+    const forms = detail.text.match(/<form method="post"[\s\S]*?<\/form>/g);
+    expect(forms.length).toBe(4); // log out, approve, reject, edit
+    for (const f of forms) expect(f).toContain(`name="_csrf" value="${csrf.editor}"`);
   });
 
   it('viewer sees everything but has no buttons, and the server refuses their POSTs', async () => {
@@ -175,8 +215,26 @@ describeDb('/admin/review', () => {
     expect(bare.status).toBe(403);
     // A same-origin Referer is accepted when Origin is missing.
     const viaReferer = await request(app).post(`/admin/review/${e.entry_id}/approve`).set('Host', HOST)
-      .set('Referer', `${ORIGIN}/admin/review/${e.entry_id}`).set('Cookie', cookies.editor).type('form').send({});
+      .set('Referer', `${ORIGIN}/admin/review/${e.entry_id}`).set('Cookie', cookies.editor).type('form').send({ _csrf: csrf.editor });
     expect(viaReferer.status).toBe(303);
+  });
+
+  it('Heidi\'s CSRF token is required too, even from our own origin', async () => {
+    const e = await newEntry();
+    const send = (form) => request(app).post(`/admin/review/${e.entry_id}/approve`).set('Host', HOST)
+      .set('Origin', ORIGIN).set('Cookie', cookies.editor).type('form').send(form);
+    for (const form of [{}, { _csrf: '' }, { _csrf: 'not-the-token' }, { _csrf: csrf.viewer }]) {
+      const res = await send(form);
+      expect(res.status).toBe(403);
+      expect(res.text).toContain('This form has expired');
+    }
+    for (const path of ['reject', 'edit']) {
+      const res = await request(app).post(`/admin/review/${e.entry_id}/${path}`).set('Host', HOST).set('Origin', ORIGIN)
+        .set('Cookie', cookies.editor).type('form').send({ review_note: 'x', version: 1, entry_date: '2026-11-20', note: 'x' });
+      expect(res.status).toBe(403);
+    }
+    expect((await entryRow(e.entry_id))).toMatchObject({ review_status: 'pending', version: 1 });
+    expect((await send({ _csrf: csrf.editor })).status).toBe(303);
   });
 
   // =========================================================================

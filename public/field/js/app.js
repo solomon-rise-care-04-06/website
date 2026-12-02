@@ -15,9 +15,16 @@ import { api, onAuthFailure } from './api.js';
 import { parseHash, go, markTab, getLeaveGuard, setLeaveGuard } from './router.js';
 import { startIdleTimer } from './pin.js';
 import { syncNow, onSyncStatus, backoffDelay } from './sync-engine.js';
-import { entryForm } from './forms.js';
+// The entry form and the Coach load when first opened, not at start-up:
+// the sign-in screen doesn't need them, and on Slow 3G their ~29 KB (with
+// what they import) delayed it (Lighthouse, Phase 6). The service worker
+// precaches both, so they still open offline.
+const entryForm = async (opts) => (await import('./forms.js')).entryForm(opts);
+const coachModule = () => import('./coach.js');
+const coachScreen = async (opts) => (await coachModule()).coachScreen(opts);
+// The badge is a nice-to-have: if the module can't load, just skip it.
+const updateCoachBadge = (user) => coachModule().then((m) => m.updateCoachBadge(user)).catch(() => {});
 import * as screens from './screens.js';
-import { coachScreen, updateCoachBadge } from './coach.js';
 
 const state = { user: null, unlocked: false, sync: { syncing: false, lastError: null } };
 const tabs = document.getElementById('tabs');

@@ -1,51 +1,36 @@
-<section class="work-intro pillar-intro" aria-labelledby="basic-needs-title">
-  <h1 id="basic-needs-title">Basic needs</h1>
+<header class="pillar-intro">
+  <h1 class="srca-h2 srca-heading--hunter" id="basic-needs-title">Basic needs</h1>
   <p>Improve access to clean water and sanitation, repair homes, and provide food and emergency assistance.</p>
-</section>
+</header>
 
-<section class="pillar-results basic-needs-results" aria-label="Basic needs results">
-  {{impact}}
-</section>
-
-<section class="content-section basic-needs-section" aria-labelledby="water-title">
+<section class="content-section pillar-opening basic-needs-section" aria-labelledby="water-title">
   <div class="founders-layout">
-    <div class="wash-carousel-wrap">
-      <div id="wash-carousel" class="wash-photo-collection wash-carousel" role="region" tabindex="0" aria-label="Water and sanitation photo carousel; use arrow keys to browse">
-      <img class="story-photo" src="/photos/wash-station.webp" width="660" height="880" loading="lazy" alt="Three people standing beside a blue water tank and outdoor sink.">
-      <img class="story-photo" src="/photos/water-tank-team.webp" width="750" height="1000" loading="lazy" alt="A group standing together beside a water tank.">
-      <img class="story-photo" src="/photos/water-tank-family.webp" width="750" height="1000" loading="lazy" alt="Adults and children standing together by a water tank and sink.">
-      </div>
-      <div class="wash-carousel-controls" hidden>
-        <button type="button" class="srca-icon-button" data-wash-step="-1" aria-label="Previous sanitation photo" aria-controls="wash-carousel"><span class="srca-chevron srca-chevron--previous" aria-hidden="true"></span></button>
-        <button type="button" class="srca-icon-button" data-wash-step="1" aria-label="Next sanitation photo" aria-controls="wash-carousel"><span class="srca-chevron" aria-hidden="true"></span></button>
-      </div>
-    </div>
+    <img class="story-photo water-crew-photo" src="/photos/water-tank-crew.webp" width="900" height="1600" loading="lazy"
+         alt="A crew works together to move a large water tank uphill.">
     <div>
-      <h2 class="srca-heading--hunter" id="water-title">Clean water and sanitation</h2>
-      <p>Local crews build water, sanitation, and hygiene stations with a water tank, toilet, shower, and sink. The work improves access to safe water and creates local jobs.</p>
+      <h2 class="srca-h3 srca-heading--sage-large" id="water-title">Clean water and sanitation</h2>
+      <p>Local crews build stations that put clean water and basic sanitation in one place. A tank stores water, a sink makes handwashing easier, and a toilet and shower give families a place for daily hygiene.</p>
+      <p>Building these stations also creates work for local crews.</p>
+      <div class="pillar-stats" id="results">
+        {{waterImpact}}
+      </div>
     </div>
   </div>
 </section>
 
 <section class="content-section basic-needs-section" aria-labelledby="homes-title">
   <div class="founders-layout">
-    <div class="repair-carousel-wrap">
-      <div id="repair-carousel" class="basic-needs-photos repair-carousel" role="region" tabindex="0" aria-label="Home repair photo carousel; use arrow keys to browse">
+    <div class="story-photo-grid repair-comparison">
       <figure>
         <img class="story-photo" src="/photos/home-repair-before.webp" width="960" height="720" loading="lazy"
              alt="A corrugated metal home with deteriorated walls.">
-        <figcaption>Before repair</figcaption>
+        <figcaption><strong>Before repair</strong> · Deteriorated metal walls.</figcaption>
       </figure>
       <figure>
         <img class="story-photo" src="/photos/home-repair-after.webp" width="960" height="720" loading="lazy"
              alt="A blue home with a raised floor, porch, and metal roof.">
-        <figcaption>After repair</figcaption>
+        <figcaption><strong>After repair</strong> · A raised floor, covered porch, and metal roof.</figcaption>
       </figure>
-      </div>
-      <div class="repair-carousel-controls" hidden>
-        <button type="button" class="srca-icon-button" data-repair-step="-1" aria-label="Previous repair photo" aria-controls="repair-carousel"><span class="srca-chevron srca-chevron--previous" aria-hidden="true"></span></button>
-        <button type="button" class="srca-icon-button" data-repair-step="1" aria-label="Next repair photo" aria-controls="repair-carousel"><span class="srca-chevron" aria-hidden="true"></span></button>
-      </div>
     </div>
     <div>
       <h2 class="srca-heading--hunter" id="homes-title">Safe homes</h2>
@@ -55,10 +40,17 @@
 </section>
 
 <section class="content-section basic-needs-section" aria-labelledby="food-title">
-  <h2 class="srca-heading--hunter" id="food-title">Food and emergency assistance</h2>
-  <p>SR&amp;C provides food support to widows and single mothers with limited means and helps families through emergencies and natural disasters.</p>
+  <div class="founders-layout">
+    <img class="story-photo food-support-photo" src="/photos/community-porch.webp" width="1536" height="2048" loading="lazy"
+         alt="A woman smiles while sitting on a wooden porch with two dogs nearby.">
+    <div>
+      <h2 class="srca-heading--hunter" id="food-title">Food and emergency assistance</h2>
+      <p>SR&amp;C provides food support to widows and single mothers with limited means and helps families through emergencies and natural disasters.</p>
+      <div class="pillar-stats">
+        {{foodImpact}}
+      </div>
+    </div>
+  </div>
 </section>
 
-<script type="module" src="/repair-carousel.js"></script>
-
-<script type="module" src="/sanitation-carousel.js"></script>
+{{impactFieldReports}}
