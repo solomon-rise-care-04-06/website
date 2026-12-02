@@ -967,16 +967,13 @@ body {
 /* Keep the values together and aligned with the surrounding About text. */
 .about-values-list {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1) var(--space-4);
   margin: 0;
   padding-inline-start: 1.25em;
 }
 .about-values-list li { padding: 0; }
 .page-content :is(.home-who, .about-team-layout) .about-contact-button { margin-block-start: var(--space-5); }
-@media (max-width: 40rem) {
-  .about-values-list { grid-template-columns: 1fr; }
-}
 
 .impact-map-intro {
   max-inline-size: 76ch;
