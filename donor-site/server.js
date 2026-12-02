@@ -3,18 +3,22 @@ import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { loadImpactMeasures, loadMapLocations } from './db/public-impact.js';
+import { loadImpactMeasures, loadMapLocations, loadFundingAllocations, loadBusinessProfiles } from './db/public-impact.js';
 import { escapeHtml, renderImpactMap } from './impact-map.js';
 import { renderContact, validateInquiry } from './inquiry-form.js';
+import { renderFundingAllocations } from './funding-allocations.js';
+import { renderBusinessProfiles } from './business-profiles.js';
 import { inquiriesAvailable, saveInquiry, sendInquiryEmails } from './db/inquiries.js';
 
 const app = express();
 const proxyHops = Number(process.env.INQUIRY_PROXY_HOPS);
 if (Number.isSafeInteger(proxyHops) && proxyHops > 0) app.set('trust proxy', proxyHops);
 const port = Number(process.env.PORT ?? 3000);
+const fundingMode = process.env.ACCOUNTABILITY_ALLOCATIONS;
 const publicDirectory = fileURLToPath(new URL('./public/', import.meta.url));
 const pagesDirectory = new URL('./pages/', import.meta.url);
 const layoutFile = new URL('layout.html', pagesDirectory);
+const inquiryFile = new URL('contact-inquiry.html', pagesDirectory);
 const leafletDirectory = fileURLToPath(new URL('./node_modules/leaflet/dist/', import.meta.url));
 const dayFormat = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const numberFormat = new Intl.NumberFormat('en-US');
@@ -26,11 +30,10 @@ const pillarPages = {
 // Local-only page checklist from the project brief. Never show it to visitors.
 const pageReminders = {
   'about.html': ['Add current board and leadership roles when confirmed; the founders are already listed.', 'Add current partners when their information is available.'],
-  'our-work.html': ['Add an individual profile for each relevant business SR&amp;C helps start or support: what it does, people employed, start date, and progress toward self-sustaining. Confirm with SR&amp;C whether to include its own businesses, participant-started businesses, or both.', 'Add a university project board with open problems and an application path.'],
-  'our-work/education.html': ['Add education goals, project details, and consented success stories.', 'Connect results to approved field entries.'],
-  'our-work/basic-needs.html': ['Add goals, project details, and consented success stories for water, shelter, and other basic-needs work.', 'Connect results to approved field entries.'],
-  'our-work/job-creation.html': ['Add goals, project details, and consented success stories.', 'Connect results to approved field entries and business profiles.'],
-  'accountability.html': ['Add a verified explanation of where money goes, annual reports, and governance documents when SRCA supplies them.'],
+  'our-work/education.html': ['Add examples of specific education projects and success stories with permission to publish.'],
+  'our-work/basic-needs.html': ['Add success stories with permission to publish.'],
+  'our-work/job-creation.html': ['Add a business success story with permission to publish.', 'Confirm the list of public businesses with SR&amp;C.'],
+  'accountability.html': ['Publish verified funding figures and link annual reports and governance documents when SR&amp;C supplies them.'],
   'contact.html': ['Add a named contact and link the full privacy policy when SRCA provides them.'],
 };
 
@@ -47,18 +50,30 @@ function renderImpactDate(date) {
 
 function renderMetrics(metrics) {
   if (!metrics.length) return '';
-  const rows = metrics.map(({ label, value, atLeast }) => {
-    const qualifier = atLeast ? ' (at least)' : '';
-    return `<div><dt>${escapeHtml(label)}${qualifier}</dt><dd>${numberFormat.format(value)}</dd></div>`;
-  }).join('\n');
-  return `<dl class="impact-metrics">${rows}</dl>`;
+  const rows = metrics.map(({ label, value }) =>
+    `<div><dt>${escapeHtml(label)}</dt><dd>${numberFormat.format(value)}</dd></div>`
+  ).join('\n');
+  return `<dl class="pillar-metrics">${rows}</dl>`;
 }
 
-function renderImpact({ reported, fieldReports, unavailable }) {
-  const report = renderMetrics(reported);
-  const current = renderMetrics(fieldReports);
+function renderPillarImpact(content, scope, { reported, fieldReports, unavailable }) {
   const status = unavailable ? '<p>Field report figures are temporarily unavailable.</p>' : '';
-  return report + (current ? `<h3>Field reports</h3>${current}` : '') + status;
+  if (scope !== 'basic-needs') {
+    return content.replace('{{impact}}', () => renderMetrics([...reported, ...fieldReports]) + status);
+  }
+  const featured = keys =>
+    renderMetrics(keys.map(key => reported.find(measure => measure.key === key)).filter(Boolean));
+  const reportMetrics = renderMetrics(fieldReports);
+  const reportSection = reportMetrics || unavailable
+    ? `<section class="content-section" aria-labelledby="field-results-title">
+        <h2 class="srca-heading--hunter" id="field-results-title">Field report results</h2>
+        ${unavailable ? status : '<p>These figures come from approved field reports.</p>' + reportMetrics}
+      </section>`
+    : '';
+  return content
+    .replace('{{waterImpact}}', () => featured(['wash_stations_built', 'water_people_served']))
+    .replace('{{foodImpact}}', () => featured(['food_support_recipients']))
+    .replace('{{impactFieldReports}}', () => reportSection);
 }
 
 async function getImpactMap() {
@@ -70,7 +85,7 @@ async function getImpactMap() {
   }
 }
 
-function publicPage(title, file, { impact, map = false, inquiry = false } = {}) {
+function publicPage(title, file, { impact, map = false, inquiry = false, accountability = false } = {}) {
   const contentFile = new URL(file, pagesDirectory);
 
   return async (request, response) => {
@@ -80,24 +95,51 @@ function publicPage(title, file, { impact, map = false, inquiry = false } = {}) 
     ]);
 
     let body = content;
-    const hasImpact = impact && content.includes('{{impact}}');
-    if (map || hasImpact) response.set('Cache-Control', 'no-store');
-    if (hasImpact) {
+    if (map || impact) response.set('Cache-Control', 'no-store');
+    if (impact) {
       const figures = await loadImpactMeasures(impact);
-      body = body.replace('{{impact}}', () => renderImpact(figures));
+      body = renderPillarImpact(body, impact, figures);
+    }
+    if (impact === 'job-creation') {
+      let cards;
+      try {
+        cards = renderBusinessProfiles(await loadBusinessProfiles(), renderImpactDate);
+      } catch (error) {
+        console.error('Business profiles query failed:', error.code || error.name);
+        cards = '<p>Business profiles are temporarily unavailable.</p>';
+      }
+      body = body.replace('{{businessProfiles}}', () => cards);
     }
     if (map) {
       const locations = await getImpactMap();
       body = body.replace('{{impactMap}}', () => renderImpactMap(locations, renderImpactDate));
     }
+    if (accountability) {
+      let chart = '';
+      if (fundingMode === 'preview' || fundingMode === 'published') {
+        response.set('Cache-Control', 'no-store');
+        try {
+          chart = renderFundingAllocations(await loadFundingAllocations(), fundingMode === 'preview');
+        } catch (error) {
+          console.error('Funding allocation query failed:', error.code || error.name);
+        }
+      }
+      body = body.replace('{{fundingAllocations}}', () => chart);
+    }
     if (inquiry) {
       response.set('Cache-Control', 'no-store');
-      body = renderContact(body, {
-        available: inquiriesAvailable,
-        sent: request.query.sent === '1',
-        values: { inquiryType: request.query.type },
-        ...response.locals.inquiry,
-      });
+      const inquiryType = request.query.type;
+      const sent = request.method === 'GET' && request.query.sent === '1';
+      let inquirySection = '';
+      if (inquiryType === 'university' || inquiryType === 'business' || sent || request.method === 'POST') {
+        inquirySection = renderContact(await readFile(inquiryFile, 'utf8'), {
+          available: inquiriesAvailable,
+          sent,
+          values: { inquiryType },
+          ...response.locals.inquiry,
+        });
+      }
+      body = body.replace('{{contactInquiry}}', () => inquirySection);
     }
     body += renderLocalReminders(request, file);
     response.send(layout
@@ -112,17 +154,17 @@ app.use('/assets/leaflet', express.static(leafletDirectory, { immutable: true, m
 app.use(express.static(publicDirectory));
 app.get('/home', publicPage('Home', 'home.html', { impact: 'headline' }));
 app.get('/about', publicPage('About', 'about.html'));
-app.get('/our-work', publicPage('Our Work', 'our-work.html'));
+app.get('/news', publicPage('News', 'news.html'));
+app.get(['/our-work', '/our-work/businesses'], (_req, res) => res.redirect('/our-work/job-creation#businesses'));
 for (const [pillar, title] of Object.entries(pillarPages)) {
   app.get(`/our-work/${pillar}`, publicPage(title, `our-work/${pillar}.html`, { impact: pillar }));
 }
-app.get('/our-work/businesses', (_req, res) => res.redirect('/our-work#businesses'));
 app.get('/our-work/impact-map', publicPage('Impact Map', 'our-work/impact-map.html', { map: true }));
 app.get('/api/impact-map', async (_request, response) => {
   const result = await getImpactMap();
   response.set('Cache-Control', 'no-store').status(result.unavailable ? 503 : 200).json(result);
 });
-app.get('/accountability', publicPage('Accountability', 'accountability.html'));
+app.get('/accountability', publicPage('Accountability', 'accountability.html', { accountability: true }));
 const contactPage = publicPage('Contact', 'contact.html', { inquiry: true });
 app.get('/contact', contactPage);
 const inquiryLimiter = rateLimit({

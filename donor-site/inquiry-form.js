@@ -117,7 +117,7 @@ export function renderContact(content, { values = {}, errors = [], sent = false,
       errors.map(error => `<li>${escapeHtml(error)}</li>`).join('')
     }</ul></div>`;
   } else if (!available) {
-    inquiryStatus = '<p>Online inquiries are temporarily unavailable. Please contact the Honiara office using the details above.</p>';
+    inquiryStatus = '<p>Online inquiries are temporarily unavailable. Please contact the Honiara office using the details below.</p>';
   }
   const markup = {
     inquiryStatus,
