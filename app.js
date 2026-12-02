@@ -37,6 +37,8 @@ app.use(
       directives: {
         ...helmet.contentSecurityPolicy.getDefaultDirectives(),
         'img-src': ["'self'", 'data:', 'https://tile.openstreetmap.org', 'https://*.tile.openstreetmap.org'],
+        // Local HTTP previews have no TLS endpoint for upgraded asset requests.
+        ...(process.env.NODE_ENV === 'production' ? {} : { 'upgrade-insecure-requests': null }),
       },
     },
   })
