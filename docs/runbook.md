@@ -180,6 +180,44 @@ Both scripts are safe to run twice: the migration only adds what's missing, and 
    ```
 4. Check: `SELECT count(*) FROM playbook_card WHERE card_code LIKE 'PB-%';` returns 24, and `\d admin_auth_rate_limit` shows the table.
 
+## Apply migration 001 (newsletter and the /news page) on RDS
+
+**Do this BEFORE deploying the code that has the newsletter** (PR "Newsletter / donor update -> public /news"). That code reads columns and a view that only this migration creates; deployed first, `/admin/newsletters` and `/news` return errors until the migration runs. The migration only adds things, so the code already running keeps working after it.
+
+`db/migrations/001_newsletter_news_page.sql` adds seven columns to `newsletter` (`slug`, `summary`, `recipient_count`, `web_published_at`, `web_hidden_at`, `web_hidden_by`, `web_hidden_reason`), four constraints, and the `v_public_newsletters` view. It's one transaction: if anything fails, nothing changes. **Run it once.** A second run stops at the first `ADD COLUMN` ("already exists") and changes nothing. `npm run db:init` never runs it (fresh databases get the same from `db/schema.sql`), and **never run `npm run db:init` on RDS**.
+
+1. On the jump box (as above), get the file: `git pull` in the repo clone, or copy `db/migrations/001_newsletter_news_page.sql` there.
+2. Get the `srca_owner` password from Secrets Manager and `global-bundle.pem` (never commit it).
+3. Check first that no two existing newsletter rows share a period (the migration makes the period unique). This must return no rows:
+   ```bash
+   export PGPASSWORD='<srca_owner password>'
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=srca_owner sslmode=verify-full sslrootcert=global-bundle.pem" \
+        -c "SELECT period_start, period_end, count(*) FROM newsletter GROUP BY 1, 2 HAVING count(*) > 1;"
+   ```
+   If it returns rows, stop and ask Michael (one of each pair has to be removed or have its dates changed).
+4. Run the migration, as `srca_owner`:
+   ```bash
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=srca_owner sslmode=verify-full sslrootcert=global-bundle.pem" \
+        -v ON_ERROR_STOP=1 -f db/migrations/001_newsletter_news_page.sql
+   unset PGPASSWORD
+   ```
+   Expected output ends with `CREATE VIEW` and `COMMIT`.
+5. Check: `\d newsletter` lists `web_published_at` and the constraint `newsletter_period_unique`, and `SELECT count(*) FROM v_public_newsletters;` returns 0.
+6. If the app connects with its own database role rather than `srca_owner`, give it read access to the view: `GRANT SELECT ON v_public_newsletters TO <app role>;` (it already has the `newsletter` table).
+7. Now deploy the code. Then open `/news` (it shows "Newsletter issues will appear here as they’re published.") and `/admin/newsletters` signed in.
+
+## Newsletter issues
+
+Staff make, check, publish and hide issues on **Newsletter** (`/admin/newsletters`); steps in `docs/admin-guide-field.md` §8. Each create, approve-and-publish, hide and delete writes an `audit_log` row (`newsletter_create`, `newsletter_publish`, `newsletter_hide`, `newsletter_delete`, `table_name = 'newsletter'`).
+
+- **The draft came from the template, not the AI.** The AI was down, slower than 15 seconds, or wrote a number itself (not allowed: every number must come from the database). The `newsletter_create` audit row's `details.fallback_reason` says which; `ai_call_log` (`feature = 'newsletter_draft'`) has the call. Nothing to fix: the template has the same figures. If it keeps happening, check the Anthropic key (above).
+- **Showing a hidden issue again.** There's no button. Only if a staff member asks for it:
+  ```sql
+  UPDATE newsletter SET web_hidden_at = NULL, web_hidden_by = NULL, web_hidden_reason = NULL WHERE slug = '<slug>';
+  ```
+- **A story or photo disappeared from a published issue.** Expected when someone's consent was withdrawn or the photo was removed: the page re-checks consent every time it's shown.
+- **Email sending** isn't built yet; it waits for SES production access (handoff, Known issues).
+
 ## MFA_ENCRYPTION_KEY
 
 Staff authenticator secrets are stored encrypted with `MFA_ENCRYPTION_KEY`.

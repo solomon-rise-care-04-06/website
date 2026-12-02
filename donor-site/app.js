@@ -3,6 +3,7 @@ import { rateLimit } from 'express-rate-limit';
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import { loadImpactMeasures, loadMapLocations, loadFundingAllocations, loadBusinessProfiles } from './db/public-impact.js';
 import { escapeHtml, renderImpactMap } from './impact-map.js';
 import { renderContact, validateInquiry } from './inquiry-form.js';
@@ -11,6 +12,11 @@ import { renderBusinessProfiles } from './business-profiles.js';
 import { inquiriesAvailable, saveInquiry, sendInquiryEmails } from './db/inquiries.js';
 
 export const router = express.Router();
+// Newsletter issues for /news (Michael's lib/newsletter.js, CommonJS, on the
+// main app's database pool). Loaded on first use.
+const requireCjs = createRequire(import.meta.url);
+let newsletterModule;
+const newsletter = () => (newsletterModule ??= requireCjs('../lib/newsletter.js'));
 const fundingMode = process.env.ACCOUNTABILITY_ALLOCATIONS;
 const publicDirectory = fileURLToPath(new URL('./public/', import.meta.url));
 const pagesDirectory = new URL('./pages/', import.meta.url);
@@ -83,7 +89,7 @@ async function getImpactMap() {
   }
 }
 
-function publicPage(title, file, { impact, map = false, inquiry = false, accountability = false } = {}) {
+function publicPage(title, file, { impact, map = false, inquiry = false, accountability = false, news = false } = {}) {
   const contentFile = new URL(file, pagesDirectory);
 
   return async (request, response) => {
@@ -124,6 +130,18 @@ function publicPage(title, file, { impact, map = false, inquiry = false, account
       }
       body = body.replace('{{fundingAllocations}}', () => chart || renderExampleFundingAllocations());
     }
+    if (news) {
+      // Newsletter issues (Michael's lib/newsletter.js, from v_public_newsletters).
+      response.set('Cache-Control', 'no-store');
+      let issues;
+      try {
+        issues = newsletter().renderNewsList(await newsletter().listPublished());
+      } catch (error) {
+        console.error('Newsletter list query failed:', error.code || error.name);
+        issues = '<p>Newsletter issues are temporarily unavailable.</p>';
+      }
+      body = body.replace('{{newsIssues}}', () => issues);
+    }
     if (inquiry) {
       response.set('Cache-Control', 'no-store');
       const inquiryType = request.query.type;
@@ -155,7 +173,34 @@ router.use('/donor-assets', express.static(publicDirectory));
 router.get('/', (_req, res) => res.sendFile(join(publicDirectory, 'index.html')));
 router.get('/home', publicPage('Home', 'home.html', { impact: 'headline' }));
 router.get('/about', publicPage('About', 'about.html'));
-router.get('/news', publicPage('News', 'news.html'));
+router.get('/news', publicPage('News', 'news.html', { news: true }));
+// One newsletter issue (Michael's lib/newsletter.js). Only approved,
+// published, not-hidden issues (v_public_newsletters); anything else is a
+// 404. Stories and photos are filled only while their consent still allows
+// the newsletter. Photos are short-lived signed links, so never cached; with
+// S3 their bucket is added to img-src on this page only.
+router.get('/news/:slug', async (request, response, next) => {
+  let issue;
+  try {
+    issue = await newsletter().getPublished(request.params.slug);
+  } catch (error) {
+    console.error('Newsletter issue query failed:', error.code || error.name);
+    return response.status(503).send('This newsletter is temporarily unavailable. Please try again later.');
+  }
+  if (!issue) return next();
+  response.set('Cache-Control', 'no-store');
+  if (process.env.STORAGE_DRIVER === 's3' && process.env.S3_BUCKET) {
+    const s3 = `https://${process.env.S3_BUCKET}.s3.${process.env.AWS_REGION || 'us-west-2'}.amazonaws.com`;
+    const csp = response.get('Content-Security-Policy');
+    if (csp) response.set('Content-Security-Policy', csp.replace(/img-src ([^;]*)/, `img-src $1 ${s3}`));
+  }
+  const layout = await readFile(layoutFile, 'utf8');
+  response.send(layout
+    .replace('{{pageClass}}', () => '')
+    .replace('{{title}}', () => escapeHtml(issue.subject))
+    .replace('{{staffLogin}}', () => request.app.locals.showDonorStaffLogin ? '<a href="/admin/login">Staff login</a>' : '')
+    .replace('{{content}}', () => newsletter().renderNewsIssue(issue)));
+});
 router.get(['/our-work', '/our-work/businesses'], (_req, res) => res.redirect('/our-work/job-creation#businesses'));
 for (const [pillar, title] of Object.entries(pillarPages)) {
   router.get(`/our-work/${pillar}`, publicPage(title, `our-work/${pillar}.html`, { impact: pillar }));

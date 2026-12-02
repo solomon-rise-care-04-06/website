@@ -285,7 +285,22 @@ CREATE TABLE newsletter (
     approved_at            TIMESTAMPTZ,
     sent_at                TIMESTAMPTZ,
     created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
-    CONSTRAINT newsletter_period_order CHECK (period_end >= period_start)
+    -- The public /news page (db/migrations/001_newsletter_news_page.sql adds
+    -- these to an existing database). slug comes from the period on approval.
+    slug                   VARCHAR(120) UNIQUE,
+    summary                VARCHAR(300),
+    recipient_count        INT CHECK (recipient_count >= 0),
+    web_published_at       TIMESTAMPTZ,
+    web_hidden_at          TIMESTAMPTZ,
+    web_hidden_by          INT REFERENCES app_user(user_id),
+    web_hidden_reason      VARCHAR(200),
+    CONSTRAINT newsletter_period_order CHECK (period_end >= period_start),
+    CONSTRAINT newsletter_period_unique UNIQUE (period_start, period_end),
+    -- Only an approved (or sent) issue with a slug and an approver can be on /news.
+    CONSTRAINT newsletter_web_needs_approval CHECK (web_published_at IS NULL
+        OR (status IN ('approved', 'sent') AND slug IS NOT NULL AND approved_by IS NOT NULL)),
+    CONSTRAINT newsletter_hidden_needs_published CHECK (web_hidden_at IS NULL OR web_published_at IS NOT NULL),
+    CONSTRAINT newsletter_hidden_together CHECK ((web_hidden_at IS NULL) = (web_hidden_by IS NULL))
 );
 
 -- content_version: version_id replaces (Page, Block, Created At).
@@ -876,6 +891,18 @@ WHERE ph.upload_status = 'uploaded'
         )
      )
   );
+
+-- Newsletter issues on the public /news page: approved (or sent), put on the
+-- web, and not hidden. body_html still holds {fig:N} / {story:<id>} /
+-- {photo:<id>} placeholders; lib/newsletter.js fills them at render time,
+-- re-checking consent, so a withdrawn consent drops that story or photo
+-- from every past issue.
+CREATE VIEW v_public_newsletters AS
+SELECT newsletter_id, slug, subject, summary, period_start, period_end, web_published_at, body_html
+FROM newsletter
+WHERE status IN ('approved', 'sent')
+  AND web_published_at IS NOT NULL
+  AND web_hidden_at IS NULL;
 
 -- Business profiles: progress toward self-sustaining, from the latest
 -- approved month. progress_pct = latest monthly revenue / target.

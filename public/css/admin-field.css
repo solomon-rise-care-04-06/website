@@ -46,3 +46,9 @@
   .review-facts { grid-template-columns: 1fr; gap: var(--space-1); }
   .review-facts dd { margin-block-end: var(--space-3); }
 }
+
+/* Newsletter preview (/admin/newsletters/:id): the issue's own headings sit
+   one step below the page's section headings; photos fit the card. */
+.newsletter-preview h2 { font-size: var(--text-h3); }
+.newsletter-preview figure { margin: var(--space-4) 0; }
+.newsletter-preview img { display: block; }
