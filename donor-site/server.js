@@ -8,7 +8,7 @@ import { escapeHtml, renderImpactMap } from './impact-map.js';
 import { renderContact, validateInquiry } from './inquiry-form.js';
 import { renderExampleFundingAllocations, renderFundingAllocations } from './funding-allocations.js';
 import { renderBusinessProfiles } from './business-profiles.js';
-import { inquiriesAvailable, saveInquiry, sendInquiryReceipt } from './db/inquiries.js';
+import { inquiriesAvailable, saveInquiry, sendInquiryEmails } from './db/inquiries.js';
 
 const app = express();
 const proxyHops = Number(process.env.INQUIRY_PROXY_HOPS);
@@ -192,9 +192,9 @@ app.post('/inquiries', inquiryLimiter, express.urlencoded({ extended: false, lim
       return contactPage(request, response.status(503));
     }
     try {
-      await sendInquiryReceipt(saved);
+      await sendInquiryEmails(saved);
     } catch (error) {
-      console.error('Inquiry receipt status could not be recorded:', error.code || error.name);
+      console.error('Inquiry email status could not be recorded:', error.code || error.name);
     }
     return response.redirect(303, '/contact?sent=1#inquiry');
   });

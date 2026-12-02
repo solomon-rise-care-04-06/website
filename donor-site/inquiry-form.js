@@ -37,6 +37,18 @@ const countryCodes = new Set(countries.map(([code]) => code));
 const textValue = (value, max = 5000) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 const choices = value => [...new Set((Array.isArray(value) ? value : [value]).filter(item => typeof item === 'string'))];
 
+// Human-readable labels for staff emails (codes are what the database stores).
+export function inquiryLabels(values) {
+  const country = countries.find(([code]) => code === values.country);
+  return {
+    inquiryType: inquiryTypes[values.inquiryType] ?? values.inquiryType,
+    country: country ? country[1] : values.country,
+    pillars: values.pillar.map((value) => pillars[value] ?? value),
+    support: values.support.map((value) => supportTypes[value] ?? value),
+    givingRange: values.giving_range ? givingRanges[values.giving_range] ?? values.giving_range : '',
+  };
+}
+
 export function validateInquiry(body) {
   const errors = [];
   const values = {};
