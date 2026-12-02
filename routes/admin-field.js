@@ -15,6 +15,7 @@
 //   * POST also needs a same-origin Origin header (lib/same-origin.js).
 const express = require('express');
 const requireLogin = require('../middleware/requireLogin');
+const { hasPermission } = require('../middleware/permissions');
 const { requireSameOrigin } = require('../lib/same-origin');
 const review = require('../lib/review');
 const conflicts = require('../lib/conflicts');
@@ -65,6 +66,13 @@ const timeFmt = new Intl.DateTimeFormat('en-AU', {
 const fmtTime = (t) => (t ? `${timeFmt.format(new Date(t))}` : '—');
 const fmtNum = (n) => (n == null ? '—' : Number(n).toLocaleString('en-AU', { maximumFractionDigits: 2 }));
 
+function adminNavigation(user) {
+  return {
+    canManageStaff: !user.localPreview && hasPermission(user.role, 'staff:manage'),
+    canReadAudit: !user.localPreview && hasPermission(user.role, 'audit:read'),
+  };
+}
+
 router.use(PAGES, (req, res, next) => {
   const user = req.session && req.session.user;
   res.locals.entryTypes = ENTRY_TYPES;
@@ -89,7 +97,9 @@ router.get('/review', canRead, async (req, res, next) => {
   try {
     const page = Number.parseInt(req.query.page, 10);
     const data = await review.listEntries({ status: String(req.query.status || 'pending'), page });
-    res.render('admin/review-list', { title: 'Review field entries', ...data, flash: takeFlash(req) });
+    res.render('admin/review-list', {
+      title: 'Review field entries', ...data, ...adminNavigation(req.session.user), flash: takeFlash(req),
+    });
   } catch (err) {
     next(err);
   }
@@ -124,6 +134,7 @@ async function renderDetail(req, res, entryId, { status = 200, message = null, e
   res.status(status).render('admin/review-detail', {
     title: `Review: ${entry.place}`,
     ...detail,
+    ...adminNavigation(req.session.user),
     form,
     errors,
     message: message || takeFlash(req),
@@ -229,7 +240,9 @@ const notFound = (res) => res.status(404).render('public/404', { title: 'Page no
 router.get('/conflicts', canRead, async (req, res, next) => {
   try {
     const data = await conflicts.listConflicts();
-    res.render('admin/conflicts-list', { title: 'Sync conflicts', navCurrent: 'conflicts', ...data, flash: takeFlash(req) });
+    res.render('admin/conflicts-list', {
+      title: 'Sync conflicts', navCurrent: 'conflicts', ...data, ...adminNavigation(req.session.user), flash: takeFlash(req),
+    });
   } catch (err) {
     next(err);
   }
@@ -239,7 +252,8 @@ async function renderConflict(req, res, conflictId, { status = 200, message = nu
   const detail = await conflicts.getConflictDetail(conflictId);
   if (!detail) return notFound(res);
   res.status(status).render('admin/conflict-detail', {
-    title: `Conflict ${conflictId}`, navCurrent: 'conflicts', ...detail, message: message || takeFlash(req),
+    title: `Conflict ${conflictId}`, navCurrent: 'conflicts', ...detail, ...adminNavigation(req.session.user),
+    message: message || takeFlash(req),
   });
 }
 

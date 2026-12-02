@@ -1,0 +1,93 @@
+<%- include('../partials/head') %>
+<div class="admin-shell srca-typography">
+  <header class="admin-header">
+    <a class="admin-brand" href="/admin" aria-label="Solomon Rise and Care staff dashboard">
+      <span class="admin-brand-mark" aria-hidden="true"><img src="/brand/03-symbol-only.svg" alt=""></span>
+      <span class="admin-brand-copy"><span class="admin-brand-name">Solomon Rise &amp; Care</span><span class="admin-brand-context">Staff workspace</span></span>
+    </a>
+    <%- include('navigation', { navClass: 'admin-nav srca-nav', activePage: 'staff', showFieldLinks: true, canManageStaff: true, canReadAudit: true }) %>
+    <div class="admin-account">
+      <div class="admin-account-copy"><span class="admin-account-name"><%= currentUser.email %></span><span class="admin-role">Admin</span></div>
+      <form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="srca-button srca-button--secondary admin-logout" type="submit">Log out</button></form>
+    </div>
+  </header>
+
+  <main id="main" class="admin-main">
+    <section class="admin-welcome" aria-labelledby="staff-title">
+      <p class="admin-eyebrow">Access management</p>
+      <h1 id="staff-title" class="srca-heading--hunter">Staff and roles</h1>
+      <p class="admin-intro">Create staff accounts, assign a role, and disable access when someone leaves the team.</p>
+    </section>
+
+    <% if (notice) { %><p class="srca-notice" role="status"><%= notice %></p><% } %>
+    <% if (error) { %><p class="srca-notice srca-notice--error" role="alert"><%= error %></p><% } %>
+
+    <section class="admin-section" aria-labelledby="accounts-title">
+      <div class="admin-section-heading"><div><p class="admin-eyebrow">Accounts</p><h2 id="accounts-title">Staff access</h2></div></div>
+      <div class="srca-table-wrap">
+        <table class="srca-table admin-staff-table">
+          <caption>Staff accounts and current MFA status</caption>
+          <thead><tr><th scope="col">Staff member</th><th scope="col">Role</th><th scope="col">MFA</th><th scope="col">Account</th><th scope="col">Update access</th></tr></thead>
+          <tbody>
+            <% staff.forEach((member) => { %>
+              <tr>
+                <th scope="row"><span><%= member.full_name %></span><br><span class="admin-staff-email"><%= member.email %></span></th>
+                <td><%= roleLabels[member.role] || member.role %></td>
+                <td><%= member.mfa_enabled ? 'Enabled' : 'Setup required' %></td>
+                <td><%= member.is_active ? 'Active' : 'Disabled' %></td>
+                <td class="admin-staff-actions">
+                  <form method="post" action="/admin/staff/<%= member.user_id %>/role" class="admin-inline-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <label class="srca-visually-hidden" for="role-<%= member.user_id %>">Role for <%= member.email %></label>
+                    <select class="srca-control" id="role-<%= member.user_id %>" name="role" <%= member.user_id === currentUser.user_id ? 'disabled' : '' %>>
+                      <% ['admin', 'editor', 'viewer'].forEach((role) => { %><option value="<%= role %>" <%= member.role === role ? 'selected' : '' %>><%= roleLabels[role] %></option><% }); %>
+                    </select>
+                    <button class="srca-button srca-button--secondary" type="submit" <%= member.user_id === currentUser.user_id ? 'disabled' : '' %>>Save role</button>
+                  </form>
+                  <form method="post" action="/admin/staff/<%= member.user_id %>/status" class="admin-inline-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <input type="hidden" name="is_active" value="<%= member.is_active ? 'false' : 'true' %>">
+                    <button class="srca-button srca-button--secondary" type="submit" <%= member.user_id === currentUser.user_id ? 'disabled' : '' %>><%= member.is_active ? 'Disable' : 'Reactivate' %></button>
+                  </form>
+                  <% if (member.mfa_enabled) { %>
+                    <form method="post" action="/admin/staff/<%= member.user_id %>/mfa-reset" class="admin-inline-form">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <button class="srca-button srca-button--secondary" type="submit" <%= member.user_id === currentUser.user_id ? 'disabled' : '' %>>Reset MFA</button>
+                    </form>
+                  <% } %>
+                </td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="admin-section" aria-labelledby="create-staff-title">
+      <div class="admin-section-heading"><div><p class="admin-eyebrow">Invite a teammate</p><h2 id="create-staff-title">Create staff account</h2></div></div>
+      <form method="post" action="/admin/staff" class="admin-staff-create admin-card">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="admin-form-field"><label for="new-full-name">Full name</label><input class="srca-control" id="new-full-name" name="full_name" type="text" autocomplete="name" required maxlength="100"></div>
+        <div class="admin-form-field"><label for="new-email">Staff email</label><input class="srca-control" id="new-email" name="email" type="email" autocomplete="off" required maxlength="255"></div>
+        <div class="admin-form-field"><label for="new-role">Role</label><select class="srca-control" id="new-role" name="role" required><option value="viewer">Viewer</option><option value="editor">Editor</option><option value="admin">Admin</option></select></div>
+        <div class="admin-form-field admin-password-field"><label for="new-password">Temporary password</label><input class="srca-control" id="new-password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"><span class="srca-help">At least 12 characters. Share it with the teammate privately; they must set up MFA at first sign-in.</span></div>
+        <div class="admin-form-field admin-password-field"><label for="confirm-password">Confirm temporary password</label><input class="srca-control" id="confirm-password" name="password_confirm" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"></div>
+        <button class="srca-button" type="submit">Create account</button>
+      </form>
+    </section>
+
+    <section class="admin-section" aria-labelledby="permissions-title">
+      <div class="admin-section-heading"><div><p class="admin-eyebrow">Permission guide</p><h2 id="permissions-title">What each role can do</h2></div></div>
+      <div class="srca-table-wrap">
+        <table class="srca-table admin-permissions-table">
+          <caption>Permission policy for current and planned admin workflows</caption>
+          <thead><tr><th scope="col">Capability</th><th scope="col">Admin</th><th scope="col">Editor</th><th scope="col">Viewer</th></tr></thead>
+          <tbody>
+            <% permissionRows.forEach((row) => { %><tr><th scope="row"><%= row.label %></th><% ['admin', 'editor', 'viewer'].forEach((role) => { %><td><%= row.roles.includes(role) ? 'Allowed' : 'No access' %></td><% }); %></tr><% }); %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+<%- include('../partials/foot') %>

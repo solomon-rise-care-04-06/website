@@ -8,16 +8,19 @@
     "node": ">=20"
   },
   "scripts": {
-    "start": "node app.js",
-    "dev": "node --watch app.js",
+    "start": "node scripts/start-app.js",
+    "dev": "node --watch scripts/start-app.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "db:init": "psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -f db/schema.sql -f db/seed.sql -f db/seed/playbook_cards.sql",
+    "db:init": "node scripts/init-db.js",
+    "db:migrate:admin-auth": "node scripts/migrate-admin-auth.js",
+    "admin:create-first-user": "node scripts/create-first-admin.js",
     "vendor:idb": "node -e \"const fs=require('fs');const v=require('idb/package.json').version;fs.writeFileSync('public/field/vendor/idb.js','// idb '+v+' by Jake Archibald, ISC License: https://github.com/jakearchibald/idb\\n// Vendored by npm run vendor:idb so the field app needs no bundler (plan #17). Do not edit by hand.\\n'+fs.readFileSync('node_modules/idb/build/index.js','utf8'))\"",
     "test:e2e": "playwright test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
+    "@aws-sdk/client-secrets-manager": "^3.1183.0",
     "@aws-sdk/client-s3": "^3.1183.0",
     "@aws-sdk/s3-presigned-post": "^3.1183.0",
     "@aws-sdk/s3-request-presigner": "^3.1183.0",

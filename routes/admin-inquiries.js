@@ -1,6 +1,7 @@
 const express = require('express');
 const { query } = require('../db/pool');
 const requireLogin = require('../middleware/requireLogin');
+const { hasPermission } = require('../middleware/permissions');
 const { requireSameOrigin } = require('../lib/same-origin');
 
 const router = express.Router();
@@ -19,6 +20,9 @@ const contactName = contact => [contact.first_name, contact.last_name].filter(Bo
 const notFound = res => res.status(404).render('public/404', { title: 'Inquiry not found' });
 
 function privatePage(req, res, next) {
+  const user = req.session.user;
+  res.locals.canManageStaff = !user.localPreview && hasPermission(user.role, 'staff:manage');
+  res.locals.canReadAudit = !user.localPreview && hasPermission(user.role, 'audit:read');
   res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin' });
   next();
 }

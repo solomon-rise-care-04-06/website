@@ -1,10 +1,99 @@
 <%- include('../partials/head') %>
-<main id="main">
-  <h1>Dashboard</h1>
-  <p>Signed in as <%= user.role %>.</p>
-  <p><a class="srca-link" href="/admin/inquiries">Contact inquiries</a></p>
-  <!-- TODO (IS 403: at least one meaningful metric): field activation + retention,
-       % of inquiries past the 5-day flag, supporter pipeline by status, results freshness -->
-  <form method="post" action="/admin/logout"><button type="submit">Log out</button></form>
-</main>
+
+<div class="admin-shell srca-typography">
+  <header class="admin-header">
+    <a class="admin-brand" href="/admin" aria-label="Solomon Rise and Care staff dashboard">
+      <span class="admin-brand-mark" aria-hidden="true"><img src="/brand/03-symbol-only.svg" alt=""></span>
+      <span class="admin-brand-copy"><span class="admin-brand-name">Solomon Rise &amp; Care</span><span class="admin-brand-context">Staff workspace</span></span>
+    </a>
+
+    <%- include('navigation', { navClass: 'admin-nav srca-nav', activePage: 'overview', showFieldLinks: !user.localPreview, canManageStaff, canReadAudit }) %>
+
+    <div class="admin-account">
+      <div class="admin-account-copy">
+        <span class="admin-account-name"><%= user.email || 'Staff member' %></span>
+        <span class="admin-role"><%= typeof roleLabel !== 'undefined' ? roleLabel : (user.role || 'Staff') %></span>
+      </div>
+      <form method="post" action="/admin/logout">
+        <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+        <button class="srca-button srca-button--secondary admin-logout" type="submit">Log out</button>
+      </form>
+    </div>
+  </header>
+
+  <main id="main" class="admin-main">
+    <section class="admin-welcome" aria-labelledby="page-title">
+      <p class="admin-eyebrow">Solomon Rise &amp; Care Association</p>
+      <h1 id="page-title" class="srca-heading--hunter">Good to see you.</h1>
+      <p class="admin-intro">Your workspace for field updates, review, and team activity.</p>
+    </section>
+
+    <section class="admin-section" aria-labelledby="attention-title">
+      <div class="admin-section-heading">
+        <div>
+          <p class="admin-eyebrow">At a glance</p>
+          <h2 id="attention-title">Needs attention</h2>
+        </div>
+      </div>
+
+      <% if (metrics) { %>
+      <div class="admin-metrics">
+        <article class="admin-card admin-metric">
+          <h3 class="admin-metric-label">Entries awaiting review</h3>
+          <p class="admin-metric-value"><%= metrics.pending_entries.toLocaleString('en-AU') %></p>
+          <a class="srca-link" href="/admin/review?status=pending">Open review queue</a>
+        </article>
+        <article class="admin-card admin-metric">
+          <h3 class="admin-metric-label">Open conflicts</h3>
+          <p class="admin-metric-value"><%= metrics.open_conflicts.toLocaleString('en-AU') %></p>
+          <a class="srca-link" href="/admin/conflicts">Open conflicts queue</a>
+        </article>
+        <article class="admin-card admin-metric">
+          <h3 class="admin-metric-label">Field team activity</h3>
+          <p class="admin-metric-value"><%= metrics.recently_synced_staff.toLocaleString('en-AU') %></p>
+          <p class="admin-metric-note">Active field staff who completed a sync in the past 7 days.</p>
+        </article>
+      </div>
+      <% } else if (user.localPreview) { %>
+      <p>Live totals are available when you sign in with a staff account.</p>
+      <% } else { %>
+      <p class="srca-notice srca-notice--error" role="status">Could not load dashboard totals. Try refreshing the page.</p>
+      <% } %>
+    </section>
+
+    <% if (!user.localPreview) { %>
+    <section class="admin-section" aria-labelledby="work-title">
+      <div class="admin-section-heading">
+        <div>
+          <p class="admin-eyebrow">Workspace</p>
+          <h2 id="work-title">Your admin tools</h2>
+        </div>
+      </div>
+
+      <div class="admin-tools">
+        <article class="admin-card admin-tool-card">
+          <h3>Review field entries</h3>
+          <p>Check submitted updates, consent details, and alerts before approving them for public reporting.</p>
+          <a class="srca-button srca-button--secondary" href="/admin/review">Field review</a>
+        </article>
+        <% if (canManageStaff) { %>
+        <article class="admin-card admin-tool-card">
+          <h3>Staff and access</h3>
+          <p>Manage staff accounts, permissions, and MFA.</p>
+          <a class="srca-button srca-button--secondary" href="/admin/staff">Field staff</a>
+        </article>
+        <% } %>
+        <% if (canReadAudit) { %>
+        <article class="admin-card admin-tool-card">
+          <h3>Staff account activity</h3>
+          <p>See recent changes to staff roles, account status, and MFA.</p>
+          <a class="srca-button srca-button--secondary" href="/admin/audit">Audit log</a>
+        </article>
+        <% } %>
+      </div>
+    </section>
+    <% } %>
+  </main>
+
+</div>
 <%- include('../partials/foot') %>

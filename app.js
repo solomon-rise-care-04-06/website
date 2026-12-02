@@ -67,6 +67,12 @@ const sessionOptions = {
     maxAge: 1000 * 60 * 60 * 8, // one workday
   },
 };
+if (process.env.NODE_ENV === 'production' && (!process.env.SESSION_SECRET || process.env.SESSION_SECRET === 'dev-only-change-me')) {
+  throw new Error('SESSION_SECRET must be configured before running in production.');
+}
+if (process.env.NODE_ENV === 'production' && !/^[a-f0-9]{64}$/i.test(process.env.MFA_ENCRYPTION_KEY || '')) {
+  throw new Error('MFA_ENCRYPTION_KEY must be configured as 64 hexadecimal characters before running in production.');
+}
 if (pool) {
   const PgStore = require('connect-pg-simple')(session);
   sessionOptions.store = new PgStore({ pool, createTableIfMissing: true });
@@ -90,9 +96,14 @@ app.use((req, res) => res.status(404).render('public/404', { title: 'Page not fo
 
 // Export the app for tests; only listen when run directly (npm start).
 if (require.main === module) {
+  if (process.env.DB_SECRET_ARN) {
+    console.error('DB_SECRET_ARN is loaded by the npm start/dev entrypoint. Start this app with npm start or npm run dev.');
+    process.exitCode = 1;
+  } else {
   // Beanstalk's Node platform sends traffic to port 8080 by default.
-  const port = process.env.PORT || 8080;
-  app.listen(port, () => console.log(`SRCA app listening on port ${port}`));
+    const port = process.env.PORT || 8080;
+    app.listen(port, () => console.log(`SRCA app listening on port ${port}`));
+  }
 }
 
 module.exports = app;

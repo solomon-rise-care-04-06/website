@@ -1,0 +1,20 @@
+<%- include('../partials/head') %>
+<main id="main" class="admin-auth-page srca-typography">
+  <section class="admin-auth-card admin-enroll-card" aria-labelledby="enroll-title">
+    <div class="admin-auth-brand"><span class="admin-auth-mark" aria-hidden="true"><img src="/brand/03-symbol-only.svg" alt=""></span><span><strong>Solomon Rise &amp; Care</strong><small>Staff workspace</small></span></div>
+    <p class="admin-eyebrow">One-time setup</p>
+    <h1 id="enroll-title">Set up your authenticator</h1>
+    <p class="admin-auth-intro">In your authenticator app, add an account named <strong>Solomon Rise &amp; Care</strong> for <strong><%= email %></strong>. Enter this key manually:</p>
+    <% if (error) { %><p class="admin-auth-error" role="alert"><%= error %></p><% } %>
+    <p class="admin-secret"><code><%= secret %></code></p>
+    <p class="admin-auth-footnote">Choose a time-based one-time password (TOTP), with a 6-digit code and a 30-second period. Keep this setup key private.</p>
+    <form method="post" action="/admin/enroll-mfa" class="admin-auth-form">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <label for="code">Enter the code from your authenticator app</label>
+      <input class="srca-control admin-otp-input" id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required autofocus>
+      <button class="srca-button" type="submit">Confirm setup and sign in</button>
+    </form>
+    <p class="admin-auth-footnote"><a class="srca-link" href="/admin/login">Cancel and start over</a></p>
+  </section>
+</main>
+<%- include('../partials/foot') %>

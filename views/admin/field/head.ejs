@@ -16,10 +16,9 @@
 <body class="srca-typography srca-component review-page">
   <a class="review-skip srca-link" href="#main">Skip to content</a>
   <header class="review-header">
-    <nav class="srca-nav" aria-label="Staff">
-      <a href="/admin">Dashboard</a>
-      <a href="/admin/review"<% if (!locals.navCurrent) { %> aria-current="page"<% } %>>Review entries</a>
-      <a href="/admin/inquiries"<% if (locals.navCurrent === 'inquiries') { %> aria-current="page"<% } %>>Contact inquiries</a>
-      <a href="/admin/conflicts"<% if (locals.navCurrent === 'conflicts') { %> aria-current="page"<% } %>>Conflicts</a>
-    </nav>
+    <a class="review-brand" href="/admin" aria-label="Solomon Rise and Care staff dashboard">
+      <img src="/brand/03-symbol-only.svg" alt="">
+      <span><strong>Solomon Rise &amp; Care</strong><small>Staff workspace</small></span>
+    </a>
+    <%- include('../navigation', { navClass: 'srca-nav', activePage: locals.navCurrent || 'review', showFieldLinks: true, canManageStaff: locals.canManageStaff, canReadAudit: locals.canReadAudit }) %>
   </header>

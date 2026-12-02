@@ -1,0 +1,46 @@
+<%- include('../partials/head') %>
+<div class="admin-shell srca-typography">
+  <header class="admin-header">
+    <a class="admin-brand" href="/admin" aria-label="Solomon Rise and Care staff dashboard">
+      <span class="admin-brand-mark" aria-hidden="true"><img src="/brand/03-symbol-only.svg" alt=""></span>
+      <span class="admin-brand-copy"><span class="admin-brand-name">Solomon Rise &amp; Care</span><span class="admin-brand-context">Staff workspace</span></span>
+    </a>
+    <%- include('navigation', { navClass: 'admin-nav srca-nav', activePage: 'audit', showFieldLinks: true, canManageStaff: true, canReadAudit: true }) %>
+    <div class="admin-account">
+      <div class="admin-account-copy"><span class="admin-account-name"><%= currentUser.email %></span><span class="admin-role">Admin</span></div>
+      <form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="srca-button srca-button--secondary admin-logout" type="submit">Log out</button></form>
+    </div>
+  </header>
+  <main id="main" class="admin-main">
+    <section class="admin-welcome" aria-labelledby="audit-title">
+      <p class="admin-eyebrow">Security and accountability</p>
+      <h1 id="audit-title" class="srca-heading--hunter">Admin audit log</h1>
+      <p class="admin-intro">Recent staff account and MFA changes. Showing the newest 100 events.</p>
+    </section>
+    <section class="admin-section" aria-labelledby="events-title">
+      <h2 id="events-title" class="srca-visually-hidden">Recent events</h2>
+      <div class="srca-table-wrap">
+        <table class="srca-table admin-audit-table">
+          <caption>Recent account access events</caption>
+          <thead><tr><th scope="col">When</th><th scope="col">Changed by</th><th scope="col">Staff account</th><th scope="col">Action</th><th scope="col">Details</th></tr></thead>
+          <tbody>
+            <% if (events.length) { %>
+              <% events.forEach((event) => { %>
+                <tr>
+                  <td><time datetime="<%= event.created_at.toISOString() %>"><%= event.created_at.toLocaleString() %></time></td>
+                  <td><%= event.actor_email %></td>
+                  <td><%= event.subject_email %></td>
+                  <td><%= event.action_key %></td>
+                  <td><%= Object.entries(event.details || {}).map(([key, value]) => `${key}: ${value}`).join(', ') || '—' %></td>
+                </tr>
+              <% }); %>
+            <% } else { %>
+              <tr><td colspan="5">No staff security events yet.</td></tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+<%- include('../partials/foot') %>

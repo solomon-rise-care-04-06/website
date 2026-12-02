@@ -1,0 +1,18 @@
+<%- include('../partials/head') %>
+<main id="main" class="admin-auth-page srca-typography">
+  <section class="admin-auth-card" aria-labelledby="mfa-title">
+    <div class="admin-auth-brand"><span class="admin-auth-mark" aria-hidden="true"><img src="/brand/03-symbol-only.svg" alt=""></span><span><strong>Solomon Rise &amp; Care</strong><small>Staff workspace</small></span></div>
+    <p class="admin-eyebrow">Second step</p>
+    <h1 id="mfa-title">Verify it’s you</h1>
+    <p class="admin-auth-intro">Enter the current six-digit code from your authenticator app for <strong><%= email %></strong>.</p>
+    <% if (error) { %><p class="admin-auth-error" role="alert"><%= error %></p><% } %>
+    <form method="post" action="/admin/mfa" class="admin-auth-form">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <label for="code">Authenticator code</label>
+      <input class="srca-control admin-otp-input" id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required autofocus>
+      <button class="srca-button" type="submit">Verify and sign in</button>
+    </form>
+    <p class="admin-auth-footnote"><a class="srca-link" href="/admin/login">Start over</a></p>
+  </section>
+</main>
+<%- include('../partials/foot') %>

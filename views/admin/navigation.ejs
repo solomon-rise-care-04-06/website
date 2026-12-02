@@ -1,0 +1,14 @@
+<nav class="<%= navClass %>" aria-label="Staff navigation">
+  <a href="/admin"<% if (activePage === 'overview') { %> aria-current="page"<% } %>>Overview</a>
+  <% if (showFieldLinks) { %>
+    <a href="/admin/review"<% if (activePage === 'review') { %> aria-current="page"<% } %>>Field review</a>
+    <a href="/admin/conflicts"<% if (activePage === 'conflicts') { %> aria-current="page"<% } %>>Sync conflicts</a>
+    <a href="/admin/inquiries"<% if (activePage === 'inquiries') { %> aria-current="page"<% } %>>Contact inquiries</a>
+  <% } %>
+  <% if (canManageStaff) { %>
+    <a href="/admin/staff"<% if (activePage === 'staff') { %> aria-current="page"<% } %>>Field staff</a>
+  <% } %>
+  <% if (canReadAudit) { %>
+    <a href="/admin/audit"<% if (activePage === 'audit') { %> aria-current="page"<% } %>>Audit log</a>
+  <% } %>
+</nav>
