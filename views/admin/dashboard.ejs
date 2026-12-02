@@ -7,11 +7,7 @@
       <span class="admin-brand-copy"><span class="admin-brand-name">Solomon Rise &amp; Care</span><span class="admin-brand-context">Staff workspace</span></span>
     </a>
 
-    <nav class="admin-nav srca-nav" aria-label="Staff navigation">
-      <a href="/admin" aria-current="page">Overview</a>
-      <span class="admin-nav-item" aria-disabled="true">Field review <span class="admin-coming">Planned</span></span>
-      <span class="admin-nav-item" aria-disabled="true">Field staff <span class="admin-coming">Planned</span></span>
-    </nav>
+    <%- include('navigation', { navClass: 'admin-nav srca-nav', activePage: 'overview', showFieldLinks: !user.localPreview, canManageStaff, canReadAudit }) %>
 
     <div class="admin-account">
       <div class="admin-account-copy">
@@ -38,31 +34,34 @@
           <p class="admin-eyebrow">At a glance</p>
           <h2 id="attention-title">Needs attention</h2>
         </div>
-        <p class="admin-updated">Live totals will appear when the field data is connected.</p>
       </div>
 
+      <% if (metrics) { %>
       <div class="admin-metrics">
         <article class="admin-card admin-metric">
-          <div class="admin-metric-top"><span class="admin-metric-icon" aria-hidden="true">01</span><span class="admin-status">Not connected</span></div>
-          <p class="admin-metric-label">Entries awaiting review</p>
-          <p class="admin-metric-value" aria-label="Unavailable">—</p>
-          <p class="admin-metric-note">Review submissions from field staff.</p>
+          <h3 class="admin-metric-label">Entries awaiting review</h3>
+          <p class="admin-metric-value"><%= metrics.pending_entries.toLocaleString('en-AU') %></p>
+          <a class="srca-link" href="/admin/review?status=pending">Open review queue</a>
         </article>
         <article class="admin-card admin-metric">
-          <div class="admin-metric-top"><span class="admin-metric-icon" aria-hidden="true">02</span><span class="admin-status">Not connected</span></div>
-          <p class="admin-metric-label">Open conflicts</p>
-          <p class="admin-metric-value" aria-label="Unavailable">—</p>
-          <p class="admin-metric-note">Resolve changes that need a staff decision.</p>
+          <h3 class="admin-metric-label">Open conflicts</h3>
+          <p class="admin-metric-value"><%= metrics.open_conflicts.toLocaleString('en-AU') %></p>
+          <p class="admin-metric-note">Sync conflicts awaiting a decision.</p>
         </article>
         <article class="admin-card admin-metric">
-          <div class="admin-metric-top"><span class="admin-metric-icon" aria-hidden="true">03</span><span class="admin-status">Not connected</span></div>
-          <p class="admin-metric-label">Field team activity</p>
-          <p class="admin-metric-value admin-metric-value--text">—</p>
-          <p class="admin-metric-note">See recent syncs and staff who may need follow-up.</p>
+          <h3 class="admin-metric-label">Field team activity</h3>
+          <p class="admin-metric-value"><%= metrics.recently_synced_staff.toLocaleString('en-AU') %></p>
+          <p class="admin-metric-note">Active field staff who completed a sync in the past 7 days.</p>
         </article>
       </div>
+      <% } else if (user.localPreview) { %>
+      <p>Live totals are available when you sign in with a staff account.</p>
+      <% } else { %>
+      <p class="srca-notice srca-notice--error" role="status">Could not load dashboard totals. Try refreshing the page.</p>
+      <% } %>
     </section>
 
+    <% if (!user.localPreview) { %>
     <section class="admin-section" aria-labelledby="work-title">
       <div class="admin-section-heading">
         <div>
@@ -73,36 +72,27 @@
 
       <div class="admin-tools">
         <article class="admin-card admin-tool-card">
-          <span class="admin-tool-kicker">01 / Field operations</span>
           <h3>Review field entries</h3>
           <p>Check submitted updates, consent details, and alerts before approving them for public reporting.</p>
-          <span class="admin-tool-state">Planned</span>
+          <a class="srca-button srca-button--secondary" href="/admin/review">Field review</a>
         </article>
+        <% if (canManageStaff) { %>
         <article class="admin-card admin-tool-card">
-          <span class="admin-tool-kicker">02 / Data quality</span>
-          <h3>Resolve conflicts</h3>
-          <p>Compare incoming and saved versions, then record the resolution for the audit trail.</p>
-          <span class="admin-tool-state">Planned</span>
+          <h3>Staff and access</h3>
+          <p>Manage staff accounts, permissions, and MFA.</p>
+          <a class="srca-button srca-button--secondary" href="/admin/staff">Field staff</a>
         </article>
+        <% } %>
+        <% if (canReadAudit) { %>
         <article class="admin-card admin-tool-card">
-          <span class="admin-tool-kicker">03 / Team</span>
-          <h3>Manage field staff</h3>
-          <p>Review staff activity, recent phone syncs, and access for field devices.</p>
-          <span class="admin-tool-state">Planned</span>
+          <h3>Staff account activity</h3>
+          <p>See recent changes to staff roles, account status, and MFA.</p>
+          <a class="srca-button srca-button--secondary" href="/admin/audit">Audit log</a>
         </article>
-        <article class="admin-card admin-tool-card">
-          <span class="admin-tool-kicker">04 / Communications</span>
-          <h3>Supporter updates</h3>
-          <p>Review draft updates tied to approved field stories before they are sent.</p>
-          <span class="admin-tool-state">Planned</span>
-        </article>
+        <% } %>
       </div>
     </section>
-
-    <aside class="admin-note" aria-label="Dashboard data status">
-      <span class="admin-note-mark" aria-hidden="true">i</span>
-      <p><strong>Dashboard data is not connected yet.</strong> Counts and activity will populate as the admin workflows and database tables are added.</p>
-    </aside>
+    <% } %>
   </main>
 
 </div>
