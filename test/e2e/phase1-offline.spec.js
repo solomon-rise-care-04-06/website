@@ -66,11 +66,14 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   // ---------- 3a. visit with a photo, no people ----------
   await page.getByRole('link', { name: '＋ New entry' }).click();
   await expect(page.getByRole('heading', { name: 'New entry' })).toBeVisible();
+  // No project/pillar line until a place is chosen.
+  await expect(page.locator('#f-place-summary')).toBeHidden();
   await page.getByLabel('Project or business').selectOption({ label: 'Test School Literacy' });
+  await expect(page.locator('#f-place-summary')).toHaveText('Education · Test School Literacy');
   await expect(page.locator('#f-pillar')).toHaveText('Education');
   await expect(page.locator('#f-project')).toHaveText('Test School Literacy');
   await expect(page.locator('#f-location')).toContainText('Location ±12 m');
-  await page.getByLabel('What happened').fill('Reading circle with year 3.');
+  await page.getByLabel('Note', { exact: true }).fill('Reading circle with year 3.');
   await page.locator('input[type=file][capture]').setInputFiles(path.join(FIX, 'photo-4mb.jpg'));
   await page.getByLabel('Photo 1 caption').fill('Children reading under the tree');
   await page.getByRole('group', { name: 'Are there people in this photo?' }).getByLabel('No').check();
@@ -92,7 +95,7 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   // The search box narrows the one list; picking the business fills in its project.
   await page.getByLabel('Find a place').fill('bak');
   await page.getByLabel('Project or business').selectOption({ label: 'Test Bakery (Test Market Vendors)' });
-  await expect(page.locator('#f-project')).toHaveText('Test Market Vendors (this business’s project)');
+  await expect(page.locator('#f-project')).toHaveText('Test Bakery · Test Market Vendors');
   await expect(page.locator('#f-pillar')).toHaveText('Job Creation');
   await page.getByLabel('Month these numbers cover').fill('2026-11');
   await page.getByLabel('Employees').fill('6');

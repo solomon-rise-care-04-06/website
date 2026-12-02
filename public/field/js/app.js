@@ -9,10 +9,10 @@
 //        no token -> Sign in      token but no PIN -> Set PIN
 //        otherwise -> Unlock with PIN
 //   4. once unlocked: route by the hash and run a sync (bootstrap)
-import { h, render, toast, announce } from './ui.js';
+import { h, render, toast, announce, confirmDialog } from './ui.js';
 import * as store from './db.js';
 import { api, onAuthFailure } from './api.js';
-import { parseHash, go, markTab } from './router.js';
+import { parseHash, go, markTab, getLeaveGuard, setLeaveGuard } from './router.js';
 import { startIdleTimer } from './pin.js';
 import { syncNow, onSyncStatus, backoffDelay } from './sync-engine.js';
 import { entryForm } from './forms.js';
@@ -148,8 +148,46 @@ onAuthFailure(async (err) => {
 // ---------------------------------------------------------------------------
 // Routing
 // ---------------------------------------------------------------------------
+// The route on screen, and its place in the history. Every history entry
+// the app shows gets a number (history.state.idx), so when the agent tries
+// to leave a form with unsaved changes we can undo the move exactly: a new
+// entry (tab or link tap) has no number yet and is undone with back(); a
+// Back or Forward press lands on a numbered entry and is undone by going the
+// other way. No duplicate entries are left behind.
+let shownHash = location.hash;
+let shownIdx = 0;
+let leavingAnyway = false;
+
 async function route() {
   if (!state.unlocked) return;
+  const guard = getLeaveGuard();
+  // Only this agent's own form, still on screen, counts. A different agent
+  // signing in on a shared phone never sees someone else's half-typed entry.
+  const keepable = guard && guard.userId === state.user?.user_id && guard.isOnScreen() && guard.isDirty();
+  if (keepable && !leavingAnyway) {
+    // Back on the form's own route (after unlocking the PIN screen, or the
+    // undo below): keep the form exactly as it is.
+    if (location.hash === shownHash) { markTab(parseHash().name); return; }
+    const target = location.hash;
+    const idx = history.state?.idx;
+    if (idx == null) history.back();          // tab/link: drop the new entry
+    else history.go(shownIdx - idx);          // Back/Forward: step the other way
+    markTab(parseHash(shownHash).name);
+    const leave = await confirmDialog('This entry isn’t saved yet. If you leave now, what you typed and any new photos are lost.', {
+      title: 'Leave without saving?', yes: 'Leave without saving', no: 'Keep editing',
+    });
+    if (!leave) return;
+    leavingAnyway = true;                     // the next route skips this check
+    if (idx == null) location.hash = target;  // redo the tab/link tap
+    else history.go(idx - shownIdx);         // redo the Back/Forward
+    return;
+  }
+  leavingAnyway = false;
+  if (guard) { guard.leave(); setLeaveGuard(null); }
+  const idx = history.state?.idx ?? shownIdx + 1;
+  history.replaceState({ ...history.state, idx }, '', location.hash);
+  shownHash = location.hash;
+  shownIdx = idx;
   const { name, params } = parseHash();
   markTab(name);
   const user = state.user;

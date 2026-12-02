@@ -8,6 +8,7 @@
 // Nothing here needs a connection. Save writes to IndexedDB and that's it;
 // the sync engine sends it later.
 import { filterPlaces } from './place-filter.js';
+import { setLeaveGuard } from './router.js';
 import { h, render, field, showErrors, announce, formatDate, confirmDialog } from './ui.js';
 import * as store from './db.js';
 import { startGps } from './gps.js';
@@ -129,8 +130,12 @@ export async function entryForm({ user, entryId = null, keep = null }) {
     filterStatus.append(h('p', { class: 'srca-notice' }, 'No projects or businesses are set up for you yet. Ask an admin.'));
   }
 
-  const pillarText = h('p', { class: 'readonly', id: 'f-pillar' });
-  const projectText = h('p', { class: 'readonly', id: 'f-project' });
+  // One short line under the dropdown once a place is chosen, e.g.
+  // "Basic Needs · Auki Water Tanks" (a business adds its project). Hidden
+  // until then, and read by TalkBack with the dropdown (aria-describedby).
+  const pillarText = h('span', { id: 'f-pillar' });
+  const projectText = h('span', { id: 'f-project' });
+  const placeSummary = h('p', { class: 'place-summary', id: 'f-place-summary', hidden: true }, pillarText, ' · ', projectText);
   const place = () => {
     const [kind, id] = placeSelect.value.split(':');
     const b = kind === 'b' ? businesses.find((x) => String(x.business_id) === id) : undefined;
@@ -139,8 +144,9 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   };
   const updatePillar = () => {
     const { b, p, best } = place();
-    pillarText.textContent = best ? best.pillar : 'Chosen automatically from the place';
-    projectText.textContent = b ? (p ? `${p.name} (this business’s project)` : '—') : p ? p.name : '—';
+    placeSummary.hidden = !best;
+    pillarText.textContent = best ? best.pillar : '';
+    projectText.textContent = b ? (p ? `${b.name} · ${p.name}` : b.name) : p ? p.name : '';
     updateLocationChip();
   };
   placeSelect.addEventListener('change', updatePillar);
@@ -229,6 +235,7 @@ export async function entryForm({ user, entryId = null, keep = null }) {
         onclick: async () => {
           const res = await pickConsents({ title: 'Who is named in this story?', visitConsents: allVisitConsents(), selectedIds: state.storyConsentIds, userId: user.user_id });
           if (!res) return;
+          dirty = true;
           res.newConsents.forEach(addNewConsent);
           state.storyConsentIds = res.consentIds;
           drawStoryPeople();
@@ -318,6 +325,7 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   async function choosePeople(p) {
     const res = await pickConsents({ title: 'Who is in this photo?', visitConsents: allVisitConsents(), selectedIds: p.consent_ids, userId: user.user_id });
     if (!res) return;
+    dirty = true;
     res.newConsents.forEach(addNewConsent);
     p.consent_ids = res.consentIds;
     drawPhotos();
@@ -337,7 +345,7 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   function showType(type) {
     for (const el of form.querySelectorAll('[data-for]')) el.hidden = !el.dataset.for.split(' ').includes(type);
     peopleLabel.textContent = type === 'people_served' ? 'Total people served (required)' : 'People present (optional)';
-    noteLabel.textContent = type === 'visit' ? 'What happened' : 'Note (optional)';
+    noteLabel.textContent = type === 'visit' ? 'Note' : 'Note (optional)';
   }
 
   // ---------- save ----------
@@ -349,14 +357,15 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   // e.g. two things called "What happened".)
   const card = (id, title, attrs, ...children) => h('section', { class: 'form-card', ...attrs }, h('h2', { id }, title), ...children);
   const filterField = field({ id: 'f-filter', label: 'Find a place', input: filterInput });
+  const placeField = field({ id: 'f-place', label: 'Project or business', hint: 'For business numbers, choose the business.', input: placeSelect });
+  placeSelect.after(placeSummary);
+  placeSelect.setAttribute('aria-describedby', `${placeSelect.getAttribute('aria-describedby')} f-place-summary`);
   filterInput.setAttribute('aria-describedby', `${filterInput.getAttribute('aria-describedby')} f-filter-status`);
   const form = h('form', { novalidate: true, onsubmit: (e) => { e.preventDefault(); save(); } },
     card('fc-place', 'Place', {},
       filterField,
       filterStatus,
-      field({ id: 'f-place', label: 'Project or business', hint: 'For business numbers, choose the business.', input: placeSelect }),
-      h('div', { class: 'field srca-field' }, h('span', { class: 'srca-help' }, 'Project'), projectText),
-      h('div', { class: 'field srca-field' }, h('span', { class: 'srca-help' }, 'Pillar'), pillarText),
+      placeField,
       chip),
     card('fc-what', 'What happened', {},
       typeGroup,
@@ -372,8 +381,9 @@ export async function entryForm({ user, entryId = null, keep = null }) {
       photoList,
       h('p', { class: 'srca-error', id: 'f-photos-error' })),
     card('fc-note', 'Note', {}, noteField),
-    // Sticky above the tab bar, so Save is always one tap away.
-    h('div', { class: 'save-bar' }, saveBtn));
+    // At the end of the form, in the normal flow (not sticky), so it never
+    // covers anything. Leaving with unsaved changes asks first (app.js).
+    h('div', { class: 'save-row' }, saveBtn));
 
   async function save() {
     const type = form.querySelector('input[name=entry_type]:checked')?.value;
@@ -454,6 +464,7 @@ export async function entryForm({ user, entryId = null, keep = null }) {
     }
     gps?.cancel();
     cleanup();
+    setLeaveGuard(null); // saved: nothing left to lose
     // app.js listens: asks for a Background Sync and, with signal, syncs now.
     window.dispatchEvent(new CustomEvent('field:saved', { detail: { entry_id: entry.entry_id } }));
     const visit = [...allVisitConsents()].filter((c) => !state.newConsents.has(c.consent_id) || usedIds.has(c.consent_id));
@@ -465,8 +476,21 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   function cleanup() {
     state.photos.forEach((x) => x.previewUrl && URL.revokeObjectURL(x.previewUrl));
     state.photos = [];
+    window.removeEventListener('beforeunload', warnOnClose);
   }
-  window.addEventListener('hashchange', cleanup, { once: true });
+
+  // Unsaved changes: anything the agent typed, chose or photographed. The
+  // "Find a place" search box alone doesn't count; it only filters.
+  let dirty = false;
+  form.addEventListener('input', (e) => { if (e.target !== filterInput) dirty = true; });
+  form.addEventListener('change', (e) => { if (e.target !== filterInput) dirty = true; });
+  const isDirty = () => dirty || state.photos.some((x) => x.isNew) || state.removedPhotoIds.length > 0;
+  // app.js asks this before routing away (tab, link, Back) and calls leave()
+  // only when the agent really leaves. Closing or reloading the tab gets the
+  // browser's own "Leave site?" prompt.
+  function warnOnClose(e) { if (isDirty()) { e.preventDefault(); e.returnValue = ''; } }
+  window.addEventListener('beforeunload', warnOnClose);
+  setLeaveGuard({ userId: user.user_id, isDirty, isOnScreen: () => form.isConnected, leave: () => { gps?.cancel(); cleanup(); } });
 
   render(
     h('h1', {}, existing ? 'Edit entry' : 'New entry'),

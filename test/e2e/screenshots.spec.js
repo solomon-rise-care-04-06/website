@@ -52,11 +52,20 @@ test('field screens at 360x740, and first-load size', async ({ page, context }) 
   await page.locator('#tabs a[data-tab=new]').click();
   await expect(page.getByRole('heading', { name: 'New entry' })).toBeVisible();
   await expect(page.locator('#f-location')).toContainText('Location');
+  // (Save is at the end of the form and nothing on it is sticky, so there's
+  // no "cut by the Save bar" check any more. See PR #19.)
   await page.screenshot({ path: path.join(OUT, '2-new-entry.png') });
   await page.screenshot({ path: path.join(OUT, '2-new-entry-full.png'), fullPage: true });
+  // With a place chosen: the one-line "pillar · place" summary appears.
+  await page.getByLabel('Project or business').selectOption({ label: 'Test School Literacy' });
+  await expect(page.locator('#f-place-summary')).toBeVisible();
+  await page.screenshot({ path: path.join(OUT, '2b-place-chosen.png') });
+  await page.getByRole('button', { name: 'Save on this phone' }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(OUT, '2c-form-end-save.png') });
 
-  // ---------- Coach ----------
+  // ---------- Coach (the form has a place chosen, so leaving asks first) ----------
   await page.locator('#tabs a[data-tab=coach]').click();
+  await page.getByRole('dialog', { name: 'Leave without saving?' }).getByRole('button', { name: 'Leave without saving' }).click();
   await expect(page.getByRole('heading', { name: 'Coach' })).toBeVisible();
   await page.screenshot({ path: path.join(OUT, '3-coach.png') });
 
@@ -64,7 +73,7 @@ test('field screens at 360x740, and first-load size', async ({ page, context }) 
   await context.setOffline(true);
   await page.locator('#tabs a[data-tab=new]').click();
   await page.getByLabel('Project or business').selectOption({ label: 'Test School Literacy' });
-  await page.getByLabel('What happened').fill('Reading circle with year 3.');
+  await page.getByLabel('Note', { exact: true }).fill('Reading circle with year 3.');
   await page.getByRole('button', { name: 'Save on this phone' }).click();
   await expect(page.getByRole('heading', { name: '✓ Saved on this phone' })).toBeVisible();
   await page.locator('#tabs a[data-tab=home]').click();

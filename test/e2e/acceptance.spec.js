@@ -87,7 +87,7 @@ test('10 entries with photos made offline arrive exactly once', async ({ page, c
   // 4 visits (one with a 4 MB camera photo, one with 2 photos and a consent)
   for (let i = 0; i < 4; i++) {
     await newEntry('Visit', 'Test School Literacy');
-    await page.getByLabel('What happened').fill(`Visit number ${i + 1}`);
+    await page.getByLabel('Note', { exact: true }).fill(`Visit number ${i + 1}`);
     await addPhoto(i === 0 ? BIG_PHOTO : PHOTO, 1);
     if (i === 3) await addPhoto(PHOTO, 2, { people: true });
     await save();
