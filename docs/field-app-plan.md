@@ -16,7 +16,7 @@ Put this file in the repo at `docs/field-app-plan.md`. The database is one file,
 
 **Teammates build (don't touch their code):**
 - **Heidi (`/admin`):** login/MFA, roles, CRM, dashboard, the email helper (SES), and the AI features that run after an entry is approved: entry summaries, supporter email drafts, the weekly digest and the newsletter. Also a field-staff page for signing out lost phones, and a playbook card editor.
-- **Frankie (`db/`, `infra/`):** reviews `db/schema.sql`, writes `db/seed.sql` (sample data), deploys the database to RDS; S3 bucket, IAM permissions, Bedrock access, env vars.
+- **Frankie (`db/`, `infra/`):** reviews `db/schema.sql`, writes `db/seed.sql` (sample data), deploys the database to RDS; S3 bucket, IAM permissions, the Anthropic API key in Secrets Manager, env vars.
 - **Everyone (`/`):** the public pages. They read the `v_public_results`, `v_map_points` and `v_public_photos` views (in `schema.sql`, section 5) and serve photos through `/media`.
 
 **How the two halves connect (the contracts):**
@@ -42,7 +42,7 @@ Phone (offline)                     Server (Express)                         Tea
 ───────────────                     ────────────────                         ────────────────
 form → IndexedDB queue  ──sync──▶   /field/api/sync   → field_entry …        public site reads v_public_* views
 photos (compressed)     ──upload─▶  S3 (private)      → photo
-coach question (queued) ──sync──▶   Bedrock (inline)  → coach_question
+coach question (queued) ──sync──▶   Anthropic API (inline) → coach_question
                                     /admin/review     → approve ─────────▶   ai_job rows → Heidi's AI runner
                                     /admin/conflicts  → admin picks a version
 ```
@@ -86,11 +86,11 @@ coach question (queued) ──sync──▶   Bedrock (inline)  → coach_questi
   - `fonts.css`: Nunito Sans, loaded by the public site and admin only
 
   The field app loads `tokens.css` and `components.css` plus its own `public/field/field.css` (48 px targets, bottom tab bar, phone layout), and the service worker precaches all three. The two admin pages use Ash's files unchanged. Until her files land, a temporary `tokens.css` with these variable names lets the field app be built; no colors or spacing are hard-coded anywhere.
-- **Server additions:** `@aws-sdk/client-s3`, `@aws-sdk/s3-presigned-post`, `@aws-sdk/client-bedrock-runtime`, `sharp`, and `zod` to check incoming sync payloads.
+- **Server additions:** `@aws-sdk/client-s3`, `@aws-sdk/s3-presigned-post`, `@anthropic-ai/sdk`, `sharp`, and `zod` to check incoming sync payloads.
 - **Swappable drivers** so the whole thing runs on a laptop with no AWS:
   - `STORAGE_DRIVER=local|s3`: local writes photos to `./uploads/`
-  - `AI_DRIVER=fake|bedrock`: fake returns fixed, predictable text, for tests and for when Bedrock is down
-  - If a teammate already has a Bedrock wrapper (for inquiry triage), reuse it instead of making a second one.
+  - `AI_DRIVER=fake|anthropic`: fake returns fixed, predictable text, for tests and for when the Anthropic API is down
+  - If a teammate needs AI for inquiry triage, reuse `lib/ai.js` instead of making a second wrapper.
 
 ### Proposed file layout (adapt to the existing skeleton; extend it, don't replace it)
 
@@ -105,7 +105,7 @@ lib/
   field-auth.js       field_session tokens, requireFieldUser middleware
   sync.js             server-side merge rules (§3.3); pure functions + one transaction per entry
   storage.js          local | s3 driver; presigned upload, confirm, thumbnail
-  ai.js               fake | bedrock driver (Coach only); every call logged to ai_call_log
+  ai.js               fake | anthropic driver (Coach only); every call logged to ai_call_log
   coach.js            card matching, prompt, answer
   scrub.js            removes names, phone numbers, emails before AI
   alerts.js           the 4 entry-level alert rules run at sync
@@ -305,14 +305,14 @@ Step 2 is the whole contract with Heidi's AI features: Michael's code only adds 
 
 ## 7. AI in the field app: the Coach only
 
-**Driver:** `lib/ai.js` calls Bedrock through the Converse API. Model ID and region come from env vars (`BEDROCK_MODEL_ID`, `BEDROCK_REGION`); use a Claude Haiku model the account has access to in Sydney (ap-southeast-2) or through a cross-region profile. Frankie requests model access. Every call writes `ai_call_log` with feature `coach_answer`, tokens, cost (from a per-token price in config), status and error.
+**Driver:** `lib/ai.js` calls Claude directly through the Anthropic API (`@anthropic-ai/sdk`), not through AWS. Model: `ANTHROPIC_MODEL`, default `claude-opus-5-5`, effort `low`. Every request sets `inference_geo: "us"`, so inference runs only in the United States (billed at 1.1x the standard price; see the cost table below). The key is `ANTHROPIC_API_KEY`: in `.env` locally (git-ignored); on Beanstalk, an environment secret that Beanstalk reads from AWS Secrets Manager when an instance starts (see `docs/runbook.md`). It is never in code or git. Every call writes `ai_call_log` with feature `coach_answer`, tokens, cost (from a per-token price in config), status and error. If the model declines a question, the Coach saves a fixed "talk to your SRCA supervisor" answer instead of retrying it forever.
 
 **When it runs: only when a question arrives (#13), with no background job.**
 1. After `/field/api/sync` has saved the entries, it answers the new questions in that same request, with a 15-second total cap.
-2. Questions not answered in time, or while Bedrock was down, stay unanswered and are retried on the agent's next sync.
+2. Questions not answered in time, or while the Anthropic API was down (or the key missing), stay unanswered and are retried on the agent's next sync.
 3. The answer reaches the phone through the next `bootstrap` call, and the badge appears.
 
-| Sent to AI | Never sent | Output | If Bedrock is down |
+| Sent to AI (Anthropic, US) | Never sent | Output | If the API is down |
 |---|---|---|---|
 | scrubbed question, text of the 3 best-matching cards, optional business numbers (revenue, COGS, hours) with no business name | business name, people's names, phone numbers, photos, GPS | `coach_question.answer_text` + `coach_question_card` rows | Retry next sync; meanwhile the phone already shows the matching cards |
 
@@ -321,7 +321,21 @@ Step 2 is the whole contract with Heidi's AI features: Michael's code only adds 
 - The answer goes only to the field agent, who is SRCA staff, so the "a human approves before it reaches anyone outside SRCA" rule doesn't apply. The agent coaches in their own words.
 - **Playbook content:** seed about 20–30 cards from Michael's bot curriculum (Apache 2.0: keep the LICENSE and add a NOTICE file). Pijin text is a draft and is labelled that way until an SRCA staff member checks it.
 
-**AI service sheet row (Michael fills in for the handoff):** service = Amazon Bedrock (Claude Haiku), feature = Field Agent Coach. Data received: the table above. Volume: about 100 questions a month. Cost: from the `ai_call_log` token totals at current Bedrock prices. Fallback: playbook search only.
+**AI service sheet row (Michael fills in for the handoff):** service = Anthropic API (Claude Opus 5.5), Anthropic PBC, United States; every request sets `inference_geo: "us"`, so inference runs only in the United States, at 1.1x the standard token price. Feature = Field Agent Coach. Data received: the table above (a scrubbed question, playbook card text, and optionally one business's monthly revenue, COGS and hours, with no business name). Data is sent from our server over HTTPS; the phone never talks to Anthropic. Volume: about 100 questions a month. Fallback: playbook search only, and the question waits for the next sync.
+
+**Cost table (estimate; check against `ai_call_log` after a month of real use):**
+
+| Item | Value |
+|---|---|
+| Model | Claude Opus 5.5 (`claude-opus-5-5`), effort `low` |
+| Inference location | `inference_geo: "us"`: United States only |
+| Standard price | $4 per million input tokens, $20 per million output tokens |
+| Price with `inference_geo: "us"` (1.1x) | **$4.40** input, **$22** output per million tokens (set as `AI_PRICE_INPUT_PER_MTOK` / `AI_PRICE_OUTPUT_PER_MTOK`) |
+| Tokens per question | about 800 input (measured from the real prompt); about 300–1,200 output including thinking (estimate) |
+| Cost per question | about $0.01–$0.03 |
+| Monthly, at 100 questions | about $1–$3 |
+
+The 1.1x is the price of keeping inference in the US, which is what the AI disclosure promises; dropping it (`ANTHROPIC_INFERENCE_GEO=global`) would save 10% but the disclosure would then be wrong. Setting `ANTHROPIC_MODEL=claude-haiku-5-5` would cost a small fraction of the above; that's a quality-versus-cost choice for SRCA, not made here. Keep the two price variables matched to the model in use so `ai_call_log.cost_usd` is right.
 
 ---
 
@@ -341,7 +355,7 @@ Run tests with **`npx vitest run`**, never plain `vitest` (watch mode never exit
 - **photos:** upload-url refuses another agent's photo; confirming twice is harmless; a non-image is rejected; the output has no EXIF (check with sharp metadata).
 - **review:** approve sets the status and adds the `ai_job` rows once, even if clicked twice; approve is blocked while a conflict is open; reject needs a note; a viewer can't approve; resolving a conflict bumps the version and writes `audit_log`.
 - **views** (Michael wrote them, so he tests them): a pending entry doesn't count in `v_public_results`; a photo with people but no consent, a withdrawn consent, or `allow_website=false` is hidden from `v_public_photos`; the map uses the project location.
-- **coach:** a question is answered with the fake driver; a Bedrock failure leaves it unanswered and it's retried next sync; the 15 s cap holds.
+- **coach:** a question is answered with the fake driver; an API failure leaves it unanswered and it's retried next sync; the 15 s cap holds; a refusal gets the fixed supervisor answer.
 - **field-auth:** a revoked or expired token → 401; the wrong role can't sign in.
 - **scrub:** names and phone numbers are removed.
 
@@ -383,7 +397,7 @@ Run tests with **`npx vitest run`**, never plain `vitest` (watch mode never exit
 - **Runbook entries:**
   - an agent says entries won't sync (check `sync_log`, the token, revocation)
   - a photo is stuck on "waiting" (Wi-Fi-only setting, S3 CORS)
-  - the Coach isn't answering (Bedrock access, `ai_call_log` errors)
+  - the Coach isn't answering (`ai_call_log` errors: 401 = key, 429 = rate limit, 5xx = Anthropic outage)
 - **Threat model rows:**
   - lost or stolen phone
   - stolen token (30-day expiry, revoke, hashed storage)
@@ -394,13 +408,15 @@ Run tests with **`npx vitest run`**, never plain `vitest` (watch mode never exit
   - XSS reading tokens (strict CSP)
   - CSRF on the `/admin/review` forms: there's no CSRF-token library on main, so every POST must carry an `Origin` (or `Referer`) on our own host (`lib/same-origin.js`), and the session cookie is `SameSite=Lax` (`app.js`). These pages also send `Referrer-Policy: same-origin`: under helmet's default `no-referrer`, browsers send `Origin: null` on form POSTs and the check would refuse every real one. Keep the Origin check even if Heidi adds tokens later. Same rules on `/admin/conflicts`.
   - a reviewer and a phone editing the same entry: the edit form carries `version`, the UPDATE matches it, and the phone's stale edit becomes a `same_entry` conflict instead of overwriting the reviewer
-- **Cost rows:** S3 for photos (a few hundred MB a month, which is cents) and Bedrock for the Coach (from `ai_call_log`).
+- **Cost rows:** S3 for photos (a few hundred MB a month, which is cents) and the Anthropic API for the Coach (`inference_geo: "us"` at 1.1x: $4.40 / $22 per million tokens, about $1–$3 a month at 100 questions; actuals from `ai_call_log`).
 - **Requests to Frankie:**
   - S3 bucket: private, block public access, CORS allowing POST from our domain, lifecycle rule moving originals to cheaper storage after 90 days
-  - Beanstalk instance role: `s3:PutObject` and `s3:GetObject` on `photos/*`, and `bedrock:InvokeModel` on the one model
-  - env vars `S3_BUCKET`, `STORAGE_DRIVER`, `AI_DRIVER`, `BEDROCK_MODEL_ID`, `BEDROCK_REGION`
+  - Beanstalk instance role: `s3:PutObject` and `s3:GetObject` on `photos/*`, and `secretsmanager:GetSecretValue` on the one Anthropic key secret
+  - env vars `S3_BUCKET`, `STORAGE_DRIVER`, `AI_DRIVER=anthropic`, `ANTHROPIC_MODEL`, and the environment secret `ANTHROPIC_API_KEY` (Secrets Manager ARN)
 - **AI disclosure note:** what Claude Code wrote, and what Michael checked, tested and decided.
 - **Honest known issues to present:**
   - Pijin card text is a draft that needs review by an SRCA staff member
   - unsynced data on a lost phone isn't encrypted
+  - a sync with waiting Coach questions can take up to about 15 seconds longer, because questions are answered inside the sync request (capped at 15 s; anything not answered waits for the next sync)
+  - the scrubber reads a 7-digit number typed without commas (e.g. 1500000) as a phone number and removes it from the question; the AI still gets the business's real numbers from the database
   - Background Sync only runs while Chrome is allowed to run in the background, so sync can still need the app to be opened

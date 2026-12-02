@@ -45,6 +45,7 @@ module.exports = {
       STORAGE_DRIVER: 'local',
       UPLOAD_DIR: path.join(os.tmpdir(), 'srca-e2e-uploads'),
       AI_DRIVER: 'fake',
+      ANTHROPIC_API_KEY: '', // a real key in .env never reaches a browser test
       FIELD_STUB_PASSWORD: 'test-only-password',
       SESSION_SECRET: 'e2e-only-secret',
     },
