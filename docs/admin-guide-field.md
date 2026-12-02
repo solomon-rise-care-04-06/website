@@ -38,9 +38,22 @@ Open **Sync conflicts** in the menu (`/admin/conflicts`). A conflict means two c
 - **Same entry, two versions.** The entry was changed in two places (for example, you corrected it here while the agent edited it on a phone with no signal). The left copy is the one already on the server; the right copy arrived later.
 - **Same business and month.** Two different entries both report one business's numbers for the same month. You choose which numbers are right, and which entry stays.
 
-Open a conflict from the list. For each line that differs, choose **keep the left value** or **keep the right value**. Lines that match are kept as they are. **Keep all left** and **Keep all right** set every line at once. Then press **Save my choices**.
+Open a conflict from the list. The page calls the two copies **A** (already on the server) and **B** (arrived later).
 
-Saving makes a new version and puts the entry back in Pending. It doesn't approve anything: review it as usual afterwards. For a "same business and month" conflict, the entry you don't keep is sent back to its agent with a note saying why.
+- **The line at the top** says what differs, for example "2 fields differ: People served (175 vs 180) and Note."
+- **The two cards** say who sent each copy, when it was recorded and synced, and which one is already on the server. **Open in the review queue** opens each entry.
+- **The table** shows only the fields that differ, with each differing value highlighted. Long notes are cut short; press **Show full text** to read them. A location shows how far apart the two readings are, not coordinates. Fields that match are under **Show N matching fields**.
+- **What the app noticed** lists plain facts the app works out itself: which copy is newer, whether a reviewer edited the server copy, how far apart the locations are, and which fields are empty in one copy.
+- If a copy is missing a field (some old conflicts), it says **Not recorded in this copy**. Those fields can't be compared or chosen.
+
+**Same entry:** for each field, choose **Keep A** or **Keep B**, then press **Resolve**. **Keep all of A** and **Keep all of B** do every field at once.
+**Same business and month:** choose **Keep this report** under A or B, then press **Resolve**. The numbers that differ are listed underneath.
+
+**Suggest a merge (optional).** Admins and editors can press **Suggest a merge**. The app asks Anthropic's Claude (up to 10 seconds) and shows two or three sentences and a suggested choice for each field. **Suggestion only. You decide.** **Use suggestion** fills in the choices for you; nothing is saved until you press **Resolve**, so check each one first. The AI gets only the differing values, the facts listed above, and when each copy was recorded. It never gets anyone's name, a location, a photo, consent details or story text (only how many words each version has). Notes have names and phone numbers removed first. The suggestion isn't saved. If the AI is down or slow, the page says **No suggestion available. Choose manually.** and everything else works as usual. Viewers don't see the button.
+
+Resolving makes a new version and puts the entry back in Pending. It doesn't approve anything: review it as usual afterwards. For a "same business and month" conflict, the report you don't keep is sent back to its agent with a note saying why.
+
+A resolved conflict shows the same page, read only, with the copy you kept marked **Kept**.
 
 ## 4. Checking consent, withdrawing consent, removing a photo
 

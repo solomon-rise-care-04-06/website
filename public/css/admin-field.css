@@ -42,7 +42,40 @@
 .review-people { padding-inline-start: var(--space-7); }
 .review-people li { margin-block: var(--space-2); }
 
+/* Conflicts: A and B side by side, only the differing fields in the table.
+   The differing value gets the "in progress" pair as a subtle highlight;
+   the words carry the meaning, so nothing depends on the colour. */
+.review-chip--kept { background: var(--success-bg); color: var(--hunter); box-shadow: inset 0 0 0 1px var(--hunter); }
+.conflict-summary { margin-block: var(--space-5); font-size: var(--text-h3); line-height: var(--leading-heading); }
+.conflict-hints { margin-block-start: 0; }
+.conflict-suggestion { background: var(--pale-blue); }
+.conflict-suggestion form { margin-block-start: var(--space-4); }
+.conflict-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); min-inline-size: 0; margin-inline: 0; padding: 0; border: 0; }
+.conflict-sides > legend { grid-column: 1 / -1; margin-block-end: var(--space-3); padding: 0; }
+.conflict-side { margin: 0; }
+.conflict-side-title { margin-block: 0 var(--space-3); font-size: var(--text-h3); font-weight: var(--font-weight-heading); }
+.conflict-side-role { font-size: var(--text-body); }
+.conflict-keep { margin-block: var(--space-4) 0; }
+.conflict-value--differs { padding: 0 var(--space-1); border-radius: var(--radius); background: var(--status-progress-bg); }
+.conflict-value--quiet { color: var(--disabled-text); font-style: italic; }
+.conflict-gap { display: block; font-size: var(--text-small); font-weight: var(--font-weight-body); }
+.conflict-full summary, .conflict-matching > summary { cursor: pointer; color: var(--hunter); text-decoration: underline; }
+.conflict-full p { margin-block: var(--space-2) 0; }
+.conflict-choice { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); margin: 0; padding: 0; border: 0; }
+.conflict-choice .review-inline-check { margin-block-end: 0; }
+.conflict-matching .review-facts { margin-block-start: var(--space-4); }
+
 @media (max-width: 40rem) {
   .review-facts { grid-template-columns: 1fr; gap: var(--space-1); }
   .review-facts dd { margin-block-end: var(--space-3); }
+  /* Phone: A above B, each value under its own small label. */
+  .conflict-sides { grid-template-columns: 1fr; }
+  .conflict-summary { font-size: var(--text-body); }
+  .conflict-table { min-width: 0; }
+  .conflict-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .conflict-table :is(tr, th, td) { display: block; }
+  .conflict-table tbody th { border-bottom: 0; padding-block-end: 0; font-weight: var(--font-weight-heading); }
+  .conflict-table td { border-bottom: 0; }
+  .conflict-table tr { border-bottom: 1px solid var(--border-subtle); }
+  .conflict-table td[data-label]::before { content: attr(data-label); display: block; font-size: var(--text-small); color: var(--disabled-text); }
 }
