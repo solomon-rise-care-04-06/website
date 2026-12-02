@@ -22,13 +22,19 @@ const supportTypes = {
   expertise: 'Expertise', in_kind: 'In-kind support',
 };
 
+// Build the country list from the runtime's region names. Intl still names
+// retired codes (DY = Benin, UK = United Kingdom, ...), which showed up as
+// duplicates, so keep only codes that are already canonical. Also drop
+// groupings and placeholders that aren't countries.
 const regionNames = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
+const notCountries = new Set(['EU', 'EZ', 'UN', 'QO', 'XA', 'XB', 'ZZ']);
+const isCanonical = code => Intl.getCanonicalLocales(`und-${code}`)[0] === `und-${code}`;
 const countries = [];
 for (let a = 65; a <= 90; a++) {
   for (let b = 65; b <= 90; b++) {
     const code = String.fromCharCode(a, b);
     const name = regionNames.of(code);
-    if (name && code !== 'ZZ') countries.push([code, name]);
+    if (name && !notCountries.has(code) && isCanonical(code)) countries.push([code, name]);
   }
 }
 countries.sort((a, b) => a[1].localeCompare(b[1]));
