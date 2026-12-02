@@ -12,7 +12,7 @@
     "dev": "node --watch app.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "db:init": "psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -f db/schema.sql -f db/seed.sql",
+    "db:init": "psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -f db/schema.sql -f db/seed.sql -f db/seed/playbook_cards.sql",
     "vendor:idb": "node -e \"const fs=require('fs');const v=require('idb/package.json').version;fs.writeFileSync('public/field/vendor/idb.js','// idb '+v+' by Jake Archibald, ISC License: https://github.com/jakearchibald/idb\\n// Vendored by npm run vendor:idb so the field app needs no bundler (plan #17). Do not edit by hand.\\n'+fs.readFileSync('node_modules/idb/build/index.js','utf8'))\"",
     "test:e2e": "playwright test"
   },

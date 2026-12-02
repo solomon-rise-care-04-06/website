@@ -12,6 +12,7 @@ const { query } = require('../db/pool');
 const { verifyPasswordAndTotp } = require('../lib/auth');
 const { createFieldSession, requireFieldUser, FIELD_ROLES } = require('../lib/field-auth');
 const { processSync, entrySnapshot } = require('../lib/sync');
+const { answerQuestions } = require('../lib/coach');
 const { createStorage, keyFor } = require('../lib/storage');
 
 const router = express.Router();
@@ -227,8 +228,20 @@ router.post('/sync', async (req, res, next) => {
       user: { user_id: req.fieldUser.user_id },
       sessionId: req.fieldUser.session_id,
     });
+    // Plan §7: answer this agent's waiting Coach questions now, inside this
+    // request, capped at 15 s. Anything not answered stays queued for the next
+    // sync. A failure here must never fail the sync itself: the entries are
+    // already saved, and the phone would otherwise send them again.
+    let coach = { answered: [], pending: 0, stopped: null };
+    try {
+      coach = await answerQuestions({ userId: req.fieldUser.user_id });
+    } catch (err) {
+      console.error('[coach] answering failed:', err.message);
+    }
     const { rows: [{ server_time }] } = await query(`SELECT now() AS server_time`);
-    res.json({ server_time, ...out });
+    // The answers also come back here, so the badge can appear after this
+    // sync instead of waiting for the next bootstrap.
+    res.json({ server_time, ...out, answers: coach.answered, questions_pending: coach.pending });
   } catch (err) {
     if (err.status === 400) {
       return res.status(400).json({ error: 'The sync batch was not in the right shape.', code: 'validation', fields: err.fields });
