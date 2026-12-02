@@ -15,6 +15,7 @@ const { Client } = require('pg');
 const DB_DIR = path.join(__dirname, '..', '..', 'db');
 const FILES = [
   path.join(DB_DIR, 'schema.sql'),
+  path.join(DB_DIR, 'admin_auth_migration.sql'),
   path.join(__dirname, '..', 'fixtures', 'seed-test.sql'),
 ];
 

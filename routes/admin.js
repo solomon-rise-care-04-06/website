@@ -90,6 +90,12 @@ async function loadPendingUser(req) {
 async function completeLogin(req, res, user) {
   const next = safeNext(req.session.pendingNext);
   await sessionRegenerate(req);
+  if (user.role === 'field') {
+    return res.set('Cache-Control', 'no-store').render('admin/field-ready', {
+      title: 'Field app setup complete',
+      stylesheets: AUTH_STYLESHEETS,
+    });
+  }
   req.session.user = {
     id: user.user_id,
     user_id: user.user_id,
@@ -224,14 +230,22 @@ router.post('/mfa', mfaLimiter, requireCsrf, async (req, res) => {
     if (matchedStep === null) return renderMfa(req, res, { email: account.email, error: 'That code was not accepted. Check the current code and try again.', status: 401 });
 
     const update = await query(
-      `UPDATE app_user SET mfa_last_used_step = $1
-       WHERE user_id = $2 AND is_active = true AND mfa_enabled = true
-         AND (mfa_last_used_step IS NULL OR mfa_last_used_step < $1)
-       RETURNING user_id`,
-      [matchedStep, account.user_id]
+      `WITH verified AS (
+         UPDATE app_user SET mfa_last_used_step = $1
+         WHERE user_id = $2 AND is_active = true AND mfa_enabled = true
+           AND mfa_secret_enc = $3
+           AND (mfa_last_used_step IS NULL OR mfa_last_used_step < $1)
+         RETURNING user_id, role
+       ), audited AS (
+         INSERT INTO audit_log (user_id, action, table_name, record_id, details, ip_address)
+         SELECT user_id, 'mfa_verify', 'app_user', user_id::text, '{}'::jsonb, $4::inet
+         FROM verified WHERE role = 'field'
+       )
+       SELECT role FROM verified`,
+      [matchedStep, account.user_id, account.mfa_secret_enc, req.ip]
     );
     if (!update.rowCount) return renderMfa(req, res, { email: account.email, error: 'That code has already been used. Wait for the next code and try again.', status: 401 });
-    return await completeLogin(req, res, account);
+    return await completeLogin(req, res, { ...account, role: update.rows[0].role });
   } catch (error) {
     renderMfa(req, res, {
       email: account?.email || 'your account',
@@ -284,15 +298,16 @@ router.post('/enroll-mfa', mfaLimiter, requireCsrf, async (req, res) => {
          UPDATE app_user
          SET mfa_secret_enc = $1, mfa_enabled = true, mfa_last_used_step = $2
          WHERE user_id = $3 AND is_active = true AND mfa_enabled = false
-         RETURNING user_id
+         RETURNING user_id, role
+       ), audited AS (
+         INSERT INTO audit_log (user_id, action, table_name, record_id, details, ip_address)
+         SELECT user_id, 'mfa_enroll', 'app_user', user_id::text, '{}'::jsonb, $4::inet FROM enabled
        )
-       INSERT INTO audit_log (user_id, action, table_name, record_id, details, ip_address)
-       SELECT user_id, 'mfa_enroll', 'app_user', user_id::text, '{}'::jsonb, $4::inet FROM enabled
-       RETURNING record_id`,
+       SELECT role FROM enabled`,
       [encryptedSecret, matchedStep, account.user_id, req.ip]
     );
     if (!result.rowCount) return renderLogin(req, res, { error: 'MFA setup could not be saved. Contact an administrator.', status: 503 });
-    return await completeLogin(req, res, account);
+    return await completeLogin(req, res, { ...account, role: result.rows[0].role });
   } catch (error) {
     renderEnrollment(req, res, {
       email: account?.email || 'your account',
@@ -350,8 +365,9 @@ router.get('/staff', requirePermission('staff:manage'), async (req, res) => {
   try {
     const result = await query(
       `SELECT user_id, email, full_name, role, is_active, mfa_enabled
-       FROM app_user WHERE role IN ('admin', 'editor', 'viewer')
-       ORDER BY lower(email)`
+       FROM app_user WHERE role = ANY($1::text[])
+       ORDER BY lower(email)`,
+      [STAFF_ROLES]
     );
     const notices = {
       created: 'Staff account created. The teammate must set up MFA at first sign-in.',
@@ -444,7 +460,7 @@ router.post('/staff/:userId/role', requirePermission('staff:manage'), requireCsr
     const result = await query(
       `WITH changed AS (
          UPDATE app_user AS target SET role = $1
-         WHERE target.user_id = $2 AND target.role IN ('admin', 'editor', 'viewer')
+         WHERE target.user_id = $2 AND target.role = ANY($5::text[])
            AND (target.role <> 'admin' OR $1 = 'admin' OR EXISTS (
              SELECT 1 FROM app_user other
              WHERE other.role = 'admin' AND other.is_active = true AND other.user_id <> target.user_id
@@ -455,7 +471,7 @@ router.post('/staff/:userId/role', requirePermission('staff:manage'), requireCsr
        SELECT $3, 'role_change', 'app_user', user_id::text, jsonb_build_object('role', role), $4::inet
        FROM changed
        RETURNING record_id`,
-      [role, userId, req.session.user.user_id, req.ip]
+      [role, userId, req.session.user.user_id, req.ip, STAFF_ROLES]
     );
     if (!result.rowCount) return res.redirect('/admin/staff?error=lastAdmin');
     res.redirect('/admin/staff?notice=role');
@@ -473,7 +489,7 @@ router.post('/staff/:userId/status', requirePermission('staff:manage'), requireC
     const result = await query(
       `WITH changed AS (
          UPDATE app_user AS target SET is_active = $1
-         WHERE target.user_id = $2 AND target.role IN ('admin', 'editor', 'viewer')
+         WHERE target.user_id = $2 AND target.role = ANY($5::text[])
            AND ($1 = true OR target.role <> 'admin' OR EXISTS (
              SELECT 1 FROM app_user other
              WHERE other.role = 'admin' AND other.is_active = true AND other.user_id <> target.user_id
@@ -484,7 +500,7 @@ router.post('/staff/:userId/status', requirePermission('staff:manage'), requireC
        SELECT $3, 'status_change', 'app_user', user_id::text, jsonb_build_object('is_active', is_active), $4::inet
        FROM changed
        RETURNING record_id`,
-      [isActive, userId, req.session.user.user_id, req.ip]
+      [isActive, userId, req.session.user.user_id, req.ip, STAFF_ROLES]
     );
     if (!result.rowCount) return res.redirect('/admin/staff?error=lastAdmin');
     res.redirect(`/admin/staff?notice=${isActive ? 'reactivated' : 'disabled'}`);
@@ -502,13 +518,13 @@ router.post('/staff/:userId/mfa-reset', requirePermission('staff:manage'), requi
       `WITH changed AS (
          UPDATE app_user
          SET mfa_enabled = false, mfa_secret_enc = NULL, mfa_last_used_step = NULL
-         WHERE user_id = $1 AND role IN ('admin', 'editor', 'viewer')
+         WHERE user_id = $1 AND role = ANY($4::text[])
          RETURNING user_id
        )
        INSERT INTO audit_log (user_id, action, table_name, record_id, details, ip_address)
        SELECT $2, 'mfa_reset', 'app_user', user_id::text, '{}'::jsonb, $3::inet FROM changed
        RETURNING record_id`,
-      [userId, req.session.user.user_id, req.ip]
+      [userId, req.session.user.user_id, req.ip, STAFF_ROLES]
     );
     res.redirect('/admin/staff?notice=mfaReset');
   } catch {

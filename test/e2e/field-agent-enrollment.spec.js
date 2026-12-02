@@ -1,0 +1,69 @@
+// Run with npx playwright test --config playwright.field-agent.config.js.
+const { randomUUID } = require('node:crypto');
+const { Client } = require('pg');
+const { test, expect } = require('@playwright/test');
+const { hashPassword } = require('../../lib/auth');
+const { totpCode } = require('../helpers/totp');
+
+const adminEmail = 'field-enrollment-admin@example.org';
+const fieldEmail = 'field-enrollment-agent@example.org';
+const adminPassword = 'Browser-test admin password 123';
+const fieldPassword = 'Browser-test field password 456';
+
+async function submitPassword(page, email, password, next = '') {
+  await page.goto('/admin/login' + next);
+  await page.getByLabel('Staff email').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL(/\/admin\/enroll-mfa$/);
+}
+
+async function submitEnrollment(page) {
+  const secret = await page.locator('.admin-secret code').innerText();
+  const step = Math.floor(Date.now() / 30_000);
+  const code = totpCode(secret, step);
+  await page.getByLabel('Enter the code from your authenticator app').fill(code);
+  await page.getByRole('button', { name: 'Confirm setup and sign in' }).click();
+  return { secret, step, code };
+}
+
+test('admin creates a field agent who enrolls, skips admin access, and signs into the field app', async ({ page }) => {
+  const db = new Client({ connectionString: process.env.DATABASE_URL_TEST });
+  await db.connect();
+  try {
+    await db.query(
+      "INSERT INTO app_user (email, full_name, role, password_hash) VALUES ($1, 'Browser Test Admin', 'admin', $2)",
+      [adminEmail, await hashPassword(adminPassword)]
+    );
+
+    await submitPassword(page, adminEmail, adminPassword, '?next=%2Fadmin%2Fstaff');
+    await submitEnrollment(page);
+    await expect(page).toHaveURL(/\/admin\/staff$/);
+    await page.getByLabel('Full name').fill('Browser Field Agent');
+    await page.locator('#new-email').fill(fieldEmail);
+    await page.locator('#new-role').selectOption({ label: 'Field agent' });
+    await page.getByLabel('Temporary password', { exact: true }).fill(fieldPassword);
+    await page.getByLabel('Confirm temporary password').fill(fieldPassword);
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(page.getByRole('row').filter({ hasText: fieldEmail })).toContainText('Field agent');
+    await page.getByRole('button', { name: 'Log out' }).click();
+
+    await submitPassword(page, fieldEmail, fieldPassword, '?next=%2Fadmin%2Fstaff');
+    const enrolled = await submitEnrollment(page);
+    await expect(page.getByRole('heading', { name: 'You’re set up.' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open the field app' })).toHaveAttribute('href', '/field');
+    await page.goto('/admin');
+    await expect(page).toHaveURL(/\/admin\/login\?next=%2Fadmin$/);
+
+    const credentials = { email: fieldEmail, password: fieldPassword, device_id: randomUUID(), device_label: 'Test phone' };
+    const replay = await page.request.post('/field/api/login', { data: { ...credentials, code: enrolled.code } });
+    expect(replay.status()).toBe(401);
+    const nextStep = (enrolled.step + 1) * 30_000;
+    await new Promise(resolve => setTimeout(resolve, Math.max(0, nextStep - Date.now() + 250)));
+    const login = await page.request.post('/field/api/login', { data: { ...credentials, code: totpCode(enrolled.secret) } });
+    expect(login.status()).toBe(200);
+    expect((await login.json()).user.role).toBe('field');
+  } finally {
+    await db.end();
+  }
+});

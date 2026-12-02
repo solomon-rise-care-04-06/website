@@ -282,7 +282,7 @@ describeDb('/admin/conflicts', () => {
   // =========================================================================
   // Access
   // =========================================================================
-  it('viewer can read but POST -> 403; field -> 403; mfaPassed false -> login; no Origin -> 403', async () => {
+  it('viewer can read but POST -> 403; field and incomplete MFA -> login; no Origin -> 403', async () => {
     const { conflictId } = await sameEntryConflict();
     const page = await get(`/admin/conflicts/${conflictId}`, 'viewer');
     expect(page.status).toBe(200);
@@ -290,8 +290,8 @@ describeDb('/admin/conflicts', () => {
     expect(page.text).not.toContain('/resolve');
 
     expect((await resolve(conflictId, { action: 'all_left' }, 'viewer')).status).toBe(403);
-    expect((await get('/admin/conflicts', 'field')).status).toBe(403);
-    expect((await resolve(conflictId, { action: 'all_left' }, 'field')).status).toBe(403);
+    expect((await get('/admin/conflicts', 'field')).status).toBe(302);
+    expect((await resolve(conflictId, { action: 'all_left' }, 'field')).status).toBe(302);
     const noMfa = await resolve(conflictId, { action: 'all_left' }, 'noMfa');
     expect(noMfa.status).toBe(302);
     expect(noMfa.headers.location).toMatch(/^\/admin\/login\?next=/);

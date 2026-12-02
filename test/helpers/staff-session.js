@@ -1,13 +1,7 @@
 // Test helper: "log in" a staff member for the /admin pages.
 //
-// Heidi's real login (POST /admin/login, bcrypt + TOTP) isn't on main yet, so
-// tests can't sign in through it. Instead of adding a test-only login route
-// to the app (which could ship by accident), this writes a session straight
-// into the same Postgres session store the app uses (connect-pg-simple's
-// "session" table) and returns the signed cookie express-session expects.
-// The app then sees exactly what Heidi's login will produce:
-//   req.session.user = { id, role, mfaPassed }
-// When her login lands, tests can switch to it without touching the routes.
+// Tests unrelated to login can use an authenticated fixture without submitting
+// passwords and TOTP codes. The app still reads the account from Postgres.
 //
 // CommonJS so both vitest and Playwright can require it.
 // (Python equivalent: Django's client.force_login().)
@@ -31,11 +25,14 @@ async function ensureSessionTable(db) {
 async function createStaffSession(db, { id, role, mfaPassed = true }, secret) {
   if (!secret) throw new Error('createStaffSession needs the app SESSION_SECRET');
   await ensureSessionTable(db);
+  if (mfaPassed && ['admin', 'editor', 'viewer'].includes(role)) {
+    await db.query('UPDATE app_user SET mfa_enabled = true WHERE user_id = $1 AND role = $2', [id, role]);
+  }
   const sid = crypto.randomBytes(24).toString('base64url');
   const expires = new Date(Date.now() + EIGHT_HOURS);
   const sess = {
     cookie: { originalMaxAge: EIGHT_HOURS, expires: expires.toISOString(), httpOnly: true, path: '/', sameSite: 'lax' },
-    user: { id, role, mfaPassed },
+    user: { id, user_id: id, role, mfaPassed },
   };
   await db.query(`INSERT INTO "session" (sid, sess, expire) VALUES ($1, $2, $3)`, [sid, sess, expires]);
   const value = `s:${signature.sign(sid, secret)}`;

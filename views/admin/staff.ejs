@@ -40,7 +40,7 @@
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <label class="srca-visually-hidden" for="role-<%= member.user_id %>">Role for <%= member.email %></label>
                     <select class="srca-control" id="role-<%= member.user_id %>" name="role" <%= member.user_id === currentUser.user_id ? 'disabled' : '' %>>
-                      <% ['admin', 'editor', 'viewer'].forEach((role) => { %><option value="<%= role %>" <%= member.role === role ? 'selected' : '' %>><%= roleLabels[role] %></option><% }); %>
+                      <% Object.entries(roleLabels).forEach(([role, label]) => { %><option value="<%= role %>" <%= member.role === role ? 'selected' : '' %>><%= label %></option><% }); %>
                     </select>
                     <button class="srca-button srca-button--secondary" type="submit" <%= member.user_id === currentUser.user_id ? 'disabled' : '' %>>Save role</button>
                   </form>
@@ -69,7 +69,7 @@
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="admin-form-field"><label for="new-full-name">Full name</label><input class="srca-control" id="new-full-name" name="full_name" type="text" autocomplete="name" required maxlength="100"></div>
         <div class="admin-form-field"><label for="new-email">Staff email</label><input class="srca-control" id="new-email" name="email" type="email" autocomplete="off" required maxlength="255"></div>
-        <div class="admin-form-field"><label for="new-role">Role</label><select class="srca-control" id="new-role" name="role" required><option value="viewer">Viewer</option><option value="editor">Editor</option><option value="admin">Admin</option></select></div>
+        <div class="admin-form-field"><label for="new-role">Role</label><select class="srca-control" id="new-role" name="role" required><% Object.entries(roleLabels).forEach(([role, label]) => { %><option value="<%= role %>" <%= role === 'viewer' ? 'selected' : '' %>><%= label %></option><% }); %></select></div>
         <div class="admin-form-field admin-password-field"><label for="new-password">Temporary password</label><input class="srca-control" id="new-password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"><span class="srca-help">At least 12 characters. Share it with the teammate privately; they must set up MFA at first sign-in.</span></div>
         <div class="admin-form-field admin-password-field"><label for="confirm-password">Confirm temporary password</label><input class="srca-control" id="confirm-password" name="password_confirm" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"></div>
         <button class="srca-button" type="submit">Create account</button>

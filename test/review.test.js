@@ -137,11 +137,11 @@ describeDb('/admin/review', () => {
     expect((await entryRow(e.entry_id)).review_status).toBe('pending');
   });
 
-  it('field role -> 403 on every page and action', async () => {
+  it('a field account cannot use an admin session on any page or action', async () => {
     const e = await newEntry();
-    expect((await get('/admin/review', 'field')).status).toBe(403);
-    expect((await get(`/admin/review/${e.entry_id}`, 'field')).status).toBe(403);
-    expect((await approve(e.entry_id, {}, 'field')).status).toBe(403);
+    expect((await get('/admin/review', 'field')).status).toBe(302);
+    expect((await get(`/admin/review/${e.entry_id}`, 'field')).status).toBe(302);
+    expect((await approve(e.entry_id, {}, 'field')).status).toBe(302);
     expect((await entryRow(e.entry_id)).review_status).toBe('pending');
   });
 
