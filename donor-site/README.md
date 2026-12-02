@@ -52,7 +52,11 @@ It also needs read access to `pillar` and `support_type`, and insert and
 sequence access for the contact history trigger.
 
 For real receipts, configure `AWS_REGION`, `INQUIRY_FROM_EMAIL` and optionally
-`INQUIRY_REPLY_TO_EMAIL`. The Beanstalk instance role needs `ses:SendEmail`
+`INQUIRY_REPLY_TO_EMAIL`. Set `INQUIRY_STAFF_EMAIL` (production:
+`staff@solomonrisecare.com`, which forwards to the team) to also email staff a
+notification for each new inquiry; its Reply-To is the submitter, so staff can
+answer from their inbox. Both emails are logged in `email_log` (`auto_reply`
+and `owner_alert`). The Beanstalk instance role needs `ses:SendEmail`
 permission for the verified sender. SES must have production access in that
 region to send receipts to visitors. If sending fails, the inquiry remains in
 the staff inbox and the email failure is recorded.
