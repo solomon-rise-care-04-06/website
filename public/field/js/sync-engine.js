@@ -93,27 +93,47 @@ async function bootstrap(user) {
 }
 
 // Status changes for this agent's own entries: approved, rejected + note,
-// a reviewer's edit (new version), or an open conflict.
+// a reviewer's edit (new version), an open conflict, or a resolved one.
 async function applyEntryStatuses(user, rows) {
   const d = await store.db();
   for (const row of rows) {
     const e = await d.get('entries', row.entry_id);
     if (!e || e.user_id !== user.user_id) continue;
-    e.server_status = { status: row.review_status, note: row.review_note || null };
-    if (row.review_status === 'approved') {
-      e.sync_state = 'locked';
-      e.base_version = row.version;
-    } else if (row.has_open_conflict) {
-      e.sync_state = 'conflict';
-    } else if (e.sync_state !== 'local') {
-      // Nothing unsent on the phone, so take the server's version number.
-      // If the agent HAS unsent edits, keep the old base_version: the server
-      // will see the mismatch and record a conflict instead of overwriting.
-      e.sync_state = 'sent';
-      e.base_version = row.version;
-    }
-    await d.put('entries', e);
+    await d.put('entries', applyServerRow(e, row));
   }
+}
+
+// The content fields the server copy may replace. Photos are left alone:
+// the phone's photo records (blobs, upload state) are the source for those,
+// and no server change ever removes one.
+const CONTENT_KEYS = ['entry_type', 'project_id', 'business_id', 'entry_date', 'people_served', 'latitude', 'longitude',
+  'gps_accuracy_m', 'location_source', 'note', 'recorded_at', 'metrics', 'story'];
+
+// Pure (no IndexedDB), so test/field-client.test.js can run it in Node.
+// e: the phone's entry record. row: one bootstrap `entries` row.
+export function applyServerRow(e, row) {
+  e = { ...e, server_status: { status: row.review_status, note: row.review_note || null } };
+  if (row.review_status === 'approved') {
+    e.sync_state = 'locked';
+    e.base_version = row.version;
+  } else if (row.has_open_conflict) {
+    // "Reviewer is checking a conflict" until it's resolved; editing is
+    // blocked meanwhile (screens.js).
+    e.sync_state = 'conflict';
+  } else if (e.sync_state !== 'local') {
+    // Nothing unsent on the phone: take the server's version number, and if
+    // the server changed the content (reviewer edit, conflict resolution),
+    // the server's content too, so a later edit starts from what the server
+    // actually holds instead of quietly re-sending the losing copy.
+    if (row.server_copy && row.version > (e.base_version ?? 0)) {
+      for (const k of CONTENT_KEYS) if (k in row.server_copy) e[k] = row.server_copy[k];
+    }
+    e.sync_state = 'sent';
+    e.base_version = row.version;
+  }
+  // else: the agent HAS unsent edits. Keep the old base_version, so the
+  // server sees the mismatch and records a conflict instead of overwriting.
+  return e;
 }
 
 async function applyAnswers(user, rows) {

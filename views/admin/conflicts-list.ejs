@@ -1,0 +1,81 @@
+<%- include('field/head') %>
+<%
+  const TYPES = { same_entry: 'Same entry, two versions', same_business_month: 'Same business and month' };
+  const RESOLUTIONS = { kept_server: 'Kept left', kept_incoming: 'Kept right', merged: 'Merged' };
+%>
+<main id="main" class="review-main">
+  <h1>Sync conflicts</h1>
+
+  <% if (flash) { %>
+  <p class="srca-notice<%= flash.type === 'error' ? ' srca-notice--error' : '' %>" role="status"><%= flash.text %></p>
+  <% } %>
+
+  <p>
+    When two copies of the same results arrive, nothing is overwritten. The copy already on the server stays in place,
+    and neither entry can be approved, until someone here chooses what to keep.
+  </p>
+
+  <h2 class="srca-h3" id="h-open">Open (<%= counts.open %>)</h2>
+  <% if (!open.length) { %>
+  <p>No open conflicts.</p>
+  <% } else { %>
+  <p class="srca-small"><%= counts.open_same_entry %> same entry · <%= counts.open_same_business_month %> same business and month</p>
+  <div class="srca-table-wrap">
+    <table class="srca-table" aria-describedby="h-open">
+      <caption>Open conflicts, oldest first. Times are Honiara time.</caption>
+      <thead>
+        <tr>
+          <th scope="col">Place</th>
+          <th scope="col">Type</th>
+          <th scope="col">Left copy from</th>
+          <th scope="col">Right copy from</th>
+          <th scope="col">Found</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% for (const c of open) { %>
+        <tr>
+          <th scope="row"><a class="srca-link" href="/admin/conflicts/<%= c.conflict_id %>"><%= c.place %></a></th>
+          <td><%= TYPES[c.conflict_type] %></td>
+          <td><%= c.left_agent %></td>
+          <td><%= c.right_agent %></td>
+          <td><%= fmtTime(c.detected_at) %></td>
+        </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+
+  <h2 class="srca-h3" id="h-resolved">Recently resolved (<%= counts.resolved %>)</h2>
+  <% if (!resolved.length) { %>
+  <p>None yet.</p>
+  <% } else { %>
+  <div class="srca-table-wrap">
+    <table class="srca-table">
+      <caption>The 50 most recently resolved conflicts, newest first.</caption>
+      <thead>
+        <tr>
+          <th scope="col">Place</th>
+          <th scope="col">Type</th>
+          <th scope="col">Found</th>
+          <th scope="col">Resolved</th>
+          <th scope="col">Outcome</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% for (const c of resolved) { %>
+        <tr>
+          <th scope="row"><a class="srca-link" href="/admin/conflicts/<%= c.conflict_id %>"><%= c.place %></a></th>
+          <td><%= TYPES[c.conflict_type] %></td>
+          <td><%= fmtTime(c.detected_at) %></td>
+          <td><%= fmtTime(c.resolved_at) %> by <%= c.resolved_by_name || 'unknown' %></td>
+          <td><%= RESOLUTIONS[c.resolution] %></td>
+        </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</main>
+<%- include('field/foot') %>

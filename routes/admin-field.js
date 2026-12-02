@@ -17,6 +17,7 @@ const express = require('express');
 const requireLogin = require('../middleware/requireLogin');
 const { requireSameOrigin } = require('../lib/same-origin');
 const review = require('../lib/review');
+const conflicts = require('../lib/conflicts');
 const { createStorage } = require('../lib/storage');
 
 const router = express.Router();
@@ -27,12 +28,23 @@ const canRead = requireLogin(...READ_ROLES);
 const canWrite = requireLogin(...WRITE_ROLES);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// Only these two page trees. The rest of /admin and the public site keep
+// helmet's site-wide policy untouched.
+const PAGES = ['/review', '/conflicts'];
+
 // These pages hold people's names, consents and GPS: never cache them in the
-// browser or a proxy. With S3 photos, the review page shows presigned S3
-// URLs, so the bucket's origin is added to img-src (the site-wide CSP from
+// browser or a proxy. With S3 photos, the pages show presigned S3 URLs, so
+// the bucket's origin is added to img-src HERE ONLY (the site-wide CSP from
 // helmet in app.js only allows 'self').
-router.use('/review', (req, res, next) => {
+router.use(PAGES, (req, res, next) => {
   res.set('Cache-Control', 'no-store');
+  // helmet's default Referrer-Policy is no-referrer, and under that policy a
+  // browser sends `Origin: null` (and no Referer) on a form POST, so the
+  // same-origin check (lib/same-origin.js) refused every real submission.
+  // same-origin still sends nothing to other sites, but sends our own origin
+  // on our own forms. (Found by test/e2e/conflicts.spec.js: the vitest tests
+  // set the Origin header by hand, so they couldn't see it.)
+  res.set('Referrer-Policy', 'same-origin');
   if (process.env.STORAGE_DRIVER === 's3' && process.env.S3_BUCKET) {
     const s3 = `https://${process.env.S3_BUCKET}.s3.${process.env.AWS_REGION || 'us-west-2'}.amazonaws.com`;
     const csp = res.get('Content-Security-Policy');
@@ -53,7 +65,7 @@ const timeFmt = new Intl.DateTimeFormat('en-AU', {
 const fmtTime = (t) => (t ? `${timeFmt.format(new Date(t))}` : '—');
 const fmtNum = (n) => (n == null ? '—' : Number(n).toLocaleString('en-AU', { maximumFractionDigits: 2 }));
 
-router.use('/review', (req, res, next) => {
+router.use(PAGES, (req, res, next) => {
   const user = req.session && req.session.user;
   res.locals.entryTypes = ENTRY_TYPES;
   res.locals.fmtTime = fmtTime;
@@ -206,6 +218,68 @@ post('/review/:entryId/edit', async (req, res) => {
   }
   req.session.reviewFlash = { type: 'success', text: `Saved. The entry is now version ${out.version}.` };
   res.redirect(303, `/admin/review/${req.entryId}`);
+});
+
+// ===========================================================================
+// /admin/conflicts (Phase 4)
+// ===========================================================================
+const CONFLICT_ID_RE = /^[1-9][0-9]{0,9}$/;
+const notFound = (res) => res.status(404).render('public/404', { title: 'Page not found' });
+
+router.get('/conflicts', canRead, async (req, res, next) => {
+  try {
+    const data = await conflicts.listConflicts();
+    res.render('admin/conflicts-list', { title: 'Sync conflicts', navCurrent: 'conflicts', ...data, flash: takeFlash(req) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+async function renderConflict(req, res, conflictId, { status = 200, message = null } = {}) {
+  const detail = await conflicts.getConflictDetail(conflictId);
+  if (!detail) return notFound(res);
+  res.status(status).render('admin/conflict-detail', {
+    title: `Conflict ${conflictId}`, navCurrent: 'conflicts', ...detail, message: message || takeFlash(req),
+  });
+}
+
+router.get('/conflicts/:conflictId', canRead, async (req, res, next) => {
+  try {
+    if (!CONFLICT_ID_RE.test(req.params.conflictId)) return notFound(res);
+    await renderConflict(req, res, Number(req.params.conflictId));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Same gate order as the review POSTs: login + role, then same-origin.
+router.post('/conflicts/:conflictId/resolve', canWrite, requireSameOrigin, async (req, res, next) => {
+  try {
+    if (!CONFLICT_ID_RE.test(req.params.conflictId)) return notFound(res);
+    const conflictId = Number(req.params.conflictId);
+    const out = await conflicts.resolveConflict({ conflictId, userId: req.session.user.id, form: req.body || {}, ip: req.ip });
+    if (out.result === 'not_found') return notFound(res);
+    if (out.result === 'already') {
+      return renderConflict(req, res, conflictId, { status: 409, message: { type: 'error', text: 'Already resolved. Nothing was changed.' } });
+    }
+    if (out.result === 'stale') {
+      return renderConflict(req, res, conflictId, {
+        status: 409,
+        message: { type: 'error', text: 'One of these entries changed since you opened this page. The page now shows the latest copies; choose again.' },
+      });
+    }
+    if (out.result === 'invalid') {
+      return renderConflict(req, res, conflictId, { status: 400, message: { type: 'error', text: out.error } });
+    }
+    const words = { kept_server: 'kept the left copy', kept_incoming: 'kept the right copy', merged: 'merged the two copies' };
+    req.session.reviewFlash = {
+      type: 'success',
+      text: `Conflict resolved: ${words[out.resolution]}. The entry is back in the review queue as version ${out.version}.`,
+    };
+    res.redirect(303, '/admin/conflicts');
+  } catch (err) {
+    next(err);
+  }
 });
 
 module.exports = router;
