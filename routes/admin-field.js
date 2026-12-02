@@ -15,7 +15,8 @@
 //   * POST also needs a same-origin Origin header (lib/same-origin.js).
 const express = require('express');
 const requireLogin = require('../middleware/requireLogin');
-const { hasPermission } = require('../middleware/permissions');
+const { hasPermission, ROLE_LABELS } = require('../middleware/permissions');
+const { csrfToken, requireCsrf } = require('../middleware/csrf');
 const { requireSameOrigin } = require('../lib/same-origin');
 const review = require('../lib/review');
 const conflicts = require('../lib/conflicts');
@@ -79,6 +80,11 @@ router.use(PAGES, (req, res, next) => {
   res.locals.fmtTime = fmtTime;
   res.locals.fmtNum = fmtNum;
   res.locals.canWrite = Boolean(user && WRITE_ROLES.includes(user.role));
+  // Heidi's CSRF token (middleware/csrf.js), the same one her own forms use:
+  // a hidden _csrf field in every form here, checked by requireCsrf on every
+  // POST. And the account area from her dashboard (email, role, Log out).
+  if (req.session) res.locals.csrfToken = csrfToken(req);
+  res.locals.account = user ? { email: user.email, roleLabel: ROLE_LABELS[user.role] || user.role || 'Staff' } : null;
   next();
 });
 
@@ -159,7 +165,11 @@ function entryParam(req, res, next) {
   req.entryId = req.params.entryId.toLowerCase();
   next();
 }
-const post = (path, handler) => router.post(path, canWrite, requireSameOrigin, entryParam, async (req, res, next) => {
+// Gates, in order: login + role, same-origin (lib/same-origin.js), then
+// Heidi's CSRF token. Both checks stay: same-origin refuses a cross-site
+// POST even if a token ever leaked, and the token covers browsers or
+// proxies that strip Origin.
+const post = (path, handler) => router.post(path, canWrite, requireSameOrigin, requireCsrf, entryParam, async (req, res, next) => {
   try {
     await handler(req, res);
   } catch (err) {
@@ -266,8 +276,8 @@ router.get('/conflicts/:conflictId', canRead, async (req, res, next) => {
   }
 });
 
-// Same gate order as the review POSTs: login + role, then same-origin.
-router.post('/conflicts/:conflictId/resolve', canWrite, requireSameOrigin, async (req, res, next) => {
+// Same gate order as the review POSTs: login + role, same-origin, CSRF.
+router.post('/conflicts/:conflictId/resolve', canWrite, requireSameOrigin, requireCsrf, async (req, res, next) => {
   try {
     if (!CONFLICT_ID_RE.test(req.params.conflictId)) return notFound(res);
     const conflictId = Number(req.params.conflictId);

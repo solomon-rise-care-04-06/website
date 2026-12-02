@@ -1,0 +1,66 @@
+# Field app handoff: threat model, AI disclosure, known issues, quality checks
+
+Owner: Michael (backup: Ash). The design and the reasons behind it are in [field-app-plan.md](field-app-plan.md); day-to-day fixes are in the [runbook](runbook.md); the staff how-to is [admin-guide-field.md](admin-guide-field.md).
+
+## Threat model (field app and its two admin pages)
+
+| Threat | What protects against it | What's left (be honest) |
+|---|---|---|
+| **Stolen or lost phone** | The app needs a 4-number PIN after 15 minutes idle; 5 wrong PINs sign the agent out on that phone. The PIN is stored only as a PBKDF2 hash (100,000 rounds), never sent anywhere. The sign-in token lasts **30 days**; the server stores only its SHA-256 hash. An admin can **revoke** the phone's session (or pause the user); its next request gets 401 and the app says it was signed out. | Entries not yet synced stay on the phone **unencrypted** in IndexedDB. The PIN gates the screens; it doesn't encrypt the data. Revoking can't wipe the phone. Revoking is SQL for now (runbook), not a button. |
+| **Shared phone** (two agents, one phone) | Each agent has their own token and PIN. Switching user shows only that agent's data. An **unsaved entry form is never shown to another agent**: if a different agent unlocks, the half-typed form is dropped, and leaving a form with changes asks first ("Leave without saving?"). Background Sync sends only the last agent's queue. | Both agents' unsynced entries sit in the same browser storage until they sync. |
+| **Stolen token** | 30-day expiry, revocable, hashed on the server, sent only over HTTPS in an `Authorization` header (not a cookie, so no CSRF on the field API). Strict CSP (`script-src 'self'`, no inline scripts) makes it hard for injected script to read it. | A token copied off an unlocked phone works until it expires or is revoked. |
+| **CSRF on staff pages** (`/admin/review`, `/admin/conflicts`) | Every POST needs **both** Heidi's CSRF token (hidden `_csrf` field, `requireCsrf`, compared in constant time) **and** an `Origin` (or `Referer`) on our own host (`lib/same-origin.js`). Session cookie is `SameSite=Lax`. These pages send `Referrer-Policy: same-origin` so real browsers send a usable `Origin`. Tests: forged, tokenless and wrong-token POSTs are refused (vitest and a real-browser test). | None known. |
+| **Staff session misuse** | Heidi's login (password + authenticator code, rate-limited, replay-protected). Her `requireLogin` re-reads the user on every request, so pausing someone or changing their role takes effect on their next click. | |
+| **Photo uploads to S3** | The bucket is **private** (block public access). The phone gets a **presigned POST** valid for 15 minutes, for one key, JPEG only, with `content-length-range` capping it at 1.5 MB; S3 enforces both. Photos are read back only through 1-hour presigned GET links, issued only for photos that may be shown. The server then **re-encodes** each upload with sharp, so a file that isn't a real image is rejected. | A presigned POST stolen within its 15 minutes can upload one JPEG to that one key. |
+| **Location leak in photo metadata** | EXIF (including GPS) is stripped twice: on the phone (drawing through a canvas drops it) and on the server (sharp never keeps metadata). Tested with a real EXIF photo. | The entry itself keeps the GPS point on purpose; it's shown only to staff. |
+| **Personal data sent to AI** | The Coach sends only what's in the AI table below. Before sending, `lib/scrub.js` replaces names from this agent's consent records, phone numbers and email addresses. The business name is never sent. Calls go from our server; the phone never talks to Anthropic. | The scrubber catches known names and number patterns, not every possible identifier typed in free text. |
+| **Replayed or duplicated sync** | Every entry, photo and consent has an ID made on the phone, plus a payload hash; re-sending is harmless (counted as duplicate). Stale edits become conflicts for staff instead of overwriting. | |
+
+## AI disclosure: the Coach
+
+| | |
+|---|---|
+| **Service** | Anthropic API (Claude, model `claude-opus-5-5` by default), Anthropic PBC, United States |
+| **Where inference runs** | **United States only**: every request sets `inference_geo: "us"`, which costs **1.1x** the standard price ($4.40 input / $22 output per million tokens instead of $4 / $20) |
+| **What's sent** | The agent's question after scrubbing (names, phone numbers, emails replaced), the text of the 3 best-matching playbook cards, and optionally one business's monthly revenue, cost of goods and hours, **without the business name** |
+| **Never sent** | Business names, people's names, phone numbers, photos, GPS locations, consent records, anything about the people served |
+| **Monthly cost estimate** | About $0.01-$0.03 per question; about **$1-$3 a month** at 100 questions. Actual cost per call is logged in `ai_call_log.cost_usd`. |
+| **When the API is down** | Nothing breaks. The phone already shows the matching playbook cards (offline). The question stays queued and is retried on the agent's next sync; the answer arrives with a later sync. Setting `AI_DRIVER=fake` turns the AI off entirely. |
+| **Who gets the answers** | Only the field agent who asked, who is SRCA staff. Answers never go to the businesses or the public directly: the agent decides what, if anything, to pass on, in their own words. |
+| **Pijin** | Answers come in the question's language. Pijin card texts are drafts until SRCA staff approve them. |
+
+## Known issues
+
+- **Real-phone test pending.** Everything is tested in Chrome's phone emulation (360x740, touch, offline, slow network). It hasn't yet been run on a real low-end Android phone in the Solomon Islands.
+- **Background Sync untested on a real phone.** The app registers it, but no automated test can fire it, and it hasn't been checked on Android, where Chrome runs it only when allowed to run in the background. Until it is, assume agents need to open the app to sync.
+- **Sync can take up to 15 seconds longer** when the agent has Coach questions waiting, because they're answered inside the sync (capped at 15 s; the rest wait for the next sync).
+- **7-digit amounts typed without commas are scrubbed as phone numbers** (e.g. "1500000" in a question). The AI still gets the business's real numbers from the database, so only the question text loses it.
+- **Pijin cards are drafts** until an SRCA staff member checks each one and the DRAFT marker is removed (runbook).
+- **Admins can't yet see Coach questions or ratings.** They're in the database (`coach_question`, `helpful`), with no staff page yet.
+- **No buttons yet for:** signing out a phone, withdrawing a consent or photo, and editing playbook cards. Each is a short SQL step in the runbook. They belong on Heidi's admin pages.
+- **Field agent accounts can't be created on `/admin/staff`.** That page offers only Admin, Editor and Viewer, and a field agent can't enrol an authenticator there, so in production there's no supported way yet to give a new agent a working sign-in. Needs a change to Heidi's staff page.
+- **First load on DevTools "Slow 3G" shows the sign-in screen at about 9 s**, over the 5 s target (see below). On Lighthouse's standard mobile profile it's 1.8 s. After the first visit the app opens from the phone's cache.
+- **Unsynced data on a lost phone isn't encrypted** (threat model above).
+
+## Quality checks
+
+### Lighthouse on `/field/` (first visit, mobile)
+
+Lighthouse 12.8, headless Chromium, run against the app on the test database. Reports: `docs/quality/lighthouse-field-*.json`.
+
+| Profile | Performance | Accessibility | Best practices | Main content shown (LCP) | First paint | Page weight |
+|---|---|---|---|---|---|---|
+| DevTools **Slow 3G** (2 s latency, 400 kbps, 4x CPU slowdown), as in plan §6 | 61 | 100 | 100 | **9.0 s** | 4.6 s | 101 KiB |
+| Lighthouse default mobile (simulated Slow 4G, 4x CPU) | 99 | 100 | 100 | 1.8 s | 1.7 s | 103 KiB |
+
+Slow 3G, step by step (Phase 6): 15.0 s and 238 KiB at the start; gzip for `/field` and `/css` plus `modulepreload` brought it to 11.1 s and 129 KiB; loading the entry form and Coach code only when opened, and not preloading the font, brought it to 9.0 s and 101 KiB. The rest is round trips: on this profile every request waits 2 s, so even the HTML plus one parallel round of code takes about 4-5 s before anything is drawn. Getting under 5 s would mean putting the first screen in the HTML itself, which would flash the wrong screen at agents who are already signed in; not done.
+
+**First load under 1 MB:** yes, 238 KB (54 requests) measured by `test/e2e/screenshots.spec.js`, which also counts everything the service worker downloads for offline use.
+
+### axe (WCAG 2.0/2.1/2.2 A and AA)
+
+`test/e2e/a11y.spec.js` scans 10 pages: the field app's sign in, home, new entry, Coach, sync status and PIN screens at 360x740, and `/admin/review` (list and an entry), `/admin/conflicts` (list and a conflict) at desktop size. The run writes every finding to `test-results/axe.json`.
+
+- Field screens: **0 violations** on all 6.
+- Admin pages: 1 serious violation on all 4, in our shared header: the logo link's accessible name ("Solomon Rise and Care staff dashboard") didn't contain its visible text ("Solomon Rise & Care Staff workspace") (WCAG 2.5.3, Label in Name). Fixed in `views/admin/field/head.ejs`; now **0**.
+- Teammates' files: nothing found.

@@ -16,9 +16,25 @@
 <body class="srca-typography srca-component review-page">
   <a class="review-skip srca-link" href="#main">Skip to content</a>
   <header class="review-header">
-    <a class="review-brand" href="/admin" aria-label="Solomon Rise and Care staff dashboard">
+    <%# No aria-label: the link's name is its visible text, so voice-control
+        users can say what they see (WCAG 2.5.3, found by test/e2e/a11y.spec.js). %>
+    <a class="review-brand" href="/admin">
       <img src="/brand/03-symbol-only.svg" alt="">
       <span><strong>Solomon Rise &amp; Care</strong><small>Staff workspace</small></span>
     </a>
     <%- include('../navigation', { navClass: 'srca-nav', activePage: locals.navCurrent || 'review', showFieldLinks: true, canManageStaff: locals.canManageStaff, canReadAudit: locals.canReadAudit }) %>
+    <%# Same account area as Heidi's dashboard (views/admin/dashboard.ejs):
+        email, role, and Log out posting to her /admin/logout with _csrf. %>
+    <% if (locals.account) { %>
+    <div class="admin-account">
+      <div class="admin-account-copy">
+        <span class="admin-account-name"><%= account.email || 'Staff member' %></span>
+        <span class="admin-role"><%= account.roleLabel %></span>
+      </div>
+      <form method="post" action="/admin/logout">
+        <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+        <button class="srca-button srca-button--secondary admin-logout" type="submit">Log out</button>
+      </form>
+    </div>
+    <% } %>
   </header>
