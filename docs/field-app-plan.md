@@ -392,7 +392,7 @@ Run tests with **`npx vitest run`**, never plain `vitest` (watch mode never exit
   - EXIF location leak (stripped on the phone and the server)
   - personal data sent to AI (scrubber + never-send list)
   - XSS reading tokens (strict CSP)
-  - CSRF on the `/admin/review` forms: there's no CSRF-token library on main, so every POST must carry an `Origin` (or `Referer`) on our own host (`lib/same-origin.js`), and the session cookie is `SameSite=Lax` (`app.js`). Keep the Origin check even if Heidi adds tokens later.
+  - CSRF on the `/admin/review` forms: there's no CSRF-token library on main, so every POST must carry an `Origin` (or `Referer`) on our own host (`lib/same-origin.js`), and the session cookie is `SameSite=Lax` (`app.js`). These pages also send `Referrer-Policy: same-origin`: under helmet's default `no-referrer`, browsers send `Origin: null` on form POSTs and the check would refuse every real one. Keep the Origin check even if Heidi adds tokens later. Same rules on `/admin/conflicts`.
   - a reviewer and a phone editing the same entry: the edit form carries `version`, the UPDATE matches it, and the phone's stale edit becomes a `same_entry` conflict instead of overwriting the reviewer
 - **Cost rows:** S3 for photos (a few hundred MB a month, which is cents) and Bedrock for the Coach (from `ai_call_log`).
 - **Requests to Frankie:**

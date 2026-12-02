@@ -4,7 +4,8 @@
 import { describe, expect, it } from 'vitest';
 import { validateEntry, validateConsent, needsRevenueConfirm, localToday } from '../public/field/js/validate.js';
 import { hashPin, verifyPin, isValidPin } from '../public/field/js/pin.js';
-import { backoffDelay, BATCH_SIZE } from '../public/field/js/sync-engine.js';
+import { backoffDelay, BATCH_SIZE, applyServerRow } from '../public/field/js/sync-engine.js';
+import { statusOf, STATUS } from '../public/field/js/screens.js';
 
 const base = { entry_type: 'visit', project_id: 1, entry_date: '2026-11-28' };
 const opts = { today: '2026-12-01' };
@@ -99,5 +100,43 @@ describe('sync engine backoff', () => {
   it('follows the plan’s schedule and stays at 30 min', () => {
     expect([1, 2, 3, 4, 5, 6, 50].map(backoffDelay)).toEqual([10e3, 30e3, 120e3, 600e3, 1800e3, 1800e3, 1800e3]);
     expect(BATCH_SIZE).toBe(25);
+  });
+});
+
+// Bootstrap rows -> the phone's entry record (Phase 4: conflicts).
+describe('applyServerRow', () => {
+  const mine = { entry_id: 'e1', user_id: 1, entry_type: 'visit', project_id: 3, business_id: null, entry_date: '2026-11-20',
+    people_served: 15, note: 'Phone edit', metrics: null, story: null, photo_ids: ['p1'], base_version: 1, sync_state: 'conflict' };
+
+  it('an open conflict shows "Reviewer is checking a conflict" and blocks nothing else', () => {
+    const e = applyServerRow({ ...mine, sync_state: 'sent' }, { entry_id: 'e1', version: 2, review_status: 'pending', has_open_conflict: true });
+    expect(e.sync_state).toBe('conflict');
+    expect(statusOf(e)).toBe(STATUS.conflict);
+    expect(STATUS.conflict.text).toBe('Reviewer is checking a conflict');
+    expect(e.base_version).toBe(1);
+  });
+
+  it('after resolution: normal status, new version, and the server copy replaces the losing content', () => {
+    const row = { entry_id: 'e1', version: 3, review_status: 'pending', has_open_conflict: false,
+      server_copy: { entry_id: 'e1', version: 3, entry_type: 'visit', project_id: 3, business_id: null, entry_date: '2026-11-20',
+        people_served: 10, note: 'Reviewer fix', metrics: null, story: null, photos: [{ photo_id: 'server-photo' }] } };
+    const e = applyServerRow(mine, row);
+    expect(e).toMatchObject({ sync_state: 'sent', base_version: 3, people_served: 10, note: 'Reviewer fix' });
+    expect(statusOf(e)).toBe(STATUS.sent);
+    expect(e.photo_ids).toEqual(['p1']);   // photos are never touched
+  });
+
+  it('the rejected loser of a pair shows "Needs fixing" with the note', () => {
+    const e = applyServerRow(mine, { entry_id: 'e1', version: 1, review_status: 'rejected',
+      review_note: 'Replaced during conflict resolution.', has_open_conflict: false });
+    expect(statusOf(e)).toBe(STATUS.rejected);
+    expect(e.server_status.note).toBe('Replaced during conflict resolution.');
+  });
+
+  it('unsent edits on the phone are kept, with the OLD base_version, so the server records a conflict', () => {
+    const local = { ...mine, sync_state: 'local' };
+    const e = applyServerRow(local, { entry_id: 'e1', version: 3, review_status: 'pending', has_open_conflict: false,
+      server_copy: { note: 'Reviewer fix', people_served: 10 } });
+    expect(e).toMatchObject({ sync_state: 'local', base_version: 1, note: 'Phone edit', people_served: 15 });
   });
 });

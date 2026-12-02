@@ -11,7 +11,7 @@ const { z } = require('zod');
 const { query } = require('../db/pool');
 const { verifyPasswordAndTotp } = require('../lib/auth');
 const { createFieldSession, requireFieldUser, FIELD_ROLES } = require('../lib/field-auth');
-const { processSync } = require('../lib/sync');
+const { processSync, entrySnapshot } = require('../lib/sync');
 const { createStorage, keyFor } = require('../lib/storage');
 
 const router = express.Router();
@@ -161,19 +161,35 @@ router.get('/bootstrap', async (req, res, next) => {
     // Status of this agent's own entries: approved / rejected + note / a
     // reviewer's edit (new version) / an open conflict. Only this agent's
     // rows (#1): another agent's statuses never reach this phone.
+    // A conflict counts for BOTH entries it names: same_entry uses entry_id,
+    // and a same_business_month pair also names other_entry_id (which may
+    // belong to a different agent, whose phone must show the pill too).
     const entries = await query(
       `SELECT e.entry_id, e.version, e.review_status, e.review_note, e.updated_at,
               EXISTS (SELECT 1 FROM sync_conflict sc
-                       WHERE sc.entry_id = e.entry_id AND sc.resolved_at IS NULL) AS has_open_conflict
+                       WHERE (sc.entry_id = e.entry_id OR sc.other_entry_id = e.entry_id)
+                         AND sc.resolved_at IS NULL) AS has_open_conflict
          FROM field_entry e
         WHERE e.recorded_by = $1
           AND ($2::timestamptz IS NULL
                OR e.updated_at > $2::timestamptz - ${OVERLAP}
                OR EXISTS (SELECT 1 FROM sync_conflict sc
-                           WHERE sc.entry_id = e.entry_id
+                           WHERE (sc.entry_id = e.entry_id OR sc.other_entry_id = e.entry_id)
                              AND GREATEST(sc.detected_at, sc.resolved_at) > $2::timestamptz - ${OVERLAP}))`,
       [me, since]
     );
+
+    // On an incremental call, an entry the SERVER changed (a reviewer's edit,
+    // a conflict resolution) comes with its full server copy, so the phone
+    // can replace the content it shows instead of keeping a stale copy under
+    // a new version number (see applyServerRow in sync-engine.js). Version 1
+    // is what the phone sent, so it has nothing new. Skipped on a full
+    // bootstrap to stay inside the 100 KB budget (plan §6).
+    if (since !== null) {
+      for (const row of entries.rows) {
+        if (row.version > 1 && row.review_status !== 'approved') row.server_copy = await entrySnapshot({ query }, row.entry_id);
+      }
+    }
 
     const questions = await query(
       `SELECT q.question_id, q.answer_text, q.answered_at,
