@@ -13,6 +13,16 @@ const categoryStyles = new Map([
   ['fundraising', { label: 'Fundraising', color: 'slate' }],
 ]);
 const colorOrder = ['jasmine', 'sage', 'hunter', 'navy', 'slate'];
+const exampleAllocations = [
+  { category: 'program', pillar_slug: 'education', amount_usd: 42000 },
+  { category: 'program', pillar_slug: 'basic-needs', amount_usd: 61000 },
+  { category: 'program', pillar_slug: 'job-creation', amount_usd: 55000 },
+  { category: 'admin', amount_usd: 22000 },
+];
+
+export function renderExampleFundingAllocations() {
+  return renderFundingAllocations(exampleAllocations, true);
+}
 
 export function renderFundingAllocations(rows, preview = false) {
   if (!rows.length) return '';
@@ -42,14 +52,21 @@ export function renderFundingAllocations(rows, preview = false) {
     </div>`).join('');
   const { fiscal_year: fiscalYear, source_title: sourceTitle } = rows[0];
 
+  const caption = preview
+    ? `<strong>Example figures</strong> · ${currency.format(total)} USD illustrative total`
+    : `FY ${escapeHtml(fiscalYear)} · ${currency.format(total)} USD allocated`;
+  const source = preview
+    ? 'Verified funding figures will be added when available.'
+    : `Source · ${escapeHtml(sourceTitle)}`;
+
   return `
     <figure class="srca-card accountability-allocation" aria-labelledby="accountability-allocation-title">
       <figcaption>
         <h2 class="srca-h3 srca-heading--sage-large" id="accountability-allocation-title">Funding by category</h2>
-        <p class="allocation-period">FY ${escapeHtml(fiscalYear)} · ${currency.format(total)} USD allocated</p>
+        <p class="allocation-period">${caption}</p>
       </figcaption>
       <dl class="allocation-breakdown">${bars}</dl>
       <div class="allocation-scale" aria-hidden="true"><span>0%</span><span>100%</span></div>
-      <p class="allocation-source">${preview ? 'Sample figures for local preview' : `Source · ${escapeHtml(sourceTitle)}`}</p>
+      <p class="allocation-source">${source}</p>
     </figure>`;
 }
