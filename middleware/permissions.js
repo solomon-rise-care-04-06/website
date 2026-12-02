@@ -16,7 +16,7 @@ const ROLE_PERMISSIONS = Object.freeze({
   ]),
 });
 
-const ROLE_LABELS = Object.freeze({ admin: 'Admin', editor: 'Editor', viewer: 'Viewer' });
+const ROLE_LABELS = Object.freeze({ admin: 'Admin', editor: 'Editor', viewer: 'Viewer', field: 'Field agent' });
 
 function hasPermission(role, permission) {
   return Boolean(ROLE_PERMISSIONS[role]?.includes(permission));

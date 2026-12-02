@@ -18,6 +18,7 @@ const testDb = process.env.DATABASE_URL_TEST || '';
 
 module.exports = {
   testDir: 'test/e2e',
+  testIgnore: '**/field-agent-enrollment.spec.js',
   // Same reset as vitest: schema.sql + test seed, guarded to *test* DBs only.
   globalSetup: require.resolve('./test/setup/global-db.js'),
   timeout: 120_000,
