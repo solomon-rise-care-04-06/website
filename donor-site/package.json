@@ -1,0 +1,23 @@
+{
+  "name": "solomon-rise-care-platform",
+  "version": "1.0.0",
+  "description": "Solomon Rise and Care donor website",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/solomon-rise-care-04-06/website.git",
+    "directory": "donor-site"
+  },
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "dotenv": "^16.6.1",
+    "express": "^5.3.0",
+    "leaflet": "^1.9.4",
+    "pg": "^8.23.1"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "asOf": "2026-11",
+  "measures": [
+    {
+      "pillar": "education",
+      "label": "Children and youth supported in school",
+      "value": 977,
+      "headline": true,
+      "key": "students_supported"
+    },
+    {
+      "pillar": "basic-needs",
+      "label": "People served by water and sanitation projects",
+      "value": 450,
+      "atLeast": true,
+      "headline": true,
+      "group": "water",
+      "key": "water_people_served"
+    },
+    {
+      "pillar": "job-creation",
+      "label": "Local employees",
+      "value": 110,
+      "headline": true,
+      "key": "local_employees"
+    },
+    {
+      "pillar": "basic-needs",
+      "label": "Water, sanitation, and hygiene stations built",
+      "value": 105,
+      "group": "water",
+      "key": "wash_stations_built"
+    },
+    {
+      "pillar": "basic-needs",
+      "label": "Widows and single mothers receiving food support",
+      "value": 65,
+      "group": "food",
+      "key": "food_support_recipients"
+    },
+    {
+      "pillar": "job-creation",
+      "label": "Microloans provided to start small businesses",
+      "value": 600,
+      "atLeast": true,
+      "key": "microloans"
+    }
+  ]
+}

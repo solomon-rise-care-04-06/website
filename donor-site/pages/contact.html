@@ -1,0 +1,86 @@
+<section class="work-intro" aria-labelledby="contact-title">
+  <h1 id="contact-title">Contact</h1>
+  <p>Get in touch with the Honiara team to ask about giving, propose a partnership, or learn more about our work.</p>
+</section>
+
+<section class="content-section" aria-labelledby="office-title">
+  <h2 class="srca-heading--hunter" id="office-title">Honiara office</h2>
+  <address>
+    Solomon Rise and Care Association<br>
+    Unit F, ACE Compound, Kukum Highway<br>
+    Honiara, Solomon Islands<br>
+    Mailing address: PO Box 739, Honiara, Solomon Islands
+  </address>
+  <ul>
+    <li><a href="mailto:solomonriseandcare@gmail.com">solomonriseandcare@gmail.com</a></li>
+    <li><a href="tel:+6777150132">+677 715 0132</a></li>
+    <li><a href="tel:+6777566868">+677 756 6868</a></li>
+  </ul>
+</section>
+
+<section id="donate" class="content-section" aria-labelledby="donate-title">
+  <h2 class="srca-heading--hunter" id="donate-title">Giving and funding</h2>
+  <p>Ask how to give, discuss the work you want to support, or propose a funded project.</p>
+  <a class="page-link" href="/contact?type=donor#inquiry">Start a giving inquiry</a>
+</section>
+
+<section class="content-section" aria-labelledby="partnerships-title">
+  <h2 class="srca-heading--hunter" id="partnerships-title">Partnerships</h2>
+  <h3 class="srca-heading--sage-large">Universities and student teams</h3>
+  <p>Get in touch about a student project that addresses a need in the Solomon Islands.</p>
+  <a class="page-link" href="/contact?type=university#inquiry">Start a university inquiry</a>
+  <h3 class="srca-heading--sage-large">Businesses and community partners</h3>
+  <p>Ask about sharing expertise, mentoring local teams, or providing supplies and other in-kind support.</p>
+  <a class="page-link" href="/contact?type=business#inquiry">Start a business inquiry</a>
+</section>
+
+<section id="inquiry" class="content-section" aria-labelledby="inquiry-title">
+  <h2 class="srca-heading--hunter" id="inquiry-title">Send an inquiry</h2>
+  <p>The inquiry form will open for submissions once it is connected to SR&amp;C’s inquiry system.</p>
+  <form class="inquiry-form" method="post" action="/inquiries">
+    <label for="inquiryType">Inquiry type</label>
+    <select id="inquiryType" name="inquiryType" required>
+      <option value="">Select an inquiry type</option>
+      {{inquiryOptions}}
+    </select>
+    <label for="name">Name</label>
+    <input id="name" name="name" required>
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" required>
+    <label for="phone">Phone (optional)</label>
+    <input id="phone" name="phone" type="tel" maxlength="30">
+    <label for="contactKind">Are you contacting us as an individual or an organization?</label>
+    <select id="contactKind" name="contact_kind" required><option value="">Please select</option><option value="individual">Individual</option><option value="organization">Organization</option></select>
+    <div data-inquiry-organization hidden>
+      <label for="organization">Organization</label><input id="organization" name="organization" maxlength="150">
+      <label for="role">Your role</label><input id="role" name="role" maxlength="100">
+    </div>
+    <label for="country">Country</label>
+    <select id="country" name="country" required><option value="">Select a country</option>{{countries}}</select>
+    <label for="state">State or region</label>
+    <input id="state" name="state" maxlength="50">
+    <fieldset><legend>Pillars of interest (select all that apply)</legend>
+      <label><input type="checkbox" name="pillar" value="education"> Education</label>
+      <label><input type="checkbox" name="pillar" value="basic-needs"> Basic needs</label>
+      <label><input type="checkbox" name="pillar" value="job-creation"> Job creation</label>
+    </fieldset>
+    <fieldset><legend>Type of support (select all that apply)</legend>
+      <label><input type="checkbox" name="support" value="funding"> Funding</label>
+      <label><input type="checkbox" name="support" value="student projects"> Student projects</label>
+      <label><input type="checkbox" name="support" value="mentoring"> Mentoring</label>
+      <label><input type="checkbox" name="support" value="expertise"> Expertise</label>
+      <label><input type="checkbox" name="support" value="in-kind"> In-kind support</label>
+    </fieldset>
+    <div data-inquiry-giving hidden><label for="givingRange">Giving range</label>
+      <select id="givingRange" name="giving_range"><option value="">Select a range</option><option value="under_1000">Under $1,000</option><option value="1000_4999">$1,000–$4,999</option><option value="5000_9999">$5,000–$9,999</option><option value="10000_plus">$10,000 or more</option><option value="undecided">Undecided</option></select>
+    </div>
+    <div data-inquiry-university hidden><label for="universityProgram">University and program</label><input id="universityProgram" name="university_program" maxlength="150"></div>
+    <label for="message">Message</label>
+    <textarea id="message" name="message" required></textarea>
+    <label><input type="checkbox" name="newsletter_opt_in"> I would like to receive newsletter updates</label>
+    <label><input type="checkbox" name="consent" required> I agree to be contacted by SRCA</label>
+    <input type="hidden" name="source_page" value="/contact">
+    <button type="submit" class="button" disabled>Send inquiry</button>
+  </form>
+</section>
+<script type="module" src="/contact-form.js"></script>
