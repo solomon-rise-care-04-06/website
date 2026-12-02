@@ -6,7 +6,7 @@
 //     inside /field/api/sync, capped at 15 s; see lib/coach.js).
 //   * Your questions: answers, the cards they used, and thumbs up / down.
 // The tab badge counts answers the agent hasn't opened yet.
-import { h, render, field, showErrors, announce } from './ui.js';
+import { h, fill, render, field, showErrors, announce } from './ui.js';
 import * as store from './db.js';
 import { matchCards, searchCards, splitDraft } from './coach-match.js';
 
@@ -90,7 +90,7 @@ export async function coachScreen({ user }) {
       await putQuestion(q);
       text.value = '';
       const matches = matchCards(value, cards, { lang, n: 3 });
-      askResult.replaceChildren(
+      fill(askResult,
         h('p', { class: 'srca-notice' }, 'Question saved, you’ll get an answer after the next sync.'),
         matches.length ? h('h3', {}, 'Cards that may help now') : h('p', {}, 'No playbook card matched. The answer will still come after the next sync.'),
         matches.map((c) => cardView(c, lang)));
@@ -163,7 +163,7 @@ export async function coachScreen({ user }) {
     const found = searchCards(search.value, cards);
     if (!found.length) { list.replaceChildren(h('p', {}, 'No cards match that search.')); return; }
     const topics = [...new Set(found.map((c) => c.topic))];
-    list.replaceChildren(
+    fill(list,
       h('p', { class: 'srca-help', role: 'status' }, `${found.length} ${found.length === 1 ? 'card' : 'cards'}`),
       topics.map((t) => [h('h3', {}, topicName(t)), found.filter((c) => c.topic === t).map((c) => cardView(c, lang))]));
   }
