@@ -76,5 +76,5 @@ export function renderImpactMap({ locations, unavailable }, renderDate) {
         </div>
       </div>
     </section>
-    <script type="module" src="/impact-map.js"></script>`;
+    <script type="module" src="/donor-assets/impact-map.js"></script>`;
 }

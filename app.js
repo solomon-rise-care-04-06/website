@@ -19,6 +19,7 @@ const { pool } = require('./db/pool');
 const requireHttps = require('./middleware/requireHttps');
 
 const app = express();
+app.locals.showDonorStaffLogin = true;
 
 // Beanstalk puts an Application Load Balancer in front of the app. Trusting the
 // first proxy lets req.secure and req.ip reflect the real client, which the HTTPS
@@ -35,15 +36,14 @@ app.use(
     contentSecurityPolicy: {
       directives: {
         ...helmet.contentSecurityPolicy.getDefaultDirectives(),
-        'img-src': ["'self'", 'data:', 'https://*.tile.openstreetmap.org'],
+        'img-src': ["'self'", 'data:', 'https://tile.openstreetmap.org', 'https://*.tile.openstreetmap.org'],
       },
     },
   })
 );
 
 app.use(requireHttps);
-app.use(express.urlencoded({ extended: false }));
-app.use(express.json({ limit: '1mb' }));
+app.use(['/admin', '/field'], express.urlencoded({ extended: false }), express.json({ limit: '1mb' }));
 
 // The field app has a stricter CSP than the rest of the site (see
 // routes/field.js). It has to run before express.static, which serves the

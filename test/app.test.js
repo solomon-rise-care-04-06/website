@@ -16,6 +16,22 @@ describe('smoke', () => {
     expect(res.text).toContain('Solomon Rise');
   });
 
+  it('serves the current donor pages and assets from the combined app', async () => {
+    const home = await request(app).get('/home').expect(200);
+    expect(home.text).toContain('Our Three Pillars');
+    expect(home.text).toContain('<a href="/admin/login">Staff login</a>');
+    await request(app).get('/news').expect(200);
+    const accountability = await request(app).get('/accountability').expect(200);
+    expect(accountability.text).toContain('Funding by category');
+    const contact = await request(app).get('/contact').expect(200);
+    expect(contact.text).toContain('/donor-assets/photos/contact-portrait.webp');
+    expect(contact.text).not.toContain('class="inquiry-form"');
+    const partnership = await request(app).get('/contact?type=business').expect(200);
+    expect(partnership.text).toContain('value="business" selected');
+    await request(app).get('/donor-assets/css/tokens.css').expect(200).expect('Content-Type', /text\/css/);
+    await request(app).get('/assets/leaflet/leaflet.js').expect(200).expect('Content-Type', /javascript/);
+  });
+
   it('admin redirects to login when signed out', async () => {
     const res = await request(app).get('/admin');
     expect(res.status).toBe(302);
