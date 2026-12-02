@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { loadImpactMeasures, loadMapLocations, loadFundingAllocations, loadBusinessProfiles } from './db/public-impact.js';
 import { escapeHtml, renderImpactMap } from './impact-map.js';
 import { renderContact, validateInquiry } from './inquiry-form.js';
-import { renderFundingAllocations } from './funding-allocations.js';
+import { renderExampleFundingAllocations, renderFundingAllocations } from './funding-allocations.js';
 import { renderBusinessProfiles } from './business-profiles.js';
 import { inquiriesAvailable, saveInquiry, sendInquiryReceipt } from './db/inquiries.js';
 
@@ -124,7 +124,7 @@ function publicPage(title, file, { impact, map = false, inquiry = false, account
           console.error('Funding allocation query failed:', error.code || error.name);
         }
       }
-      body = body.replace('{{fundingAllocations}}', () => chart);
+      body = body.replace('{{fundingAllocations}}', () => chart || renderExampleFundingAllocations());
     }
     if (inquiry) {
       response.set('Cache-Control', 'no-store');

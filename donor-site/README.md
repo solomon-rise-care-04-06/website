@@ -40,11 +40,13 @@ Job Creation uses `business` and `v_business_progress` to show public
 operating businesses and metrics from their latest approved report. Grant the
 donor site's read-only login access to the queried columns in both.
 
-For the Accountability chart, set `ACCOUNTABILITY_ALLOCATIONS=preview` locally
-to label seeded figures. After verifying the real report and fiscal-year totals,
-set it to `published` in Beanstalk. The chart uses the latest published public
-report with allocations, and its read-only login needs access to the queried
-columns in `fund_allocation`, `governance_document`, and `pillar`.
+The Accountability chart defaults to labeled example figures. Use
+`ACCOUNTABILITY_ALLOCATIONS=preview` to preview seeded database figures with the
+example label. After verifying the real report and fiscal-year totals, set the
+mode to `published` in Beanstalk. The chart then uses the latest published public
+report with allocations. The read-only login needs access to the queried
+columns in `fund_allocation`, `governance_document`, and `pillar`. The labeled
+example remains available if the report has no data or the database query fails.
 
 ## Contact inquiries
 
