@@ -85,17 +85,27 @@ Act the same day.
 2. Open **Field phones** (the link under the top bar, or `/admin/field-devices`). It lists every phone that's signed in: the agent, the phone's name, when it signed in, and when it was last seen.
 3. Find the lost phone and choose **Sign out this phone**. Its next attempt to sync is sent to the sign-in screen, and anyone who picks it up can't send or download anything with it. The agent's other phones keep working. (The phone also asks for a 4-number PIN after 15 minutes without use. After 5 wrong PINs it signs the agent out.)
 4. If you can't tell which phone it is, sign out all of that agent's phones; they sign in again on the one they still have.
-5. If the phone might be in the wrong hands for good, also pause the agent's account on the staff page. That signs out every phone they use.
-6. When the agent has a new phone, they sign in again with signal. Their entries already sent are safe on the server.
+5. If the agent's authenticator app was on the lost phone, an Admin chooses **Reset MFA** next to the agent on **Staff and roles** (`/admin/staff`). Their old codes stop working. (Reset MFA doesn't sign out a phone by itself, so always do step 3 too.)
+6. If the phone might be in the wrong hands for good, an Admin can also choose **Disable** next to the agent on **Staff and roles**. That signs out every phone they use; **Reactivate** undoes it.
+7. When the agent has a new phone: if you reset their MFA, they first set up the authenticator again (steps 3 to 5 of section 7 below), then sign in to the field app. Otherwise they just sign in again with signal. Their entries already sent are safe on the server.
+
+The same goes for a phone that's simply **replaced** (broken, upgraded): sign out the old phone, and if the authenticator app moves to the new phone, use **Reset MFA** so the agent can set it up again.
 
 ## 7. Adding a new field agent
 
-Field agents need their own account. **The Staff and access page (`/admin/staff`) can't create field agent accounts yet.** It only offers the Admin, Editor and Viewer roles, and field agents can't set up their authenticator app there. Until that's added, ask the technical contact to create the agent's account. Give them:
+Only an **Admin** can do this. Each agent gets their own account; never share one.
 
-- the agent's full name and work email
-- which projects and businesses they'll visit
+1. Open **Staff and roles** (`/admin/staff`) and fill in **Create staff account**: the agent's full name, their email (in **Staff email**), **Role: Field agent**, and a temporary password of at least 12 characters (typed twice). Choose **Create account**. The agent appears in the list as **Field agent**.
+2. Give the agent their email and temporary password privately (in person or by phone, not in a group chat). They need an authenticator app on their phone, such as Google Authenticator or Microsoft Authenticator.
+3. **The agent sets up their authenticator once, with signal.** On their phone's browser they open `/admin/login`, enter their email and the temporary password, and choose **Continue**. The page **Set up your authenticator** shows a setup key (there's no QR code): in their authenticator app they add an account named *Solomon Rise & Care* and type the key in by hand. Then they type the 6-digit code the app shows and choose **Confirm setup and sign in**. Help them with this the first time; typing a long key on a phone is fiddly.
+4. They see **"You’re set up."** with a button **Open the field app**. That's all the staff site does for them: field agents can't open any admin page (trying sends them back to the sign-in page).
+5. **They sign in to the field app** (`/field`, or the button) with the **same email and password** and the **next** code from their authenticator. The code they just used for setup can't be used again, so they wait until the app shows a new one (codes change every 30 seconds). Then they choose a 4-number PIN for everyday use.
 
-The agent then signs in on their phone the first time with signal, using their email, password and authenticator code, and chooses a 4-number PIN for everyday use.
+If the agent gets stuck at step 3 or 5 (for example, they deleted the authenticator entry), an Admin chooses **Reset MFA** next to them on **Staff and roles**, and they start again from step 3.
+
+**When someone leaves:** choose **Disable** next to them on **Staff and roles**. All their phones are signed out at once.
+
+**The old workaround.** Before field agent accounts existed, Editors sometimes signed in to the field app with their own staff account, and that still works. It isn't recommended: an Editor can also approve entries, so the same person could record an entry and approve it, and their Coach questions and entries mix with their review work. Give everyone who collects data in the field a Field agent account.
 
 ---
 
