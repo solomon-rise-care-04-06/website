@@ -32,8 +32,8 @@ export function renderImpactMap({ locations, unavailable }, renderDate) {
   if (unavailable) return '<p class="srca-empty">Impact locations are currently unavailable.</p>';
   if (!locations.length) return '<p class="srca-empty">No impact locations have been added yet.</p>';
 
-  const filterOptions = Object.entries(categories).map(([category, label]) =>
-    `<option value="${category}">${label}</option>`
+  const filterButtons = Object.entries({ all: 'All', ...categories }).map(([category, label]) =>
+    `<button type="button" class="srca-button srca-button--secondary" data-map-filter="${category}" aria-pressed="${category === 'all'}" aria-controls="impact-location-list impact-map">${label}</button>`
   ).join('');
   const mapPoints = locations.map(mapPointFor);
   let pinNumber = 0;
@@ -57,14 +57,12 @@ export function renderImpactMap({ locations, unavailable }, renderDate) {
 
   return `
     <section class="impact-locations" aria-labelledby="impact-locations-title" data-impact-map>
+      <div class="impact-map-filter" role="group" aria-labelledby="impact-map-filter-label" hidden>
+        <p id="impact-map-filter-label">Filter by category</p>
+        <div class="impact-map-filter-buttons">${filterButtons}</div>
+      </div>
       <div class="impact-map-layout">
         <div class="impact-map-sidebar">
-          <div class="srca-field impact-map-filter" hidden>
-            <label class="srca-label" for="impact-map-category-filter">Filter by category</label>
-            <select class="srca-control" id="impact-map-category-filter" aria-controls="impact-location-list impact-map">
-              <option value="all" selected>All categories</option>${filterOptions}
-            </select>
-          </div>
           <div class="impact-map-list">
             <h2 class="impact-map-heading" id="impact-locations-title">Locations</h2>
             <ul id="impact-location-list" tabindex="0" aria-labelledby="impact-locations-title">${list}</ul>

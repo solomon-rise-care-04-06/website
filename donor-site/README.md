@@ -36,6 +36,16 @@ Public projects and businesses with coordinates get their own pins on page
 refresh. Businesses with a saved province can also appear on the map. Public
 records without a mapped location remain in the location list.
 
+Job Creation uses `business` and `v_business_progress` to show public
+operating businesses and metrics from their latest approved report. Grant the
+donor site's read-only login access to the queried columns in both.
+
+For the Accountability chart, set `ACCOUNTABILITY_ALLOCATIONS=preview` locally
+to label seeded figures. After verifying the real report and fiscal-year totals,
+set it to `published` in Beanstalk. The chart uses the latest published public
+report with allocations, and its read-only login needs access to the queried
+columns in `fund_allocation`, `governance_document`, and `pillar`.
+
 ## Contact inquiries
 
 Set `INQUIRY_DATABASE_URL` to a write-enabled PostgreSQL login. The donor app
