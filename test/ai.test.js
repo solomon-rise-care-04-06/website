@@ -1,6 +1,7 @@
-// AI driver tests. The Bedrock driver is tested with a stand-in client, so no
-// AWS account or network is needed and no money is spent.
+// AI driver tests. The Anthropic driver is tested with a stand-in client, so
+// no API key or network is needed and no money is spent.
 import { describe, expect, it } from 'vitest';
+import Anthropic from '@anthropic-ai/sdk';
 import aiModule from '../lib/ai.js';
 
 const { createAi, AiUnavailableError } = aiModule;
@@ -25,7 +26,7 @@ describe('fake AI driver', () => {
     expect(out.callRecord).toEqual({ call_id: 1 });
   });
 
-  it('can simulate Bedrock being down, and logs the failure', async () => {
+  it('can simulate the API being down, and logs the failure', async () => {
     const calls = [];
     const ai = createAi({ driver: 'fake', failFeatures: 'weekly_digest', onCall: async (r) => calls.push(r) });
     await expect(ai.complete({ feature: 'weekly_digest', prompt: 'x' })).rejects.toBeInstanceOf(AiUnavailableError);
@@ -39,35 +40,100 @@ describe('fake AI driver', () => {
   });
 });
 
-describe('bedrock AI driver (stand-in client)', () => {
-  const okClient = {
-    async send(cmd) {
-      // Check we build a proper Converse request.
-      expect(cmd.input.modelId).toBe('test-haiku');
-      expect(cmd.input.messages[0].content[0].text).toBe('Summarize this');
-      return {
-        output: { message: { content: [{ text: 'A short summary.' }] } },
-        usage: { inputTokens: 1000, outputTokens: 200 },
-      };
-    },
+describe('anthropic AI driver (stand-in client)', () => {
+  // Stands in for new Anthropic(): records each request, returns `reply`.
+  const standIn = (reply) => {
+    const requests = [];
+    return {
+      requests,
+      beta: { messages: { create: async (body, options) => {
+        requests.push({ body, options });
+        if (reply instanceof Error) throw reply;
+        return reply;
+      } } },
+    };
   };
-
-  it('maps the Converse response and works out cost from config prices', async () => {
-    const ai = createAi({ driver: 'bedrock', modelId: 'test-haiku', client: okClient, inputPerMTok: 1, outputPerMTok: 5 });
-    const out = await ai.complete({ feature: 'entry_summary', prompt: 'Summarize this' });
-    expect(out.text).toBe('A short summary.');
-    expect(out.inputTokens).toBe(1000);
-    // 1000 * $1/M + 200 * $5/M = $0.002
-    expect(out.costUsd).toBeCloseTo(0.002, 6);
+  const ok = (text = 'A short answer.\nNext step: count today\'s sales.', extra = {}) => ({
+    stop_reason: 'end_turn',
+    content: [{ type: 'thinking', thinking: '' }, { type: 'text', text }],
+    usage: { input_tokens: 1000, output_tokens: 200 },
+    ...extra,
   });
 
-  it('turns any AWS error into AiUnavailableError so the fallback runs', async () => {
-    const throttled = { async send() { const e = new Error('Rate exceeded'); e.name = 'ThrottlingException'; throw e; } };
-    const ai = createAi({ driver: 'bedrock', modelId: 'test-haiku', client: throttled });
-    await expect(ai.complete({ feature: 'coach_answer', prompt: 'x' })).rejects.toBeInstanceOf(AiUnavailableError);
+  it('sends US-only inference, low effort and server-side fallbacks, and no sampling settings', async () => {
+    const client = standIn(ok());
+    const ai = createAi({ driver: 'anthropic', client, timeoutMs: 1234 });
+    await ai.complete({ feature: 'coach_answer', system: 'You are the SRCA Coach.', prompt: 'How do I price bread?' });
+    const { body, options } = client.requests[0];
+    expect(body).toMatchObject({
+      model: 'claude-opus-5-5',
+      system: 'You are the SRCA Coach.',
+      messages: [{ role: 'user', content: 'How do I price bread?' }],
+      inference_geo: 'us',
+      output_config: { effort: 'low' },
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      max_tokens: 4000,
+    });
+    // Removed on current models (a 400), so they must never be sent.
+    for (const k of ['temperature', 'top_p', 'top_k']) expect(body).not.toHaveProperty(k);
+    expect(options).toEqual({ timeout: 1234 });
   });
 
-  it('needs a model id', () => {
-    expect(() => createAi({ driver: 'bedrock', modelId: '' })).toThrow(/BEDROCK_MODEL_ID/);
+  it('model, region and effort come from env-style options', async () => {
+    const client = standIn(ok());
+    const ai = createAi({ driver: 'anthropic', client, model: 'claude-haiku-5-5', effort: 'medium' });
+    expect(ai.modelId).toBe('claude-haiku-5-5');
+    await ai.complete({ feature: 'coach_answer', prompt: 'x' });
+    expect(client.requests[0].body).toMatchObject({ model: 'claude-haiku-5-5', output_config: { effort: 'medium' } });
+  });
+
+  it('returns only the text blocks and works out cost from config prices', async () => {
+    const calls = [];
+    const ai = createAi({ driver: 'anthropic', client: standIn(ok()), inputPerMTok: 4.4, outputPerMTok: 22,
+      onCall: async (r) => { calls.push(r); return null; } });
+    const out = await ai.complete({ feature: 'coach_answer', prompt: 'x' });
+    expect(out.text).toBe('A short answer.\nNext step: count today\'s sales.');
+    expect(out.modelId).toBe('claude-opus-5-5');
+    // 1000 * $4.40/M + 200 * $22/M = $0.0088
+    expect(out.costUsd).toBeCloseTo(0.0088, 6);
+    expect(calls[0]).toMatchObject({ status: 'ok', inputTokens: 1000, outputTokens: 200 });
+  });
+
+  it('turns any API error into AiUnavailableError, logged by status and class only', async () => {
+    const calls = [];
+    const err = new Anthropic.RateLimitError(429, { type: 'error', error: { type: 'rate_limit_error' } }, 'Rate limited', new Headers());
+    const ai = createAi({ driver: 'anthropic', client: standIn(err), onCall: async (r) => calls.push(r) });
+    const p = ai.complete({ feature: 'coach_answer', prompt: 'secret question text' });
+    await expect(p).rejects.toBeInstanceOf(AiUnavailableError);
+    await expect(p).rejects.toMatchObject({ timedOut: false, refused: false });
+    expect(calls[0]).toMatchObject({ status: 'error', error: 'Anthropic call failed: 429 RateLimitError' });
+    expect(calls[0].error).not.toContain('secret question text');
+  });
+
+  it('a timeout is logged as "timeout"', async () => {
+    const calls = [];
+    const ai = createAi({ driver: 'anthropic', client: standIn(new Anthropic.APIConnectionTimeoutError()), onCall: async (r) => calls.push(r) });
+    await expect(ai.complete({ feature: 'coach_answer', prompt: 'x' })).rejects.toMatchObject({ timedOut: true });
+    expect(calls[0].status).toBe('timeout');
+  });
+
+  it('a refusal, an answer cut off at max_tokens, or an empty answer is a failure, not an answer', async () => {
+    const refusal = createAi({ driver: 'anthropic', client: standIn(ok('', { stop_reason: 'refusal', content: [] })), onCall: async () => null });
+    await expect(refusal.complete({ feature: 'coach_answer', prompt: 'x' })).rejects.toMatchObject({ refused: true });
+    const cut = createAi({ driver: 'anthropic', client: standIn(ok('Half an ans', { stop_reason: 'max_tokens' })), onCall: async () => null });
+    await expect(cut.complete({ feature: 'coach_answer', prompt: 'x' })).rejects.toMatchObject({ refused: false, message: /max_tokens/ });
+    const empty = createAi({ driver: 'anthropic', client: standIn(ok('   ')), onCall: async () => null });
+    await expect(empty.complete({ feature: 'coach_answer', prompt: 'x' })).rejects.toThrow(/empty answer/);
+  });
+
+  it('needs ANTHROPIC_API_KEY, and the error never shows a key', () => {
+    expect(() => createAi({ driver: 'anthropic', apiKey: '' })).toThrow(/ANTHROPIC_API_KEY/);
+    // vitest.config.mjs empties the env var, so a real key can't leak into tests.
+    expect(process.env.ANTHROPIC_API_KEY).toBe('');
+  });
+
+  it('an unknown driver name is refused at start-up', () => {
+    expect(() => createAi({ driver: 'nope' })).toThrow(/use fake or anthropic/);
   });
 });

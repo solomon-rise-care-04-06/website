@@ -17,7 +17,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@aws-sdk/client-bedrock-runtime": "^3.1183.0",
+    "@anthropic-ai/sdk": "^1.16.0",
     "@aws-sdk/client-s3": "^3.1183.0",
     "@aws-sdk/s3-presigned-post": "^3.1183.0",
     "@aws-sdk/s3-request-presigner": "^3.1183.0",

@@ -1,9 +1,9 @@
 // Coach (plan §7, §8, Phase 5): scrub, card matching, the playbook seed,
-// answering inside /field/api/sync with the fake AI driver, Bedrock being
+// answering inside /field/api/sync with the fake AI driver, the AI being
 // down (unanswered, retried next sync), the 15 s cap, the never-send list,
 // and the helpful / seen feedback from the phone.
 //
-// Bedrock itself is never called: AI_DRIVER=fake in vitest, and the failure
+// The Anthropic API is never called: AI_DRIVER=fake in vitest, and the failure
 // and slow cases use AI_FAKE_FAIL or an injected stub.
 import fs from 'fs';
 import crypto from 'crypto';
@@ -20,8 +20,8 @@ import { toWireEntryWithHash, toWireConsent } from '../public/field/js/payload.j
 
 const { pool, query } = poolModule;
 const { scrub } = scrubModule;
-const { answerQuestions, buildPrompt, BUDGET_MS } = coach;
-const { createAi } = ai;
+const { answerQuestions, buildPrompt, BUDGET_MS, DECLINED_ANSWER } = coach;
+const { createAi, AiUnavailableError } = ai;
 const PASSWORD = process.env.FIELD_STUB_PASSWORD;
 const FAKE_ANSWER = 'Fake coach answer based on the matching playbook cards. Next step: write down today\'s sales.';
 const uuid = () => crypto.randomUUID();
@@ -283,7 +283,7 @@ describeDb('Coach answers through /field/api/sync', () => {
     expect(mine.card_ids.sort()).toEqual(row.card_ids.sort());
   });
 
-  it('Bedrock down: the sync still succeeds, the question stays unanswered, and the next sync answers it', async () => {
+  it('AI down: the sync still succeeds, the question stays unanswered, and the next sync answers it', async () => {
     await settle();
     const errBefore = await logCount('error');
     const q = question({ question_text: 'Family takes money from the cash box' });
@@ -361,6 +361,25 @@ describeDb('Coach answers through /field/api/sync', () => {
     expect(r2.answered[0].question_id).toBe(q1.question_id); // oldest first
     expect(r2).toMatchObject({ pending: 1, stopped: 'time' });
     await settle();
+  });
+
+  it('a refused question gets the fixed "ask your supervisor" answer and the next question still runs', async () => {
+    await settle();
+    const ids2 = [uuid(), uuid()];
+    await query(`INSERT INTO coach_question (question_id, asked_by, lang, question_text, asked_at) VALUES
+                   ($1, $3, 'en', 'Something the model declines', now()),
+                   ($2, $3, 'en', 'How much stock should I buy?', now() + interval '1 second')`, [...ids2, agentId]);
+    let n = 0;
+    const refuseFirst = () => ({ complete: async () => {
+      n += 1;
+      if (n === 1) throw new AiUnavailableError('Anthropic declined to answer (refusal)', null, { refused: true });
+      return { text: 'Buy close to last week. Next step: check your sales book.' };
+    } });
+    const r = await answerQuestions({ userId: agentId, makeAi: refuseFirst });
+    expect(r).toMatchObject({ pending: 0, stopped: null });
+    expect((await qRow(ids2[0])).answer_text).toBe(DECLINED_ANSWER);
+    expect((await qRow(ids2[0])).card_ids).toEqual([]);
+    expect((await qRow(ids2[1])).answer_text).toMatch(/^Buy close/);
   });
 
   it('never sends names, the business name, phones, emails or GPS; does send the business numbers', async () => {

@@ -99,7 +99,7 @@ export async function coachScreen({ user }) {
       requestSync();
     },
   },
-  field({ id: 'coach-q', label: 'Your question', hint: 'Don’t include names or phone numbers. Write about the business, not the people.', input: text }),
+  field({ id: 'coach-q', label: 'Your question', hint: 'Don’t include names or phone numbers. Write about the business, not the people. After the next sync, your question goes to Claude, an AI from Anthropic, in the United States, with names and phone numbers removed.', input: text }),
   field({ id: 'coach-biz', label: 'Which business is it about?', hint: 'Optional. The business name is never sent to the AI, only its numbers.', input: biz }),
   h('button', { type: 'submit', class: 'srca-button big' }, 'Save question'));
 
@@ -128,7 +128,7 @@ export async function coachScreen({ user }) {
       q.answer
         ? [
           h('p', { class: 'coach-answer', lang: q.lang === 'pis' ? 'pis' : 'en' }, q.answer),
-          h('p', { class: 'srca-help' }, 'AI answer based on the SRCA playbook. Check it makes sense before you use it.'),
+          h('p', { class: 'srca-help' }, 'Answer written by Claude (Anthropic, United States) from the SRCA playbook. Check it makes sense before you use it.'),
           used.length ? [h('p', { class: 'srca-label' }, 'Cards used'), used.map((c) => cardView(c, lang))] : null,
           h('div', { class: 'row', role: 'group', 'aria-label': 'Was this answer helpful?' },
             thumb(true, 'Helpful', '👍'), thumb(false, 'Not helpful', '👎')),
