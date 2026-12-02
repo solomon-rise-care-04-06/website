@@ -140,10 +140,12 @@ async function applyAnswers(user, rows) {
   const d = await store.db();
   for (const row of rows) {
     const q = await d.get('questions', row.question_id);
-    if (!q || q.user_id !== user.user_id) continue;
+    if (!q || q.user_id !== user.user_id || !row.answer_text) continue;
+    if (q.answer === row.answer_text) continue; // already have it (bootstrap + sync both send it)
     if (!q.answer) q.seen = false; // a new answer shows the Coach badge (#14)
     q.answer = row.answer_text;
-    q.card_ids = row.card_ids;
+    q.answered_at = row.answered_at || null;
+    q.card_ids = row.card_ids || [];
     await d.put('questions', q);
   }
 }
@@ -158,6 +160,10 @@ const sendable = (e, hash) => e.sync_state === 'local' && !(e.last_error && e.la
 async function pushEntries(user) {
   const totals = { accepted: 0, updated: 0, duplicate: 0, locked: 0, conflict: 0, invalid: 0, forbidden: 0 };
   const tried = new Set();
+  // Coach questions and answer feedback ride along with entry batches, but
+  // must also go when there are NO entries to send (an agent who only asked
+  // a question). This makes sure they get at least one call per run.
+  let extrasSent = false;
   for (;;) {
     const candidates = (await store.entriesFor(user.user_id))
       .filter((e) => e.sync_state === 'local' && !tried.has(e.entry_id))
@@ -169,7 +175,11 @@ async function pushEntries(user) {
       if (sendable(e, wire.payload_sha256)) batch.push({ wire, updatedAt: e.updated_local_at });
       if (batch.length === BATCH_SIZE) break;
     }
-    if (!batch.length) return totals;
+    const allQuestions = await (await store.db()).getAllFromIndex('questions', 'user_id', user.user_id);
+    const questions = allQuestions.filter((q) => !q.synced);
+    const updates = allQuestions.filter((q) => q.update_pending);
+    if (!batch.length && (extrasSent || (!questions.length && !updates.length))) return totals;
+    extrasSent = true;
 
     // The consents these entries use that the server hasn't confirmed yet.
     const consentIds = new Set(batch.flatMap(({ wire }) => [
@@ -178,8 +188,6 @@ async function pushEntries(user) {
     ]));
     const consents = (await Promise.all([...consentIds].map((id) => store.getConsent(id))))
       .filter((c) => c && !c.synced);
-    const questions = (await (await store.db()).getAllFromIndex('questions', 'user_id', user.user_id))
-      .filter((q) => !q.synced);
 
     const res = await api('/sync', {
       method: 'POST',
@@ -192,6 +200,7 @@ async function pushEntries(user) {
           question_id: q.question_id, question_text: q.question_text, lang: q.lang || 'en',
           business_id: q.business_id ?? null, asked_at: q.asked_at,
         })),
+        question_updates: updates.map((q) => ({ question_id: q.question_id, helpful: q.helpful ?? null, seen: !!q.seen })),
       },
     });
 
@@ -204,6 +213,13 @@ async function pushEntries(user) {
       const q = await d.get('questions', id);
       if (q) await d.put('questions', { ...q, synced: true });
     }
+    for (const id of res.questions?.updated || []) {
+      const q = await d.get('questions', id);
+      if (q) await d.put('questions', { ...q, update_pending: false });
+    }
+    // Answers made during this sync (plan §7) arrive right away, so the
+    // Coach badge doesn't have to wait for the next bootstrap.
+    await applyAnswers(user, res.answers || []);
     const sentAt = new Map(batch.map((b) => [b.wire.entry_id, { updatedAt: b.updatedAt, hash: b.wire.payload_sha256 }]));
     for (const r of res.results || []) {
       totals[r.status] = (totals[r.status] || 0) + 1;

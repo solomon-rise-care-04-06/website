@@ -1,5 +1,5 @@
 // Screens other than the entry form (plan §4): sign in, set PIN, unlock,
-// switch user, home, entry detail, coach (placeholder until Phase 5), me.
+// switch user, home, entry detail, me. (The Coach is in coach.js.)
 import { h, render, field, showErrors, announce, formatDate, formatBytes, confirmDialog } from './ui.js';
 import * as store from './db.js';
 import { api } from './api.js';
@@ -311,18 +311,6 @@ export async function entryDetailScreen({ user, entryId }) {
       editable ? h('a', { class: 'srca-button', href: `#/entry/${e.entry_id}/edit` }, st === STATUS.rejected ? 'Fix and resubmit' : 'Edit') : null,
       !editable ? h('p', {}, e.sync_state === 'locked' ? 'Approved entries can’t be changed.' : 'A reviewer is comparing two versions of this entry. You can’t change it until they finish.') : null,
       h('a', { class: 'srca-button srca-button--secondary', href: '#/home' }, 'Back')));
-}
-
-// ---------------------------------------------------------------------------
-// Coach (Phase 5 builds the playbook + questions; this shows what's cached)
-// ---------------------------------------------------------------------------
-export async function coachScreen() {
-  const cards = (await store.getRef('cards')).filter((c) => c.is_active);
-  render(
-    h('h1', {}, 'Coach'),
-    cards.length
-      ? h('ul', {}, cards.map((c) => h('li', {}, c.texts?.en?.title || `Card ${c.card_id}`)))
-      : h('p', {}, 'The business playbook will appear here after the next sync once SRCA adds the cards.'));
 }
 
 // ---------------------------------------------------------------------------

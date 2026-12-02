@@ -19,7 +19,9 @@ export default defineConfig({
     // the pure ones (validate.js, pin.js) as-is.
 
     // Drivers are forced to their offline modes so a test can never touch S3
-    // or spend money on Bedrock, even if your .env says otherwise.
+    // or spend money on the Anthropic API, even if your .env says otherwise.
+    // ANTHROPIC_API_KEY is emptied too: dotenv never overrides a variable
+    // that's already set, so a real key in .env can't reach a test.
     //
     // DATABASE_URL is overwritten with the TEST database (or emptied). app.js
     // loads .env with dotenv, but dotenv never overrides a variable that's
@@ -31,6 +33,14 @@ export default defineConfig({
       UPLOAD_DIR: path.join(os.tmpdir(), 'srca-field-vitest-uploads'),
       AI_DRIVER: 'fake',
       AI_FAKE_FAIL: '',
+      ANTHROPIC_API_KEY: '',
+      // Same for the other AI settings, so a developer's .env (another model,
+      // other prices) can't change what the driver tests expect.
+      ANTHROPIC_MODEL: '',
+      ANTHROPIC_INFERENCE_GEO: '',
+      ANTHROPIC_EFFORT: '',
+      AI_PRICE_INPUT_PER_MTOK: '',
+      AI_PRICE_OUTPUT_PER_MTOK: '',
       // Turns on the verifyPasswordAndTotp stub (lib/auth.js) for tests only.
       FIELD_STUB_PASSWORD: 'test-only-password',
       // Fixed so test/helpers/staff-session.js can sign session cookies the

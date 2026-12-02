@@ -307,12 +307,13 @@ describeDb('POST /field/api/sync', () => {
     expect(await rowCount(`SELECT COUNT(*)::int AS n FROM field_entry WHERE entry_id = $1`, [e.entry_id])).toBe(0);
   });
 
-  it('coach questions are stored once and not answered yet', async () => {
+  it('coach questions are stored once (a re-send never changes the text) and answered in the same sync', async () => {
     const q = { question_id: uuid(), question_text: 'How do I price bread?', lang: 'en', business_id: ids.bakery, asked_at: '2026-11-20T01:00:00.000Z' };
     await sync(agent.token, { questions: [q] });
     await sync(agent.token, { questions: [{ ...q, question_text: 'changed' }] });
-    const rows = (await query(`SELECT question_text, answer_text, asked_by FROM coach_question WHERE question_id = $1`, [q.question_id])).rows;
-    expect(rows).toEqual([{ question_text: 'How do I price bread?', answer_text: null, asked_by: ids.agent_id }]);
+    const rows = (await query(`SELECT question_text, answer_text IS NOT NULL AS answered, asked_by FROM coach_question WHERE question_id = $1`, [q.question_id])).rows;
+    // Phase 5: the fake AI driver answers it inside /sync (test/coach.test.js covers the details).
+    expect(rows).toEqual([{ question_text: 'How do I price bread?', answered: true, asked_by: ids.agent_id }]);
   });
 
   it('runs the four entry alerts (and never stacks duplicates)', async () => {

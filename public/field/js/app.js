@@ -17,6 +17,7 @@ import { startIdleTimer } from './pin.js';
 import { syncNow, onSyncStatus, backoffDelay } from './sync-engine.js';
 import { entryForm } from './forms.js';
 import * as screens from './screens.js';
+import { coachScreen, updateCoachBadge } from './coach.js';
 
 const state = { user: null, unlocked: false, sync: { syncing: false, lastError: null } };
 const tabs = document.getElementById('tabs');
@@ -103,6 +104,7 @@ async function unlocked(user) {
   showTabs(true);
   if (!location.hash || location.hash === '#/') location.hash = '#/home';
   else route();
+  updateCoachBadge(user);
   runSync('open');
 }
 
@@ -156,7 +158,7 @@ async function route() {
     case 'entry':
       if (params[1] === 'edit') return entryForm({ user, entryId: params[0] });
       return screens.entryDetailScreen({ user, entryId: params[0] });
-    case 'coach': return screens.coachScreen({ user });
+    case 'coach': return coachScreen({ user });
     case 'me': return screens.meScreen({ user, onSwitch: pickUser, onSignOut: signOut });
     case 'home':
     default:
@@ -217,6 +219,7 @@ onSyncStatus((s) => {
   if (state.user) screens.refreshBanner(state.user, state.sync);
   if (s.state === 'done') {
     announce('Sync finished.');
+    updateCoachBadge(state.user);
     // Statuses may have changed; redraw Home or the open entry, but never
     // the form (it would lose what's being typed).
     const { name } = parseHash();
