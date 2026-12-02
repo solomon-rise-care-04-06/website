@@ -1,20 +1,23 @@
-<%- include('field/head') %>
+<%- include('field/shell-head') %>
 <%
   const e = entry;
   const yesNo = (b) => (b ? 'yes' : 'no');
   const fieldErr = (k) => errors[k] ? `err-${k}` : null;
 %>
-<main id="main" class="review-main">
-  <p><a class="srca-link" href="/admin/review?status=<%= e.review_status %>">Back to <%= e.review_status %> entries</a></p>
-  <h1><%= e.place %>: <%= entryTypes[e.entry_type] || e.entry_type %></h1>
+<main id="main" class="admin-main">
+  <section class="admin-welcome" aria-labelledby="page-title">
+    <p class="admin-eyebrow">Field review</p>
+    <h1 id="page-title" class="srca-heading--hunter"><%= e.place %>: <%= entryTypes[e.entry_type] || e.entry_type %></h1>
+    <p class="admin-intro"><a class="srca-link" href="/admin/review?status=<%= e.review_status %>">Back to <%= e.review_status %> entries</a></p>
+  </section>
 
   <% if (message) { %>
   <p class="srca-notice<%= message.type === 'error' ? ' srca-notice--error' : '' %>" role="<%= message.type === 'error' ? 'alert' : 'status' %>"><%= message.text %></p>
   <% } %>
 
-  <section class="review-section" aria-labelledby="h-entry">
-    <h2 id="h-entry" class="srca-h3">Entry</h2>
-    <dl class="review-facts">
+  <section class="admin-section" aria-labelledby="h-entry">
+    <div class="admin-section-heading"><h2 id="h-entry">Entry</h2></div>
+    <dl class="review-facts admin-card">
       <dt>Status</dt>
       <dd>
         <%= e.review_status %>
@@ -45,8 +48,8 @@
   </section>
 
   <% if (metrics) { %>
-  <section class="review-section" aria-labelledby="h-metrics">
-    <h2 id="h-metrics" class="srca-h3">Business numbers for <%= metrics.reporting_month %></h2>
+  <section class="admin-section" aria-labelledby="h-metrics">
+    <div class="admin-section-heading"><h2 id="h-metrics">Business numbers for <%= metrics.reporting_month %></h2></div>
     <div class="srca-table-wrap">
       <table class="srca-table">
         <caption>Amounts in Solomon Islands dollars (SBD).</caption>
@@ -66,16 +69,16 @@
   <% } %>
 
   <% if (story) { %>
-  <section class="review-section" aria-labelledby="h-story">
-    <h2 id="h-story" class="srca-h3">Story</h2>
+  <section class="admin-section" aria-labelledby="h-story">
+    <div class="admin-section-heading"><h2 id="h-story">Story</h2></div>
     <h3 lang="<%= story.language === 'pis' ? 'pis' : 'en' %>"><%= story.title %></h3>
     <p lang="<%= story.language === 'pis' ? 'pis' : 'en' %>"><%= story.body %></p>
     <p class="srca-small">Consent from: <%= story.consents.length ? story.consents.map((c) => c.person_name + (c.withdrawn_at ? ' (withdrawn)' : '')).join(', ') : 'nobody named' %></p>
   </section>
   <% } %>
 
-  <section class="review-section" aria-labelledby="h-photos">
-    <h2 id="h-photos" class="srca-h3">Photos (<%= photos.length %>)</h2>
+  <section class="admin-section" aria-labelledby="h-photos">
+    <div class="admin-section-heading"><h2 id="h-photos">Photos (<%= photos.length %>)</h2></div>
     <% if (!photos.length) { %><p>No photos.</p><% } else { %>
     <ul class="review-photos">
       <% photos.forEach((p, i) => { %>
@@ -116,10 +119,10 @@
   </section>
 
   <% if (people.length) { %>
-  <section class="review-section" aria-labelledby="h-people">
-    <h2 id="h-people" class="srca-h3">People and consent</h2>
+  <section class="admin-section" aria-labelledby="h-people">
+    <div class="admin-section-heading"><h2 id="h-people">People and consent</h2></div>
     <p class="srca-help">If someone no longer agrees to appear, withdraw their consent: every photo of them is removed and its files deleted, and stories naming them are withdrawn. You’ll be asked to confirm.</p>
-    <ul class="srca-list review-people">
+    <ul class="srca-list review-people admin-card">
       <% for (const c of people) { %>
       <li>
         <strong><%= c.person_name %></strong><% if (c.is_minor) { %> (minor, guardian: <%= c.guardian_name || 'missing' %>)<% } %>.
@@ -138,10 +141,10 @@
   <% if (!canWrite) { %>
   <p class="srca-notice">You have read-only access, so there are no review actions here.</p>
   <% } else if (e.review_status === 'pending') { %>
-  <section class="review-section" aria-labelledby="h-actions">
-    <h2 id="h-actions" class="srca-h3">Decision</h2>
+  <section class="admin-section" aria-labelledby="h-actions">
+    <div class="admin-section-heading"><h2 id="h-actions">Decision</h2></div>
     <div class="review-actions">
-      <form method="post" action="/admin/review/<%= e.entry_id %>/approve" aria-labelledby="h-approve">
+      <form class="admin-card" method="post" action="/admin/review/<%= e.entry_id %>/approve" aria-labelledby="h-approve">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <h3 id="h-approve">Approve</h3>
         <% if (e.has_open_conflict) { %>
@@ -154,7 +157,7 @@
         <button class="srca-button" type="submit"<% if (e.has_open_conflict) { %> disabled aria-describedby="approve-blocked"<% } %>>Approve</button>
       </form>
 
-      <form method="post" action="/admin/review/<%= e.entry_id %>/reject" aria-labelledby="h-reject">
+      <form class="admin-card" method="post" action="/admin/review/<%= e.entry_id %>/reject" aria-labelledby="h-reject">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <h3 id="h-reject">Send back</h3>
         <div class="srca-field">
@@ -170,10 +173,10 @@
     </div>
   </section>
 
-  <section class="review-section review-edit" aria-labelledby="h-edit">
-    <h2 id="h-edit" class="srca-h3">Correct this entry</h2>
+  <section class="admin-section" aria-labelledby="h-edit">
+    <div class="admin-section-heading"><h2 id="h-edit">Correct this entry</h2></div>
     <p class="srca-help">Saving makes a new version (now <%= e.version %>). If the agent edits the old version on their phone, it shows up in Conflicts instead of overwriting your fix.</p>
-    <form method="post" action="/admin/review/<%= e.entry_id %>/edit" novalidate>
+    <form class="admin-card" method="post" action="/admin/review/<%= e.entry_id %>/edit" novalidate>
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <input type="hidden" name="version" value="<%= form.version %>">
       <div class="review-edit-grid">
@@ -213,4 +216,4 @@
   </section>
   <% } %>
 </main>
-<%- include('field/foot') %>
+<%- include('field/shell-foot') %>

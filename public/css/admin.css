@@ -112,6 +112,14 @@ body:has(.admin-shell) .site-footer { margin: 0; border-top: 1px solid var(--bor
 .admin-audit-table { min-width: 52rem; }
 .admin-staff-email { color: var(--navy); font-size: var(--text-small); font-weight: var(--font-weight-body); }
 
+/* The navigation has its own full-width row under the brand and account at
+   every width (as below 58rem already), so all its links fit on one line at
+   desktop widths: with Field phones and Playbook (Michael's pages) it needs
+   about 920px, more than the space left between brand and account. */
+.admin-header { flex-wrap: wrap; row-gap: var(--space-3); }
+.admin-nav { order: 3; flex-basis: 100%; }
+.admin-account { margin-inline-start: auto; }
+
 @media (max-width: 58rem) {
   .admin-header { flex-wrap: wrap; gap: var(--space-3) var(--space-5); }
   .admin-nav { order: 3; flex-basis: 100%; }

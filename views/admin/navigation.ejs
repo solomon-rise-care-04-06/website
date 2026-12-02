@@ -3,6 +3,8 @@
   <% if (showFieldLinks) { %>
     <a href="/admin/review"<% if (activePage === 'review') { %> aria-current="page"<% } %>>Field review</a>
     <a href="/admin/conflicts"<% if (activePage === 'conflicts') { %> aria-current="page"<% } %>>Sync conflicts</a>
+    <% if (locals.navFieldDevices) { %><a href="/admin/field-devices"<% if (activePage === 'field-devices') { %> aria-current="page"<% } %>>Field phones</a><% } %>
+    <% if (locals.navPlaybook) { %><a href="/admin/playbook"<% if (activePage === 'playbook') { %> aria-current="page"<% } %>>Playbook</a><% } %>
     <a href="/admin/inquiries"<% if (activePage === 'inquiries') { %> aria-current="page"<% } %>>Contact inquiries</a>
   <% } %>
   <% if (canManageStaff) { %>

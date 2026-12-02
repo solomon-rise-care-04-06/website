@@ -1,21 +1,21 @@
-<%- include('field/head') %>
+<%- include('field/shell-head') %>
 <%
   const TYPES = { same_entry: 'Same entry, two versions', same_business_month: 'Same business and month' };
   const RESOLUTIONS = { kept_server: 'Kept left', kept_incoming: 'Kept right', merged: 'Merged' };
 %>
-<main id="main" class="review-main">
-  <h1>Sync conflicts</h1>
+<main id="main" class="admin-main">
+  <section class="admin-welcome" aria-labelledby="page-title">
+    <p class="admin-eyebrow">Field data</p>
+    <h1 id="page-title" class="srca-heading--hunter">Sync conflicts</h1>
+    <p class="admin-intro">When two copies of the same results arrive, nothing is overwritten. The copy already on the server stays in place, and neither entry can be approved, until someone here chooses what to keep.</p>
+  </section>
 
   <% if (flash) { %>
   <p class="srca-notice<%= flash.type === 'error' ? ' srca-notice--error' : '' %>" role="status"><%= flash.text %></p>
   <% } %>
 
-  <p>
-    When two copies of the same results arrive, nothing is overwritten. The copy already on the server stays in place,
-    and neither entry can be approved, until someone here chooses what to keep.
-  </p>
 
-  <h2 class="srca-h3" id="h-open">Open (<%= counts.open %>)</h2>
+  <div class="admin-section admin-section-heading"><h2 id="h-open">Open (<%= counts.open %>)</h2></div>
   <% if (!open.length) { %>
   <p>No open conflicts.</p>
   <% } else { %>
@@ -47,7 +47,7 @@
   </div>
   <% } %>
 
-  <h2 class="srca-h3" id="h-resolved">Recently resolved (<%= counts.resolved %>)</h2>
+  <div class="admin-section admin-section-heading"><h2 id="h-resolved">Recently resolved (<%= counts.resolved %>)</h2></div>
   <% if (!resolved.length) { %>
   <p>None yet.</p>
   <% } else { %>
@@ -78,4 +78,4 @@
   </div>
   <% } %>
 </main>
-<%- include('field/foot') %>
+<%- include('field/shell-foot') %>
