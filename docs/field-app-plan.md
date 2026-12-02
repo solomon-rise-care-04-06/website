@@ -69,7 +69,7 @@ coach question (queued) ──sync──▶   Anthropic API (inline) → coach_q
 - **Plain JavaScript, no framework, no build step (#17).** The field UI is a set of static files: `index.html`, CSS and ES modules. For Python people, it's like serving a static single-page app from Flask instead of rendering Jinja templates. Pages that work offline **can't be server-rendered**: the service worker has to cache them ahead of time. So `/field` uses static files. The two admin pages use EJS like the rest of `/admin`.
 - **`idb`** (about 1 KB) wraps IndexedDB, the phone's built-in database. Copy its ESM build into `public/field/vendor/idb.js` so no bundler is needed.
 - **Hash routing** (`#/home`, `#/new`, `#/entry/:id`, `#/coach`, `#/me`). There's one HTML file, so the cache stays simple.
-- **System fonts in the field app.** Downloading a web font costs data.
+- **One small web font in the field app.** Only `/fonts/NunitoSans-300-350.woff2` (31 KB, weights 300–350, `font-display: swap`), declared in `field.css`, preloaded, and precached by the service worker so it downloads once. Never the 113 KB weight-250 `.ttf`; `fonts.css` isn't loaded in the field app.
 - **Brand colors as CSS variables**, from `Brand-decisions.md`:
   - `--hunter: #215B33` for buttons, links and headings
   - `--navy: #102A43` for body text and button hover
@@ -79,11 +79,11 @@ coach question (queued) ──sync──▶   Anthropic API (inline) → coach_q
   - `--jasmine: #FFD374` as an accent, always with navy text
   - `--blue: #7AA9E2` as an occasional accent
 
-  Buttons are white text on hunter green, turning navy on hover or focus. The brand font is Nunito Sans, but the field app uses the phone's system font to save data. The logo, a compact icon version, goes in the manifest icons.
+  Buttons are white text on hunter green, turning navy on hover or focus. The brand font is Nunito Sans; the field app loads only its 31 KB woff2 (weights 300–350), so the logo text shows at 300 instead of the site's 250. The logo, a compact icon version, goes in the manifest icons.
 - **Shared stylesheet (Ash).** Ash owns the team's shared CSS so tables, buttons, forms and cards look the same everywhere. Agreed split:
   - `public/css/tokens.css`: CSS variables only (the colors above plus `--space-1…6`, `--radius`, `--focus-ring`), with no `@font-face`
   - `public/css/components.css`: shared components built only from those variables
-  - `fonts.css`: Nunito Sans, loaded by the public site and admin only
+  - `fonts.css`: Nunito Sans, loaded by the public site and admin only (the field app declares just the woff2 in `field.css`)
 
   The field app loads `tokens.css` and `components.css` plus its own `public/field/field.css` (48 px targets, bottom tab bar, phone layout), and the service worker precaches all three. The two admin pages use Ash's files unchanged. Until her files land, a temporary `tokens.css` with these variable names lets the field app be built; no colors or spacing are hard-coded anywhere.
 - **Server additions:** `@aws-sdk/client-s3`, `@aws-sdk/s3-presigned-post`, `@anthropic-ai/sdk`, `sharp`, and `zod` to check incoming sync payloads.
@@ -281,6 +281,7 @@ Step 2 is the whole contract with Heidi's AI features: Michael's code only adds 
 | Budget | Limit |
 |---|---|
 | Field app shell (HTML + CSS + JS + icons + manifest), first load, gzip | **≤ 150 KB** |
+| Web font: `NunitoSans-300-350.woff2`, precached once, counted in first load | 31 KB |
 | Bootstrap data (projects, businesses, 30 cards in 2 languages) | ≤ 100 KB |
 | First load total | well under 1 MB |
 | Main content readable on Slow 3G | < 5 s (Lighthouse) |

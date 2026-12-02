@@ -22,7 +22,8 @@ test('records all 4 entry types offline and keeps them after the app is closed',
     if (msg.type() === 'error') problems.push(`console: ${msg.text()}`);
   });
 
-  // No web fonts in the field app (plan §2): fail on any font request.
+  // One web font only (plan §6): the 31 KB Nunito Sans woff2. Fail on any
+  // other font request, above all the 113 KB .ttf.
   const fontRequests = [];
   page.on('request', (r) => { if (r.resourceType() === 'font' || r.url().includes('/fonts/')) fontRequests.push(r.url()); });
 
@@ -33,10 +34,10 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   await page.goto('/field/');
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   // Styles come from the shared tokens: a hunter-green button on cream,
-  // and the phone's system font (no web font in the field app).
+  // in Nunito Sans (the site's font) with the system font as fallback.
   await expect(page.getByRole('button', { name: 'Sign in' })).toHaveCSS('background-color', 'rgb(33, 91, 51)');
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(251, 250, 242)');
-  expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^system-ui/);
+  expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^"?Nunito Sans"?,/);
   await page.getByLabel('Email').fill('agent@example.org');
   await page.getByLabel('Password').fill('test-only-password');
   await page.getByLabel('6-digit code').fill('000000');
@@ -174,5 +175,8 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   await expect(page.getByText('People: Mere Tagini')).toBeVisible();
 
   expect(problems).toEqual([]);
-  expect(fontRequests).toEqual([]);
+  // The woff2 may be requested more than once (page, worker precache, and
+  // from the cache after the offline reload), but never any other font.
+  expect(fontRequests.length).toBeGreaterThan(0);
+  expect(fontRequests.filter((u) => !u.endsWith('/fonts/NunitoSans-300-350.woff2'))).toEqual([]);
 });

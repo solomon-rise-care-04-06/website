@@ -4,31 +4,51 @@
      /field/field.css     this file
    Rule for this file: colours and spacing come ONLY from tokens.css
    variables. components.css classes are opt-in (srca-*), so they don't
-   restyle this markup; fonts.css is deliberately NOT loaded (no web fonts). */
+   restyle this markup. Look: matches the public site (public-site.css,
+   views/public) without loading its stylesheets.
+
+   Font: ONE web font, Nunito Sans 300-350 as a 31 KB woff2, declared here
+   with font-display: swap (text shows at once in the system font, then
+   swaps). It's preloaded in index.html and precached by sw.js, so it
+   downloads once. fonts.css is NOT loaded: it also declares the 113 KB
+   weight-250 .ttf, which the field app must never fetch. The public logo's
+   weight 250 is therefore shown here at 300. */
+
+@font-face {
+  font-family: 'Nunito Sans';
+  src: url('/fonts/NunitoSans-300-350.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 300 350;
+  font-display: swap;
+}
+
+/* The hidden attribute always wins. Without this, a rule like
+   .badge { display: inline-block } shows a "hidden" element anyway (it
+   showed an empty Coach badge and an empty toast bar). */
+[hidden] { display: none !important; }
 
 :root {
   /* Field-only sizes, built from the spacing scale. */
   --tap: calc(var(--space-6) + var(--space-4));          /* 48px: every target (plan §4; WCAG 2.5.8 needs 24) */
   --tabs-h: calc(var(--space-6) * 2);                    /* 64px bottom tab bar */
+  --save-bar-h: calc(var(--tap) + var(--space-5));       /* 72px sticky Save bar on the entry form */
   /* Ash's functional tokens (tokens.css) for borders and errors; only the
      dialog backdrop is mixed here, from navy, so no new hex value appears. */
   --backdrop: color-mix(in srgb, var(--navy) 60%, transparent);
 
-  /* System fonts only: a web font costs data the agents pay for (plan §2).
-     Set on :root AND re-applied to form controls below, so a web font
-     declared in a shared stylesheet is never used here and never
-     downloaded (browsers only fetch a font a rule actually uses). */
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  /* Nunito Sans (the 31 KB woff2 above), system font until it arrives. */
+  font-family: var(--font-family);
+  font-weight: var(--font-weight-body);
   color: var(--navy);
   background: var(--cream);
 }
 
 * { box-sizing: border-box; }
 
-/* Keeps a focused field from scrolling under the fixed bottom tab bar or
-   the sticky top bar (WCAG 2.2 "Focus Not Obscured", 2.4.11). */
+/* Keeps a focused field from scrolling under the fixed bottom tab bar, the
+   sticky Save bar or the sticky top bar (WCAG 2.2 "Focus Not Obscured", 2.4.11). */
 html {
-  scroll-padding-bottom: calc(var(--tabs-h) + var(--space-5));
+  scroll-padding-bottom: calc(var(--tabs-h) + var(--save-bar-h) + var(--space-4));
   scroll-padding-top: calc(var(--tap) + var(--space-4));
 }
 
@@ -41,7 +61,9 @@ main {
 }
 main:focus { outline: none; }
 
-h1, h2, h3 { font-family: inherit; color: var(--hunter); line-height: 1.25; margin: var(--space-5) 0 var(--space-2); }
+/* Headings: the site's light heading weight. Hunter on cream is 7.6:1. */
+h1, h2, h3 { font-family: inherit; font-weight: var(--font-weight-heading); color: var(--hunter); line-height: var(--leading-heading); margin: var(--space-5) 0 var(--space-2); }
+h1 { font-weight: var(--font-weight-body); }
 h1 { font-size: 1.5rem; }
 h2 { font-size: 1.25rem; }
 h3 { font-size: 1.0625rem; }
@@ -58,24 +80,39 @@ p { margin: var(--space-2) 0; }
 .skip-link { position: absolute; left: -999px; top: 0; }
 .skip-link:focus { left: var(--space-2); top: var(--space-2); z-index: 50; background: var(--white); padding: var(--space-3); }
 
-/* ---------- top bar ---------- */
+/* ---------- top bar: the public site's .header-logo, phone-sized ---------- */
 .topbar {
   position: sticky; top: 0; z-index: 10;
-  display: flex; justify-content: space-between; align-items: center;
-  padding: var(--space-2) var(--space-4); min-height: var(--tap);
-  background: var(--hunter); color: var(--white);
+  display: flex; justify-content: space-between; align-items: center; gap: var(--space-3);
+  padding: var(--space-2) var(--space-4); min-height: calc(var(--tap) + var(--space-3));
+  background: var(--cream); color: var(--navy);
+  border-block-end: 1px solid var(--border-subtle);
 }
-.brand { font-weight: 700; }
-.net { font-size: 0.9375rem; }
+.brand {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  min-inline-size: 0; color: var(--navy);
+  font-size: 1.125rem; font-weight: var(--font-weight-heading); line-height: 1;
+}
+.brand img { display: block; inline-size: var(--space-7); block-size: auto; flex: none; }
+/* The sage divider line between the symbol and the name, as on the site. */
+.brand span { padding-inline-start: var(--space-3); border-inline-start: 1px solid var(--sage); white-space: nowrap; }
+.net { flex: none; font-size: var(--text-small); }
 
 /* ---------- phone overrides on Ash's shared components ----------
    Base looks come from components.css (srca-button, srca-control,
    srca-label, srca-help, srca-error, srca-card, srca-badge). Only what a
    phone in the field needs differently is here. */
 
-/* Buttons: 48px targets, and navy on keyboard focus as well as hover
-   (plan §2; Ash's shared button only changes on hover). */
-.srca-button { min-block-size: var(--tap); min-inline-size: var(--tap); gap: var(--space-2); font-weight: 600; }
+/* Buttons: the public site's .button (hunter, white, uppercase, 0.1em
+   letter-spacing, var(--radius), navy on hover; secondary is Ash's outline
+   version), with 48px targets and navy on keyboard focus as well as hover
+   (plan §2; Ash's shared button only changes on hover). White on hunter is
+   7.9:1, white on navy 14:1. */
+.srca-button {
+  min-block-size: var(--tap); min-inline-size: var(--tap); gap: var(--space-2);
+  border-radius: var(--radius); font-weight: var(--font-weight-body);
+  text-transform: uppercase; letter-spacing: 0.1em;
+}
 .srca-button:focus-visible:not(:disabled) { background: var(--navy); color: var(--white); box-shadow: none; }
 a.srca-button { text-decoration: none; }
 /* Text-style button (e.g. "Remove photo 1"): looks like a link, still 48px tall. */
@@ -83,16 +120,18 @@ button.link {
   background: none; border: none; padding: var(--space-2) var(--space-1);
   min-block-size: var(--tap); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer;
 }
-.big { inline-size: 100%; min-block-size: var(--tabs-h); font-size: 1.25rem; }
+.big { inline-size: 100%; min-block-size: var(--tabs-h); font-size: 1.125rem; }
 .row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; margin: var(--space-3) 0; }
 .stack > * + * { margin-top: var(--space-3); }
 
-/* Forms: 48px controls (Ash's are 44px), bold labels for outdoor glare,
-   and errors that also carry an icon so they never rely on colour alone. */
+/* Forms: navy labels kept heavier for outdoor glare (the woff2 stops at
+   350, so the browser emboldens it), small help text, 48px controls (Ash's
+   are 44px) with the field radius, and errors that also carry an icon so
+   they never rely on colour alone. */
 .srca-field { margin-block: var(--space-4); gap: var(--space-1); }
-.srca-label, legend { display: block; font-weight: 600; }
-.srca-help { display: block; }
-.srca-control { min-block-size: var(--tap); border-width: 2px; }
+.srca-label, legend { display: block; color: var(--navy); font-weight: 600; }
+.srca-help { display: block; font-size: var(--text-small); }
+.srca-control { min-block-size: var(--tap); border: 2px solid var(--border-control); border-radius: var(--radius-field); }
 .srca-control[aria-invalid=true] { border-width: 3px; }
 fieldset { border: 2px solid var(--border-control); border-radius: var(--radius); padding: var(--space-3) var(--space-4); margin: var(--space-4) 0; }
 .choice { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap); font-weight: 400; }
@@ -115,6 +154,23 @@ fieldset { border: 2px solid var(--border-control); border-radius: var(--radius)
 .types input:checked + span::before { content: "✓ "; }
 .types label:has(input:checked) { background: var(--hunter); color: var(--white); }
 .types label:has(input:focus-visible) { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+
+/* ---------- entry form cards + sticky Save bar ---------- */
+.form-card {
+  margin: var(--space-4) 0; padding: var(--space-2) var(--space-4) var(--space-3);
+  background: var(--white); border: 1px solid var(--border-subtle); border-radius: var(--radius-card);
+}
+.form-card > h2 { margin-block: var(--space-3) var(--space-2); }
+.form-card .srca-field:last-child { margin-block-end: var(--space-2); }
+.filter-status:empty { display: none; }
+.filter-status { display: grid; gap: var(--space-2); justify-items: start; margin-block-end: var(--space-3); }
+/* Stays just above the fixed tab bar while the form scrolls. */
+.save-bar {
+  position: sticky; bottom: var(--tabs-h); z-index: 5;
+  margin: var(--space-4) calc(var(--space-4) * -1) 0; padding: var(--space-3) var(--space-4);
+  background: var(--cream); border-block-start: 1px solid var(--border-subtle);
+}
+.save-bar .big { min-block-size: var(--tap); }
 
 /* ---------- cards, banners, pills ---------- */
 .srca-card { padding: var(--space-3) var(--space-4); margin: var(--space-3) 0; }

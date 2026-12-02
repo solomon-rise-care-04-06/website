@@ -9,8 +9,10 @@
   <link rel="manifest" href="/field/manifest.webmanifest">
   <link rel="icon" href="/field/icons/icon-192.png">
   <link rel="apple-touch-icon" href="/field/icons/icon-192.png">
-  <!-- Shared tokens + components (Ash), then field-only rules. No web
-       fonts: the field app uses the phone's system font to save data. -->
+  <!-- Shared tokens + components (Ash), then field-only rules. field.css
+       declares the one web font (31 KB woff2); fonts.css is not loaded, so
+       the 113 KB .ttf is never fetched. Preloaded so text doesn't reflow. -->
+  <link rel="preload" href="/fonts/NunitoSans-300-350.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/components.css">
   <link rel="stylesheet" href="/field/field.css">
@@ -21,8 +23,13 @@
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
 
+  <!-- Same look as the public site's header (.header-logo): the SRCA
+       symbol, a sage divider, the name in navy on cream. -->
   <header class="topbar">
-    <span class="brand">SRCA Field</span>
+    <span class="brand">
+      <img src="/brand/03-symbol-only.svg" alt="" width="900" height="810">
+      <span>Solomon Rise &amp; Care</span>
+    </span>
     <!-- Online/offline shown as words, never colour alone. -->
     <span id="net" class="net" aria-hidden="true"></span>
   </header>

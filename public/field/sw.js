@@ -17,7 +17,7 @@
 import { syncNow } from './js/sync-engine.js';
 import * as store from './js/db.js';
 
-const CACHE_VERSION = 'srca-field-v10';
+const CACHE_VERSION = 'srca-field-v11';
 
 const SHELL = [
   '/field/',
@@ -26,6 +26,11 @@ const SHELL = [
   '/css/tokens.css',
   '/css/components.css',
   '/field/field.css',
+  // The ONE web font (31 KB woff2, weights 300-350) and the brand symbol,
+  // both outside /field/. Precached so they download once, on install.
+  // Never the 113 KB NunitoSans-250.ttf.
+  '/fonts/NunitoSans-300-350.woff2',
+  '/brand/03-symbol-only.svg',
   '/field/manifest.webmanifest',
   '/field/icons/icon-192.png',
   '/field/icons/icon-512.png',
@@ -41,6 +46,7 @@ const SHELL = [
   '/field/js/forms.js',
   '/field/js/gps.js',
   '/field/js/photo.js',
+  '/field/js/place-filter.js',
   '/field/js/pin.js',
   '/field/js/router.js',
   '/field/js/screens.js',
