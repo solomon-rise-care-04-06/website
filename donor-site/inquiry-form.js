@@ -22,13 +22,19 @@ const supportTypes = {
   expertise: 'Expertise', in_kind: 'In-kind support',
 };
 
+// Build the country list from the runtime's region names. Intl still names
+// retired codes (DY = Benin, UK = United Kingdom, ...), which showed up as
+// duplicates, so keep only codes that are already canonical. Also drop
+// groupings and placeholders that aren't countries.
 const regionNames = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
+const notCountries = new Set(['EU', 'EZ', 'UN', 'QO', 'XA', 'XB', 'ZZ']);
+const isCanonical = code => Intl.getCanonicalLocales(`und-${code}`)[0] === `und-${code}`;
 const countries = [];
 for (let a = 65; a <= 90; a++) {
   for (let b = 65; b <= 90; b++) {
     const code = String.fromCharCode(a, b);
     const name = regionNames.of(code);
-    if (name && code !== 'ZZ') countries.push([code, name]);
+    if (name && !notCountries.has(code) && isCanonical(code)) countries.push([code, name]);
   }
 }
 countries.sort((a, b) => a[1].localeCompare(b[1]));
@@ -36,6 +42,18 @@ const countryCodes = new Set(countries.map(([code]) => code));
 
 const textValue = (value, max = 5000) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 const choices = value => [...new Set((Array.isArray(value) ? value : [value]).filter(item => typeof item === 'string'))];
+
+// Human-readable labels for staff emails (codes are what the database stores).
+export function inquiryLabels(values) {
+  const country = countries.find(([code]) => code === values.country);
+  return {
+    inquiryType: inquiryTypes[values.inquiryType] ?? values.inquiryType,
+    country: country ? country[1] : values.country,
+    pillars: values.pillar.map((value) => pillars[value] ?? value),
+    support: values.support.map((value) => supportTypes[value] ?? value),
+    givingRange: values.giving_range ? givingRanges[values.giving_range] ?? values.giving_range : '',
+  };
+}
 
 export function validateInquiry(body) {
   const errors = [];
@@ -105,7 +123,7 @@ export function renderContact(content, { values = {}, errors = [], sent = false,
       errors.map(error => `<li>${escapeHtml(error)}</li>`).join('')
     }</ul></div>`;
   } else if (!available) {
-    inquiryStatus = '<p>Online inquiries are temporarily unavailable. Please contact the Honiara office using the details above.</p>';
+    inquiryStatus = '<p>Online inquiries are temporarily unavailable. Please contact the Honiara office using the details below.</p>';
   }
   const markup = {
     inquiryStatus,

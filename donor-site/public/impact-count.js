@@ -1,8 +1,9 @@
-// Animate existing dated results on page load; the animation does not fetch data.
+// Animate results already rendered by the server.
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-if (!reduceMotion.matches) {
+if (!reduceMotion.matches && 'IntersectionObserver' in window) {
   const formatter = new Intl.NumberFormat('en-US');
-  document.querySelectorAll('.pillar-results .impact-metrics dd').forEach(number => {
+
+  function animateNumber(number) {
     const finalText = number.textContent.trim();
     const value = Number(finalText.replaceAll(',', ''));
     if (!Number.isFinite(value) || value <= 0) return;
@@ -22,5 +23,15 @@ if (!reduceMotion.matches) {
       if (progress < 1) requestAnimationFrame(count);
     }
     requestAnimationFrame(count);
-  });
+  }
+
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting || entry.intersectionRatio < 0.5) continue;
+      observer.unobserve(entry.target);
+      animateNumber(entry.target);
+    }
+  }, { threshold: 0.5 });
+
+  document.querySelectorAll('.pillar-metrics dd').forEach(number => observer.observe(number));
 }

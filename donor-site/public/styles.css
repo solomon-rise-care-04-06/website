@@ -314,12 +314,11 @@ body {
 }
 
 .page-content p + h3,
-.page-content .page-link + h3 {
+.page-content :is(.page-link, .contact-action) + h3 {
   margin-block-start: 1.5rem;
 }
 
-.work-intro,
-.accountability-intro {
+.work-intro {
   padding-block: clamp(3rem, 8vw, 7rem);
 }
 
@@ -508,10 +507,6 @@ body {
   text-underline-offset: 0.2em;
 }
 
-.work-intro.pillar-intro {
-  padding-block: clamp(2rem, 5vw, 4rem);
-}
-
 .content-section {
   scroll-margin-block-start: 7.4rem;
   padding-block: var(--section-spacing);
@@ -536,10 +531,6 @@ body {
 .home-impact {
   padding-block: var(--space-4);
   border-block: 1.5px solid var(--border-subtle);
-}
-
-.home-focus {
-  border-block-start: 0;
 }
 
 .home-impact .impact-metrics {
@@ -590,11 +581,121 @@ body {
   text-decoration: underline;
 }
 
+.accountability-intro {
+  padding-block: clamp(var(--space-5), 4vw, var(--space-7)) var(--space-5);
+}
+
+.page-content .accountability-intro h1 {
+  margin-block-end: 0;
+  font-size: var(--text-h2);
+}
+
+.page-content :is(.accountability-details, .accountability-allocation) h2 {
+  font-size: var(--text-h3);
+}
+
+.accountability-allocation {
+  --allocation-label-width: clamp(8rem, 16vw, 11rem);
+  --allocation-value-width: clamp(8rem, 15vw, 10rem);
+  --allocation-column-gap: var(--space-4);
+}
+
+.accountability-allocation {
+  margin: 0 0 var(--space-6);
+  padding: clamp(var(--space-4), 3vw, var(--space-6));
+}
+
+.accountability-allocation figcaption h2 {
+  margin-block-end: var(--space-1);
+}
+
+.allocation-period,
+.allocation-source {
+  color: var(--placeholder-text);
+  font-size: var(--text-small);
+}
+
+.allocation-breakdown {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--text-small);
+}
+
+.allocation-row,
+.allocation-row dd {
+  display: grid;
+  align-items: center;
+  gap: var(--space-1) var(--allocation-column-gap);
+}
+
+.allocation-row {
+  grid-template-columns: var(--allocation-label-width) minmax(0, 1fr);
+}
+
+.allocation-row dt { font-weight: 650; }
+
+.allocation-row dd {
+  grid-template-columns: minmax(0, 1fr) var(--allocation-value-width);
+  margin: 0;
+}
+
+.allocation-track,
+.allocation-fill {
+  block-size: var(--space-4);
+  border-radius: var(--radius);
+}
+
+.allocation-track {
+  background: color-mix(in srgb, var(--border-subtle) 60%, var(--white));
+  overflow: hidden;
+}
+
+.allocation-fill { display: block; }
+.allocation-color-jasmine { background: var(--jasmine); }
+.allocation-color-sage { background: var(--sage); }
+.allocation-color-hunter { background: var(--hunter); }
+.allocation-color-navy { background: var(--navy); }
+.allocation-color-slate { background: var(--placeholder-text); }
+
+.allocation-value {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  column-gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.allocation-value > span { color: var(--placeholder-text); }
+
+.allocation-scale {
+  display: flex;
+  justify-content: space-between;
+  margin-block-end: var(--space-4);
+  margin-inline: calc(var(--allocation-label-width) + var(--allocation-column-gap))
+    calc(var(--allocation-value-width) + var(--allocation-column-gap));
+  color: var(--placeholder-text);
+  font-size: var(--text-small);
+}
+
+@media (max-width: 40rem) {
+  .accountability-allocation { --allocation-column-gap: var(--space-2); }
+  .allocation-row { grid-template-columns: minmax(0, 1fr); }
+  .allocation-scale { margin-inline-start: 0; }
+}
+
 .accountability-details {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: clamp(1.5rem, 5vw, 4.5rem);
 }
+
+.accountability-details > .content-section {
+  border-block-start: 0;
+  padding-block: 0 var(--space-6);
+}
+
+.accountability-action { margin-block-start: var(--space-5); }
 
 .funding-areas {
   margin-block: 1rem 0;
@@ -726,131 +827,110 @@ body {
 
 /* Match the About introduction to the founders section's heading scale. */
 .page-content .about-team-layout h1 { font-size: var(--text-h2); }
-.page-content .about-team-layout h2 { font-size: var(--text-h3); }
+.page-content :is(.about-team-layout, .pillar-opening) h2 { font-size: var(--text-h3); }
 .page-content .about-team-layout p + h2 { margin-block-start: var(--space-5); }
 
 .page-content .about-contact-button { margin-block-start: var(--space-6); }
 
-/* Focus-area results: a full-width banner, with the date below. */
-.pillar-results { padding: 0; background: transparent; border: 0; }
-.pillar-results h2 { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-.pillar-results .impact-metrics {
-  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5) var(--space-8);
-  margin: 0; padding: var(--space-5) var(--space-6);
-  background: var(--sage); color: var(--table-heading-text); border-radius: var(--radius-panel);
+.pillar-opening {
+  padding-block: var(--space-6);
+  border-block-start: 0;
 }
-.pillar-results .impact-metrics > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
-.pillar-results .impact-metrics dd { order: -1; margin: 0; color: var(--table-heading-text); font-size: var(--text-h2); font-weight: var(--font-weight-heading); line-height: 1.15; font-variant-numeric: tabular-nums; }
-.pillar-results .impact-metrics dt { color: var(--table-heading-text); }
-.pillar-results > p { margin-block: var(--space-2) 0; color: var(--table-heading-text); font-size: var(--text-small); }
-.education-support { margin-block-start: var(--space-6); border-block-start: 0; padding-block-start: var(--space-6); }
+.pillar-opening p { text-wrap: pretty; }
+.pillar-stats { scroll-margin-block-start: 7.4rem; }
 
-/* The results banner leads the education page. */
-.page-content:has(> .pillar-results:first-child) { padding-block-start: var(--space-8); }
-
-/* Center the focus-area result and keep its date close to the content below. */
-.pillar-results .impact-metrics { justify-content: center; text-align: center; }
-.pillar-results .impact-metrics > div { justify-content: center; }
-.pillar-results > p { margin-inline-start: auto; text-align: right; }
-.education-support { margin-block-start: var(--space-4); padding-block-start: var(--space-4); }
-
-/* Keep the result date in the banner, separated by a subtle vertical rule. */
-.pillar-results {
-  display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
-  gap: var(--space-4) var(--space-6); padding: var(--space-5) var(--space-6);
-  background: var(--sage); border-radius: var(--radius-panel);
-}
-.pillar-results .impact-metrics { padding: 0; background: transparent; }
-.pillar-results > p {
-  flex: 0 0 auto; margin: 0; padding-inline-start: var(--space-5);
-  border-inline-start: 1px solid var(--table-heading-text); color: var(--table-heading-text); text-align: left;
-}
-@media (max-width: 40rem) {
-  .pillar-results { gap: var(--space-3); }
-  .pillar-results > p { padding-inline-start: 0; border-inline-start: 0; text-align: center; }
-}
-
-/* Align the result label and date on the same center line. */
-.pillar-results .impact-metrics > div { align-items: center; }
-.pillar-results .impact-metrics dt,
-.pillar-results > p { font-size: var(--text-body); line-height: 1.4; }
-.pillar-results > p { display: flex; align-items: center; align-self: center; }
-
-/* Use one text size throughout the banner and preserve normal date spacing. */
-.pillar-results .impact-metrics dd,
-.pillar-results .impact-metrics dt,
-.pillar-results > p { font-size: var(--text-body); font-weight: var(--font-weight-body); line-height: 1.4; }
-.pillar-results > p { display: block; }
-
-.pillar-results .impact-metrics dd { font-variant-numeric: normal; }
-
-/* Larger matching banner text with less padding to keep its height steady. */
-.pillar-results { padding-block: 1.375rem; }
-.pillar-results .impact-metrics dd,
-.pillar-results .impact-metrics dt,
-.pillar-results > p { font-size: clamp(1.125rem, 1.7vw, 1.5rem); line-height: 1.2; }
-
-/* Keep Basic Needs photos with their related text, on the left on wide screens. */
 .basic-needs-section { padding-block: var(--space-6); }
+.water-crew-photo,
+.food-support-photo {
+  aspect-ratio: var(--card-image-ratio);
+  object-fit: cover;
+}
+.water-crew-photo { object-position: center 52%; }
+.food-support-photo { object-position: center 73%; }
+.story-photo-grid.repair-comparison {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-block-start: 0;
+}
+.repair-comparison figcaption,
+.basic-needs-section .founders-layout p { text-wrap: pretty; }
 .basic-needs-photos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 .basic-needs-photos figure { margin: 0; }
 .basic-needs-photos figcaption { margin-block-start: var(--space-2); font-size: var(--text-small); }
 
-/* Basic Needs: one tile for each result, with a shared date underneath. */
-.basic-needs-results { display: block; padding: 0; background: transparent; }
-.basic-needs-results .impact-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
-.basic-needs-results .impact-metrics > div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); padding: var(--space-5); min-height: 10rem; background: var(--sage); border-radius: var(--radius-panel); }
-.basic-needs-results > p { margin-block-start: var(--space-2); padding: 0; border: 0; color: var(--navy); text-align: right; }
-@media (max-width: 40rem) { .basic-needs-results .impact-metrics { grid-template-columns: 1fr; } .basic-needs-results .impact-metrics > div { min-height: 0; } }
-
-/* Compact result cards, using the approved white card and navy body style. */
-.basic-needs-results .impact-metrics {
+.pillar-metrics {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 15rem));
-  justify-content: center;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
+  margin: var(--space-5) 0 0;
+}
+
+.pillar-metrics > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.pillar-metrics > div:only-child { grid-column: 1 / -1; }
+
+.pillar-metrics dt {
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+.pillar-metrics dd {
+  order: -1;
   margin: 0;
-}
-.basic-needs-results .impact-metrics > div {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: var(--space-2); aspect-ratio: 1 / 1; min-height: 0;
-  padding: var(--space-4); border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-card); background: var(--white); text-align: center;
-}
-.basic-needs-results .impact-metrics dt { color: var(--navy); font-size: var(--text-body); line-height: 1.4; }
-.basic-needs-results .impact-metrics dd {
-  order: -1; margin: 0; color: var(--hunter); font-size: var(--text-h2);
-  font-weight: var(--font-weight-heading); line-height: 1.15;
-}
-@media (max-width: 40rem) {
-    .basic-needs-results .impact-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-width: 24rem) {
-    .basic-needs-results .impact-metrics { grid-template-columns: minmax(0, 15rem); }
+  color: var(--hunter);
+  font-size: var(--text-h1);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-heading);
 }
 
-/* Result-card contents follow the brand's left-aligned card treatment. */
-.basic-needs-results .impact-metrics > div {
-  align-items: flex-start; justify-content: flex-start; text-align: left;
+@media (width > 36rem) {
+  .pillar-metrics > div:nth-child(even) {
+    padding-inline-start: var(--space-4);
+    border-inline-start: 1px solid var(--jasmine);
+  }
 }
 
-/* The snapshot date is supporting information, not a result. */
-.basic-needs-results > p { font-size: var(--text-small); line-height: 1.4; }
+@media (max-width: 36rem) {
+  .pillar-metrics { grid-template-columns: minmax(0, 1fr); }
+  .pillar-metrics > div + div {
+    padding-block-start: var(--space-3);
+    border-block-start: 1px solid var(--jasmine);
+  }
+}
 
-/* Keep the results and date together as a compact, left-aligned group. */
-.basic-needs-results .impact-metrics {
-  grid-template-columns: repeat(3, minmax(0, 13rem));
-  justify-content: start;
+.page-content .pillar-stats > p {
+  margin-block-start: var(--space-2);
+  font-size: var(--text-small);
 }
-.basic-needs-results > p { margin: var(--space-2) 0 0; text-align: left; }
-.work-intro.pillar-intro:has(+ .basic-needs-results) { padding-block-end: var(--space-5); }
-.basic-needs-results + .basic-needs-section { margin-block-start: var(--space-5); }
-@media (max-width: 40rem) {
-  .basic-needs-results .impact-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.business-profiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-4);
+  margin-block-start: var(--space-4);
 }
-@media (max-width: 24rem) {
-  .basic-needs-results .impact-metrics { grid-template-columns: minmax(0, 13rem); }
+
+.business-profile dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-block: var(--space-4);
 }
+
+.business-profile dt,
+.business-report-month { color: var(--placeholder-text); font-size: var(--text-small); }
+.business-profile dd { margin: 0; }
+.business-progress { padding-block-start: var(--space-3); border-block-start: 1px solid var(--border-subtle); }
+.business-progress progress {
+  display: block;
+  inline-size: 100%;
+  margin-block: var(--space-2);
+  accent-color: var(--hunter);
+}
+.page-content .business-report-month { margin-block-start: var(--space-3); }
 
 /* Let each before-and-after image use the full photo column. */
 .basic-needs-photos { grid-template-columns: 1fr; gap: var(--space-4); }
@@ -944,10 +1024,44 @@ body {
   .home-focus .pillar-card { aspect-ratio: auto; }
 }
 
-/* Let the pillar cards fill the page width against a full-bleed green section. */
-.home-focus { position: relative; isolation: isolate; padding-block: var(--space-8); }
-.home-focus::before { content: ''; position: absolute; inset-block: 0; left: 50%; width: 100vw; transform: translateX(-50%); background: var(--hunter); z-index: -1; }
-.page-content .home-focus > h2 { color: var(--white); }
+/* Extend the banner background to the viewport edges while keeping the site gutters. */
+.dark-banner {
+  --banner-background: var(--hunter);
+  position: relative;
+  isolation: isolate;
+  padding-block: var(--space-8);
+  border-block-start: 0;
+}
+
+.dark-banner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--banner-background);
+  box-shadow: 0 0 0 100vmax var(--banner-background);
+  clip-path: inset(0 -100vmax);
+}
+
+.page-content .dark-banner > h2 { color: var(--white); }
+.dark-banner .srca-button--secondary {
+  color: var(--white);
+  box-shadow: inset 0 0 0 2px var(--white);
+}
+.dark-banner .srca-button--secondary:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--white);
+  color: var(--banner-background);
+  box-shadow: none;
+}
+.dark-banner .srca-button--secondary:focus-visible { outline-color: var(--jasmine); }
+
+.accountability-governance {
+  --banner-background: var(--navy);
+  color: var(--white);
+}
+
+.page-content .accountability-governance > h2 { font-size: var(--text-h2); }
+
 .home-focus .pillar-grid { max-width: none; }
 .home-focus .pillar-card img[src$="job-creation-team.webp"] { object-position: center 38%; }
 
@@ -975,14 +1089,21 @@ body {
 .about-values-list li { padding: 0; }
 .page-content :is(.home-who, .about-team-layout) .about-contact-button { margin-block-start: var(--space-5); }
 
-.impact-map-intro {
-  max-inline-size: 76ch;
+.impact-map-intro,
+.pillar-intro,
+.news-intro {
   padding-block: clamp(var(--space-5), 3vw, var(--space-7)) var(--space-5);
 }
 
-.page-content .impact-map-intro h1 {
+.page-content :is(.impact-map-intro, .pillar-intro, .news-intro) h1 {
   font-size: var(--text-h2);
 }
+
+.pillar-intro p,
+.news-intro p { text-wrap: pretty; }
+
+.news-archive { padding-block-start: var(--space-5); }
+.page-content .news-archive h2 { font-size: var(--text-h3); }
 
 .page-content .impact-map-heading,
 .impact-map-list li h3,
@@ -998,10 +1119,34 @@ body {
 }
 
 .impact-map-filter {
-  flex: none;
-  gap: var(--space-1);
-  margin: 0;
+  margin-block-end: var(--space-4);
   font-size: var(--text-small);
+}
+
+.impact-map-filter-buttons {
+  display: flex;
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
+  overflow-x: auto;
+}
+
+.impact-map-filter-buttons .srca-button {
+  flex: none;
+  min-block-size: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-small);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.impact-map-filter-buttons .srca-button[aria-pressed="true"] {
+  background: var(--hunter);
+  color: var(--white);
+}
+
+.impact-map-filter-buttons .srca-button:focus-visible { outline-offset: -4px; }
+.impact-map-filter-buttons .srca-button:is(:hover, [aria-pressed="true"]):focus-visible {
+  outline-color: var(--jasmine);
 }
 
 .impact-map-list li p {
@@ -1020,7 +1165,6 @@ body {
 .impact-map-sidebar {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
   min-inline-size: 0;
 }
 
@@ -1194,6 +1338,15 @@ body {
 }
 
 @media (min-width: 52rem) {
+  .impact-map-filter {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-3);
+  }
+
+  .impact-map-filter-buttons { margin-block-start: 0; }
+
   .impact-map-layout:has([data-map-ready]) {
     grid-template-columns: minmax(0, 2fr) minmax(17rem, 1fr);
   }
@@ -1228,7 +1381,40 @@ body {
 }
 
 .work-intro.contact-intro { padding-block: clamp(2rem, 4vw, 3rem) var(--space-4); }
-.contact-intro + #inquiry { padding-block-start: var(--space-5); }
+.contact-portrait {
+  aspect-ratio: 1;
+  object-fit: cover;
+  object-position: center 35%;
+}
+
+.contact-partnerships p { text-wrap: pretty; }
+
+#inquiry { padding-block-start: var(--space-5); }
+
+@media (max-width: 47.999rem) {
+  .contact-portrait { order: 1; }
+}
+
+@media (max-width: 40rem) {
+  #inquiry { scroll-margin-block-start: 10rem; }
+}
+
+.contact-action {
+  max-inline-size: 100%;
+  margin-block-start: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.contact-office {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+.contact-office address {
+  margin-block-start: var(--space-4);
+  font-style: normal;
+}
+
 .home-office-address { font-style: normal; }
 .home-office-contacts { margin-block: var(--space-3) 0; padding: 0; list-style: none; }
 .home-office-contacts li + li { margin-block-start: var(--space-1); }

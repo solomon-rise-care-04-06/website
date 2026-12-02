@@ -36,6 +36,18 @@ Public projects and businesses with coordinates get their own pins on page
 refresh. Businesses with a saved province can also appear on the map. Public
 records without a mapped location remain in the location list.
 
+Job Creation uses `business` and `v_business_progress` to show public
+operating businesses and metrics from their latest approved report. Grant the
+donor site's read-only login access to the queried columns in both.
+
+The Accountability chart defaults to labeled example figures. Use
+`ACCOUNTABILITY_ALLOCATIONS=preview` to preview seeded database figures with the
+example label. After verifying the real report and fiscal-year totals, set the
+mode to `published` in Beanstalk. The chart then uses the latest published public
+report with allocations. The read-only login needs access to the queried
+columns in `fund_allocation`, `governance_document`, and `pillar`. The labeled
+example remains available if the report has no data or the database query fails.
+
 ## Contact inquiries
 
 Set `INQUIRY_DATABASE_URL` to a write-enabled PostgreSQL login. The donor app
@@ -52,7 +64,11 @@ It also needs read access to `pillar` and `support_type`, and insert and
 sequence access for the contact history trigger.
 
 For real receipts, configure `AWS_REGION`, `INQUIRY_FROM_EMAIL` and optionally
-`INQUIRY_REPLY_TO_EMAIL`. The Beanstalk instance role needs `ses:SendEmail`
+`INQUIRY_REPLY_TO_EMAIL`. Set `INQUIRY_STAFF_EMAIL` (production:
+`staff@solomonrisecare.com`, which forwards to the team) to also email staff a
+notification for each new inquiry; its Reply-To is the submitter, so staff can
+answer from their inbox. Both emails are logged in `email_log` (`auto_reply`
+and `owner_alert`). The Beanstalk instance role needs `ses:SendEmail`
 permission for the verified sender. SES must have production access in that
 region to send receipts to visitors. If sending fails, the inquiry remains in
 the staff inbox and the email failure is recorded.

@@ -34,6 +34,16 @@ function append(el, children) {
   }
 }
 
+// Replace an element's contents, using the same rules as h(): nested arrays are
+// flattened and null/false are skipped. The browser's own replaceChildren()
+// doesn't flatten, so passing it an array prints "[object HTMLElement],..."
+// instead of the elements. Use fill() whenever a child might be an array.
+export function fill(el, ...children) {
+  el.replaceChildren();
+  append(el, children);
+  return el;
+}
+
 // Replace the main screen. Focus moves to the new heading so screen-reader
 // and keyboard users land at the top of the new screen (WCAG 2.4.3), the
 // same thing a full page load would do.
