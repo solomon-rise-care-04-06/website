@@ -50,6 +50,13 @@ app.use(express.json({ limit: '1mb' }));
 // field app's files and would otherwise answer first.
 app.use('/field', require('./routes/field').securityHeaders);
 
+// gzip for the field app's shell and the shared stylesheets it loads: on a
+// slow phone network it cuts the first load by about 100 KB (Lighthouse,
+// Phase 6). Only these paths, so nothing else on the site changes. Photos
+// are already compressed, and /field/api JSON is small, so it compresses
+// text responses only (compression's default filter).
+app.use(['/field', '/css'], require('compression')());
+
 // Static files are cached for a day: field staff pay for every byte they download.
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1d' }));
 

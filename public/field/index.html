@@ -11,14 +11,31 @@
   <link rel="apple-touch-icon" href="/field/icons/icon-192.png">
   <!-- Shared tokens + components (Ash), then field-only rules. field.css
        declares the one web font (31 KB woff2); fonts.css is not loaded, so
-       the 113 KB .ttf is never fetched. Preloaded so text doesn't reflow. -->
-  <link rel="preload" href="/fonts/NunitoSans-300-350.woff2" as="font" type="font/woff2" crossorigin>
+       the 113 KB .ttf is never fetched. Not preloaded: on Slow 3G it took
+       bandwidth from the code that draws the first screen, and with
+       font-display: swap text shows at once in the system font. -->
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/components.css">
   <link rel="stylesheet" href="/field/field.css">
   <!-- One module script, no inline JS: the CSP (routes/field.js) forbids
        inline scripts so nothing injected into the page can read the token. -->
   <script type="module" src="/field/js/app.js"></script>
+  <!-- Every module app.js imports at start-up, directly or not, fetched in
+       parallel right away. Without this the browser finds imports one level
+       at a time, and on Slow 3G each level costs about 2 s (Lighthouse,
+       Phase 6). forms.js and coach.js (and their imports) load when first
+       opened, so they're not listed. Keep this in step with SHELL in sw.js. -->
+  <link rel="modulepreload" href="/field/js/api.js">
+  <link rel="modulepreload" href="/field/js/canonical.js">
+  <link rel="modulepreload" href="/field/js/db.js">
+  <link rel="modulepreload" href="/field/js/payload.js">
+  <link rel="modulepreload" href="/field/js/pin.js">
+  <link rel="modulepreload" href="/field/js/router.js">
+  <link rel="modulepreload" href="/field/js/screens.js">
+  <link rel="modulepreload" href="/field/js/sync-engine.js">
+  <link rel="modulepreload" href="/field/js/ui.js">
+  <link rel="modulepreload" href="/field/js/validate.js">
+  <link rel="modulepreload" href="/field/vendor/idb.js">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>

@@ -8,6 +8,12 @@ const os = require('os');
 const path = require('path');
 
 const PORT = 8099;
+// Test-only MFA key (64 hex), the same in this test process and the app
+// under test: test/helpers/staff-login.js encrypts authenticator secrets
+// with it and Heidi's /admin/mfa decrypts them. Set here, over anything in
+// .env, so a real key can never be used (or needed) by the browser tests.
+const MFA_ENCRYPTION_KEY = '0e2e'.repeat(16);
+process.env.MFA_ENCRYPTION_KEY = MFA_ENCRYPTION_KEY;
 const testDb = process.env.DATABASE_URL_TEST || '';
 
 module.exports = {
@@ -48,6 +54,7 @@ module.exports = {
       ANTHROPIC_API_KEY: '', // a real key in .env never reaches a browser test
       FIELD_STUB_PASSWORD: 'test-only-password',
       SESSION_SECRET: 'e2e-only-secret',
+      MFA_ENCRYPTION_KEY,
     },
   },
 };

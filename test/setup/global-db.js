@@ -1,6 +1,9 @@
 // Rebuilds the test database before each `npx vitest run` (plan §8).
 //
 // Order: db/schema.sql (the whole database, incl. reference data and views)
+// -> db/admin_auth_migration.sql, TWICE (Heidi's login needs its columns and
+// rate-limit table; RDS gets it the same way, and the runbook promises it's
+// safe to run twice, so the second run checks that)
 // -> test/fixtures/seed-test.sql (tiny test data). Same shape as
 // `npm run db:init` (schema, then seed), so a schema bug shows up here first
 // instead of on RDS.
@@ -15,6 +18,8 @@ const { Client } = require('pg');
 const DB_DIR = path.join(__dirname, '..', '..', 'db');
 const FILES = [
   path.join(DB_DIR, 'schema.sql'),
+  path.join(DB_DIR, 'admin_auth_migration.sql'),
+  path.join(DB_DIR, 'admin_auth_migration.sql'),
   path.join(__dirname, '..', 'fixtures', 'seed-test.sql'),
 ];
 

@@ -23,7 +23,7 @@ const LOSER_NOTE = 'Replaced during conflict resolution.';
 const uuid = () => crypto.randomUUID();
 
 describeDb('/admin/conflicts', () => {
-  let ids, cookies, projectId, shopId;
+  let ids, cookies, csrf, projectId, shopId;
   const agents = {};
   let month = 0;
   // A fresh month per pair, so pairs from different tests never meet.
@@ -57,7 +57,7 @@ describeDb('/admin/conflicts', () => {
   // ---- staff side ---------------------------------------------------------
   const get = (path, who = 'editor') => request(app).get(path).set('Host', HOST).set('Cookie', cookies[who]);
   const post = (path, form = {}, who = 'editor') => request(app).post(path).set('Host', HOST).set('Origin', ORIGIN)
-    .set('Cookie', cookies[who]).type('form').send(form);
+    .set('Cookie', cookies[who]).type('form').send({ _csrf: csrf[who], ...form });
   const entryRow = async (id) => (await query(
     `SELECT e.*, bm.revenue_sbd::float AS revenue FROM field_entry e LEFT JOIN business_metric bm USING (entry_id) WHERE e.entry_id = $1`,
     [id])).rows[0];
@@ -121,13 +121,20 @@ describeDb('/admin/conflicts', () => {
        VALUES ($1, (SELECT pillar_id FROM pillar WHERE slug = 'job-creation'), 'Test Conflict Shop', 'test-conflict-shop', -9.4319, 159.9556, 'active')
        RETURNING business_id`, [projectId])).rows[0].business_id;
 
-    const mk = async (id, role, mfaPassed = true) => (await createStaffSession(pool, { id, role, mfaPassed }, SECRET)).cookie;
-    cookies = {
+    // Each staff session carries Heidi's CSRF token (staff-session.js); every
+    // POST below sends it as _csrf, as the real form does.
+    const mk = async (id, role, mfaPassed = true) => {
+      const s = await createStaffSession(pool, { id, role, mfaPassed }, SECRET);
+      return { cookie: s.cookie, csrf: s.csrf };
+    };
+    const made = {
       editor: await mk(ids.editor, 'editor'),
       viewer: await mk(ids.viewer, 'viewer'),
       field: await mk(ids.agent, 'field'),
       noMfa: await mk(ids.editor, 'editor', false),
     };
+    cookies = Object.fromEntries(Object.entries(made).map(([k, v]) => [k, v.cookie]));
+    csrf = Object.fromEntries(Object.entries(made).map(([k, v]) => [k, v.csrf]));
   });
 
   afterAll(async () => {
@@ -290,14 +297,25 @@ describeDb('/admin/conflicts', () => {
     expect(page.text).not.toContain('/resolve');
 
     expect((await resolve(conflictId, { action: 'all_left' }, 'viewer')).status).toBe(403);
-    expect((await get('/admin/conflicts', 'field')).status).toBe(403);
-    expect((await resolve(conflictId, { action: 'all_left' }, 'field')).status).toBe(403);
+    // No staff role: Heidi's requireLogin ends the session and sends them to login.
+    const fieldGet = await get('/admin/conflicts', 'field');
+    expect(fieldGet.status).toBe(302);
+    expect(fieldGet.headers.location).toMatch(/^\/admin\/login\?next=/);
+    expect((await resolve(conflictId, { action: 'all_left' }, 'field')).status).toBe(302);
     const noMfa = await resolve(conflictId, { action: 'all_left' }, 'noMfa');
     expect(noMfa.status).toBe(302);
     expect(noMfa.headers.location).toMatch(/^\/admin\/login\?next=/);
     const noOrigin = await request(app).post(`/admin/conflicts/${conflictId}/resolve`).set('Host', HOST)
       .set('Cookie', cookies.editor).type('form').send({ action: 'all_left', left_version: 2 });
     expect(noOrigin.status).toBe(403);
+    // Our own origin but no (or a wrong) CSRF token: refused too.
+    const c0 = await conflictRow(conflictId);
+    for (const token of [undefined, 'not-the-token']) {
+      const res = await request(app).post(`/admin/conflicts/${conflictId}/resolve`).set('Host', HOST).set('Origin', ORIGIN)
+        .set('Cookie', cookies.editor).type('form').send({ action: 'all_left', ...(await versions(c0)), ...(token ? { _csrf: token } : {}) });
+      expect(res.status).toBe(403);
+      expect(res.text).toContain('This form has expired');
+    }
 
     expect((await conflictRow(conflictId)).resolved_at).toBeNull();
     await resolve(conflictId, { action: 'all_left' });

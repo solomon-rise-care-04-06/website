@@ -69,7 +69,7 @@ coach question (queued) ──sync──▶   Anthropic API (inline) → coach_q
 - **Plain JavaScript, no framework, no build step (#17).** The field UI is a set of static files: `index.html`, CSS and ES modules. For Python people, it's like serving a static single-page app from Flask instead of rendering Jinja templates. Pages that work offline **can't be server-rendered**: the service worker has to cache them ahead of time. So `/field` uses static files. The two admin pages use EJS like the rest of `/admin`.
 - **`idb`** (about 1 KB) wraps IndexedDB, the phone's built-in database. Copy its ESM build into `public/field/vendor/idb.js` so no bundler is needed.
 - **Hash routing** (`#/home`, `#/new`, `#/entry/:id`, `#/coach`, `#/me`). There's one HTML file, so the cache stays simple.
-- **One small web font in the field app.** Only `/fonts/NunitoSans-300-350.woff2` (31 KB, weights 300–350, `font-display: swap`), declared in `field.css`, preloaded, and precached by the service worker so it downloads once. Never the 113 KB weight-250 `.ttf`; `fonts.css` isn't loaded in the field app.
+- **One small web font in the field app.** Only `/fonts/NunitoSans-300-350.woff2` (31 KB, weights 300–350, `font-display: swap`), declared in `field.css` and precached by the service worker so it downloads once. Not preloaded: on Slow 3G that took bandwidth from the code that draws the first screen (Lighthouse, Phase 6). Never the 113 KB weight-250 `.ttf`; `fonts.css` isn't loaded in the field app.
 - **Brand colors as CSS variables**, from `Brand-decisions.md`:
   - `--hunter: #215B33` for buttons, links and headings
   - `--navy: #102A43` for body text and button hover
@@ -407,7 +407,7 @@ Run tests with **`npx vitest run`**, never plain `vitest` (watch mode never exit
   - EXIF location leak (stripped on the phone and the server)
   - personal data sent to AI (scrubber + never-send list)
   - XSS reading tokens (strict CSP)
-  - CSRF on the `/admin/review` forms: there's no CSRF-token library on main, so every POST must carry an `Origin` (or `Referer`) on our own host (`lib/same-origin.js`), and the session cookie is `SameSite=Lax` (`app.js`). These pages also send `Referrer-Policy: same-origin`: under helmet's default `no-referrer`, browsers send `Origin: null` on form POSTs and the check would refuse every real one. Keep the Origin check even if Heidi adds tokens later. Same rules on `/admin/conflicts`.
+  - CSRF on the `/admin/review` and `/admin/conflicts` forms: every POST needs Heidi's CSRF token (`_csrf`, `middleware/csrf.js`) **and** an `Origin` (or `Referer`) on our own host (`lib/same-origin.js`); the session cookie is `SameSite=Lax`. These pages send `Referrer-Policy: same-origin`, because under helmet's default `no-referrer` browsers send `Origin: null` on form POSTs and the Origin check would refuse every real one. (Done in Phase 6; the full threat model is in `docs/field-app-handoff.md`.)
   - a reviewer and a phone editing the same entry: the edit form carries `version`, the UPDATE matches it, and the phone's stale edit becomes a `same_entry` conflict instead of overwriting the reviewer
 - **Cost rows:** S3 for photos (a few hundred MB a month, which is cents) and the Anthropic API for the Coach (`inference_geo: "us"` at 1.1x: $4.40 / $22 per million tokens, about $1–$3 a month at 100 questions; actuals from `ai_call_log`).
 - **Requests to Frankie:**

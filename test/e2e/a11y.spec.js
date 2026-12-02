@@ -1,0 +1,145 @@
+// axe accessibility scan (Phase 6 B): the field screens on the target phone
+// (sign in, PIN, home, new entry, Coach, sync status) and our two admin page
+// trees (review list + detail, conflicts list + detail) on a desktop.
+// WCAG 2.0/2.1/2.2 A and AA rules. Every finding is written to
+// A11Y_OUT (default test-results/axe.json) with the page it was on.
+//
+// Ownership: violations in markup we own fail the test. A violation whose
+// every element sits inside a teammate's shared partial (Heidi's admin
+// navigation, views/admin/navigation.ejs, rendered as nav.srca-nav) is
+// reported instead, because we don't edit their files.
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { Client } = require('pg');
+const { test, expect } = require('@playwright/test');
+const AxeBuilder = require('@axe-core/playwright').default;
+const { createStaffSession } = require('../helpers/staff-session');
+
+const OUT = process.env.A11Y_OUT || path.join('test-results', 'axe.json');
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+const TEAMMATE_SELECTORS = [{ owner: 'Heidi (views/admin/navigation.ejs)', test: (t) => /\.srca-nav\b|nav\[aria-label/.test(t) }];
+
+const report = { generated_at: new Date().toISOString(), tags: TAGS, pages: [] };
+async function scan(page, name) {
+  const res = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+  const violations = res.violations.map((v) => {
+    const targets = v.nodes.map((n) => n.target.join(' '));
+    const owner = TEAMMATE_SELECTORS.find((o) => targets.every((t) => o.test(t)))?.owner || 'ours';
+    return { id: v.id, impact: v.impact, help: v.help, owner, nodes: targets };
+  });
+  report.pages.push({ page: name, passes: res.passes.length, violations });
+  return violations;
+}
+
+let db;
+test.beforeAll(async () => {
+  db = new Client({ connectionString: process.env.DATABASE_URL_TEST });
+  await db.connect();
+});
+test.afterAll(async () => {
+  await db?.end();
+  fs.mkdirSync(path.dirname(OUT), { recursive: true });
+  const total = (o) => report.pages.reduce((n, p) => n + p.violations.filter((v) => v.owner === o || (o !== 'ours' && v.owner !== 'ours')).length, 0);
+  report.summary = { pages: report.pages.length, violations_ours: total('ours'), violations_teammates: total('teammates') };
+  fs.writeFileSync(OUT, JSON.stringify(report, null, 2));
+});
+
+test.describe('field screens (360x740 phone)', () => {
+  test.use({ viewport: { width: 360, height: 740 } });
+
+  test('sign in, PIN, home, new entry, Coach, sync status', async ({ page, context }) => {
+    const ours = [];
+    const check = async (name) => ours.push(...(await scan(page, `field: ${name}`)).filter((v) => v.owner === 'ours'));
+    await context.grantPermissions(['geolocation']);
+    await context.setGeolocation({ latitude: -9.4319, longitude: 159.9556, accuracy: 12 });
+
+    await page.goto('/field/');
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    await check('sign in');
+    await page.getByLabel('Email').fill('agent@example.org');
+    await page.getByLabel('Password').fill('test-only-password');
+    await page.getByLabel('6-digit code').fill('000000');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByLabel('Choose a 4-number PIN').fill('2580');
+    await page.getByLabel('Type the PIN again').fill('2580');
+    await page.getByRole('button', { name: 'Set PIN' }).click();
+    await expect(page.locator('#sync-banner-text')).toHaveText('All synced ✓');
+    await check('home');
+
+    await page.locator('#tabs a[data-tab=new]').click();
+    await expect(page.locator('#f-location')).toContainText('Location');
+    await check('new entry');
+
+    await page.locator('#tabs a[data-tab=coach]').click();
+    await expect(page.getByRole('heading', { name: 'Coach', level: 1 })).toBeVisible();
+    await check('Coach');
+
+    // Sync status: one entry saved offline, waiting to send.
+    await context.setOffline(true);
+    await page.locator('#tabs a[data-tab=new]').click();
+    await page.getByLabel('Project or business').selectOption({ label: 'Test School Literacy' });
+    await page.getByLabel('Note', { exact: true }).fill('A11y scan entry');
+    await page.getByRole('button', { name: 'Save on this phone' }).click();
+    await expect(page.getByRole('heading', { name: '✓ Saved on this phone' })).toBeVisible();
+    await page.locator('#tabs a[data-tab=home]').click();
+    await expect(page.locator('#sync-banner-text')).not.toHaveText('All synced ✓');
+    await check('sync status');
+    await context.setOffline(false);
+
+    // PIN: reopening the app asks for the PIN.
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Unlock' })).toBeVisible();
+    await check('PIN unlock');
+
+    expect(ours).toEqual([]);
+  });
+});
+
+test.describe('admin pages (desktop)', () => {
+  test.use({ viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false });
+
+  test('/admin/review and /admin/conflicts, list and detail', async ({ page, context, request }) => {
+    const ours = [];
+    const check = async (name) => ours.push(...(await scan(page, `admin: ${name}`)).filter((v) => v.owner === 'ours'));
+
+    // A same_entry conflict (so both trees have a detail page to scan).
+    const email = `a11y-agent-${Date.now()}@example.org`;
+    await db.query(`INSERT INTO app_user (email, full_name, role) VALUES ($1, 'A11y Agent', 'field')`, [email]);
+    const deviceId = crypto.randomUUID();
+    const { token } = await (await request.post('/field/api/login', {
+      data: { email, password: 'test-only-password', code: '000000', device_id: deviceId },
+    })).json();
+    const { rows: [{ project_id: projectId }] } = await db.query(`SELECT project_id FROM project WHERE slug = 'test-school-literacy'`);
+    const entryId = crypto.randomUUID();
+    const entry = (note, base) => ({
+      entry_id: entryId, base_version: base, entry_type: 'visit', project_id: projectId, business_id: null,
+      entry_date: '2026-11-20', people_served: 8, latitude: -9.433, longitude: 159.95, gps_accuracy_m: 12,
+      location_source: 'gps', note, recorded_at: '2026-11-20T02:00:00.000Z', metrics: null, story: null, photos: [],
+    });
+    for (const [note, base] of [['First', 0], ['Second phone', 1], ['Offline edit', 1]]) {
+      await request.post('/field/api/sync', { headers: { Authorization: `Bearer ${token}` }, data: { device_id: deviceId, entries: [entry(note, base)] } });
+    }
+
+    const { rows: [editor] } = await db.query(`SELECT user_id FROM app_user WHERE email = 'editor@example.org'`);
+    const staff = await createStaffSession(db, { id: editor.user_id, role: 'editor' }, 'e2e-only-secret');
+    await context.addCookies([{ name: staff.name, value: encodeURIComponent(staff.value), domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax' }]);
+
+    await page.goto('/admin/review');
+    await expect(page.getByRole('heading', { level: 1, name: 'Review field entries' })).toBeVisible();
+    await check('review list');
+    await page.goto(`/admin/review/${entryId}`);
+    await check('review detail');
+    await page.goto('/admin/conflicts');
+    await check('conflicts list');
+    const { rows: [c] } = await db.query(`SELECT conflict_id FROM sync_conflict WHERE entry_id = $1`, [entryId]);
+    await page.goto(`/admin/conflicts/${c.conflict_id}`);
+    await check('conflict detail');
+
+    // Leave the database as we found it: other specs count open conflicts.
+    await db.query(`DELETE FROM sync_conflict WHERE entry_id = $1 OR other_entry_id = $1`, [entryId]);
+    await db.query(`DELETE FROM alert WHERE entity_type = 'sync_conflict' AND entity_id = $1`, [String(c.conflict_id)]);
+
+    expect(ours).toEqual([]);
+  });
+});

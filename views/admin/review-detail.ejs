@@ -119,6 +119,7 @@
     <h2 id="h-actions" class="srca-h3">Decision</h2>
     <div class="review-actions">
       <form method="post" action="/admin/review/<%= e.entry_id %>/approve" aria-labelledby="h-approve">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <h3 id="h-approve">Approve</h3>
         <% if (e.has_open_conflict) { %>
         <p id="approve-blocked" class="srca-error">This entry has an open sync conflict. It can be approved once the conflict is resolved.</p>
@@ -131,6 +132,7 @@
       </form>
 
       <form method="post" action="/admin/review/<%= e.entry_id %>/reject" aria-labelledby="h-reject">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <h3 id="h-reject">Send back</h3>
         <div class="srca-field">
           <label class="srca-label" for="review_note">Note to the field agent (required)</label>
@@ -149,6 +151,7 @@
     <h2 id="h-edit" class="srca-h3">Correct this entry</h2>
     <p class="srca-help">Saving makes a new version (now <%= e.version %>). If the agent edits the old version on their phone, it shows up in Conflicts instead of overwriting your fix.</p>
     <form method="post" action="/admin/review/<%= e.entry_id %>/edit" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <input type="hidden" name="version" value="<%= form.version %>">
       <div class="review-edit-grid">
         <%
