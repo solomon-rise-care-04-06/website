@@ -1,13 +1,13 @@
 @font-face {
   font-family: "Nunito Sans";
-  src: url("/brand/NunitoSans-250.ttf") format("truetype");
+  src: url("/donor-assets/brand/NunitoSans-250.ttf") format("truetype");
   font-display: swap;
   font-weight: 250;
 }
 
 @font-face {
   font-family: "Nunito Sans";
-  src: url("/brand/NunitoSans-300-350.woff2") format("woff2");
+  src: url("/donor-assets/brand/NunitoSans-300-350.woff2") format("woff2");
   font-display: swap;
   font-weight: 300 350;
 }

@@ -7,6 +7,7 @@
   "engines": {
     "node": ">=20"
   },
+  "workspaces": ["donor-site"],
   "scripts": {
     "start": "node scripts/start-app.js",
     "dev": "node --watch scripts/start-app.js",
