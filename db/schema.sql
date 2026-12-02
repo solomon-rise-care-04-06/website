@@ -15,14 +15,20 @@
 --
 -- Sections: 1 extensions · 2 tables (parents first) · 3 indexes ·
 --           4 reference data · 5 public views · 6 contact status trigger
--- Sample data lives in db/seed.sql, not here. The login library creates
--- its own session table, which is not listed here.
+-- Sample data lives in db/seed.sql, not here.
 -- =====================================================================
 
 -- 1. Extensions
 CREATE EXTENSION IF NOT EXISTS citext;    -- case-insensitive email matching
 
 -- 2. Tables
+
+-- Browser sessions for connect-pg-simple. Field device sessions use field_session.
+CREATE TABLE public."session" (
+    sid                    VARCHAR PRIMARY KEY,
+    sess                   JSON NOT NULL,
+    expire                 TIMESTAMP(6) NOT NULL
+);
 
 -- province: DESIGN: lookup table added so Project/Business/Staff Province can only hold valid provinces.
 CREATE TABLE province (
@@ -723,6 +729,7 @@ CREATE TABLE entry_ai_tag (
 
 -- =====================================================================
 -- 3. Indexes (beyond the ones PRIMARY KEY and UNIQUE create)
+CREATE INDEX "IDX_session_expire" ON public."session" (expire);
 -- =====================================================================
 -- Review queue: pending entries, oldest first.
 CREATE INDEX field_entry_review_idx   ON field_entry (review_status, recorded_at);
