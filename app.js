@@ -84,7 +84,7 @@ if (process.env.NODE_ENV === 'production' && !/^[a-f0-9]{64}$/i.test(process.env
 }
 if (pool) {
   const PgStore = require('connect-pg-simple')(session);
-  sessionOptions.store = new PgStore({ pool, createTableIfMissing: true });
+  sessionOptions.store = new PgStore({ pool, createTableIfMissing: false });
 }
 app.use(session(sessionOptions));
 

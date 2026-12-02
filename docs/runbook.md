@@ -11,6 +11,31 @@ TODO (Beanstalk console > Health; `/healthz` should return `ok`)
 ## Restore the database from a backup
 TODO (test one restore before launch)
 
+## Prepare the staff session table
+
+Fresh databases get `public.session` from `db/schema.sql`. Before deploying to an
+existing database or a restored backup, connect to `srca` as the database owner
+and run the SQL below. Apply the grant on fresh databases too, if `srca_app` has
+been created as a separate login. The app reads and writes sessions without
+creating tables at runtime.
+
+```sql
+BEGIN;
+CREATE TABLE IF NOT EXISTS public."session" (
+    sid varchar PRIMARY KEY,
+    sess json NOT NULL,
+    expire timestamp(6) NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "IDX_session_expire" ON public."session" (expire);
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."session" TO srca_app;
+COMMIT;
+```
+
+If an older release already failed to create the table, restart the Beanstalk
+app servers after applying the SQL. Verify by signing in, loading the
+authenticator screen or staff dashboard, and opening the public homepage in
+the same browser session.
+
 ## Rotate the database password
 TODO (Secrets Manager)
 
