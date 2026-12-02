@@ -443,7 +443,10 @@ describeDb('/admin/conflicts', () => {
         const res = await request(app).get(path);
         expect(imgSrc(res)).not.toContain('amazonaws.com');
       }
-      expect(imgSrc(await request(app).get('/'))).toBe("img-src 'self' data: https://*.tile.openstreetmap.org");
+      // The public site's own img-src (map tiles etc.) is the donor site's
+      // business (#31 added tile.openstreetmap.org); what matters here is
+      // that the bucket never appears on it.
+      expect(imgSrc(await request(app).get('/'))).not.toContain('demo-bucket');
     } finally {
       for (const [k, v] of [['STORAGE_DRIVER', saved.d], ['S3_BUCKET', saved.b], ['AWS_REGION', saved.r]]) {
         if (v === undefined) delete process.env[k]; else process.env[k] = v;

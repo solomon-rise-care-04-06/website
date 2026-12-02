@@ -180,7 +180,7 @@ describeDb('/admin/review', () => {
     expect(list.text).toMatch(/<span class="admin-role">Editor<\/span>/);
     expect(list.text).toContain('<form method="post" action="/admin/logout">');
     const detail = await get(`/admin/review/${e.entry_id}`);
-    const forms = detail.text.match(/<form method="post"[\s\S]*?<\/form>/g);
+    const forms = detail.text.match(/<form[^>]*method="post"[\s\S]*?<\/form>/g);   // any attribute order
     expect(forms.length).toBe(4); // log out, approve, reject, edit
     for (const f of forms) expect(f).toContain(`name="_csrf" value="${csrf.editor}"`);
   });

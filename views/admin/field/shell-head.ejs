@@ -1,0 +1,35 @@
+<%# Our admin pages (/admin/review, /admin/conflicts, /admin/field-devices,
+    /admin/playbook and the confirm pages) inside Heidi's shell: her
+    partials/head + foot, her stylesheet set (admin.css), and the same
+    admin-shell / admin-header markup as views/admin/dashboard.ejs. Pages
+    then open <main id="main" class="admin-main"> and end with shell-foot.
+    admin-field.css only adds what her CSS has no class for (status chips,
+    the fact list, photo grid, confirm actions), from tokens.
+    One difference from her markup: the brand link has no aria-label, so its
+    accessible name is its visible text (axe, WCAG 2.5.3 Label in Name). %>
+<%- include('../../partials/head', {
+  title: `${title} · SRCA staff`,
+  stylesheets: ['/css/tokens.css', '/css/components.css', '/css/fonts.css', '/css/admin.css', '/css/admin-field.css'],
+}) %>
+<div class="admin-shell srca-typography">
+  <header class="admin-header">
+    <a class="admin-brand" href="/admin">
+      <span class="admin-brand-mark" aria-hidden="true"><img src="/brand/03-symbol-only.svg" alt=""></span>
+      <span class="admin-brand-copy"><span class="admin-brand-name">Solomon Rise &amp; Care</span><span class="admin-brand-context">Staff workspace</span></span>
+    </a>
+
+    <%- include('../navigation', { navClass: 'admin-nav srca-nav', activePage: locals.navCurrent || 'review', showFieldLinks: true, canManageStaff: locals.canManageStaff, canReadAudit: locals.canReadAudit }) %>
+
+    <% if (locals.account) { %>
+    <div class="admin-account">
+      <div class="admin-account-copy">
+        <span class="admin-account-name"><%= account.email || 'Staff member' %></span>
+        <span class="admin-role"><%= account.roleLabel %></span>
+      </div>
+      <form method="post" action="/admin/logout">
+        <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+        <button class="srca-button srca-button--secondary admin-logout" type="submit">Log out</button>
+      </form>
+    </div>
+    <% } %>
+  </header>

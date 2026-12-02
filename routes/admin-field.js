@@ -75,14 +75,23 @@ function adminNavigation(user) {
   };
 }
 
+// Every /admin page (Heidi's too): whether the shared navigation
+// (views/admin/navigation.ejs) shows our Field phones and Playbook links.
+// Same rules as the routes below: Field phones for admin/editor, Playbook
+// with playbook:edit. Only sets template variables; never blocks anything.
+router.use((req, res, next) => {
+  const user = req.session && req.session.user;
+  res.locals.navFieldDevices = Boolean(user && WRITE_ROLES.includes(user.role));
+  res.locals.navPlaybook = Boolean(user && hasPermission(user.role, 'playbook:edit'));
+  next();
+});
+
 router.use(PAGES, (req, res, next) => {
   const user = req.session && req.session.user;
   res.locals.entryTypes = ENTRY_TYPES;
   res.locals.fmtTime = fmtTime;
   res.locals.fmtNum = fmtNum;
   res.locals.canWrite = Boolean(user && WRITE_ROLES.includes(user.role));
-  // Links in our header to the Phase 6b pages, for those who may use them.
-  res.locals.canEditPlaybook = Boolean(user && hasPermission(user.role, 'playbook:edit'));
   // Heidi's CSRF token (middleware/csrf.js), the same one her own forms use:
   // a hidden _csrf field in every form here, checked by requireCsrf on every
   // POST. And the account area from her dashboard (email, role, Log out).

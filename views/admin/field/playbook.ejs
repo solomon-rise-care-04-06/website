@@ -1,17 +1,20 @@
-<%- include('head') %>
-<main id="main" class="review-main">
-  <h1>Playbook: Pijin text</h1>
-  <p>Pijin card texts start as drafts. Agents see a DRAFT label on them until an SRCA staff member who reads Pijin has checked the text and approved it here. Approving removes the label; phones get the change on their next sync.</p>
+<%- include('shell-head') %>
+<main id="main" class="admin-main">
+  <section class="admin-welcome" aria-labelledby="page-title">
+    <p class="admin-eyebrow">Coach</p>
+    <h1 id="page-title" class="srca-heading--hunter">Playbook: Pijin text</h1>
+    <p class="admin-intro">Pijin card texts start as drafts. Agents see a DRAFT label on them until an SRCA staff member who reads Pijin has checked the text and approved it here. Approving removes the label; phones get the change on their next sync.</p>
+  </section>
 
   <% if (flash) { %>
   <p class="srca-notice<%= flash.type === 'error' ? ' srca-notice--error' : '' %>" role="<%= flash.type === 'error' ? 'alert' : 'status' %>"><%= flash.text %></p>
   <% } %>
 
-  <section class="review-section" aria-labelledby="h-drafts">
-    <h2 id="h-drafts" class="srca-h3">Waiting for approval (<%= drafts.length %>)</h2>
+  <section class="admin-section" aria-labelledby="h-drafts">
+    <div class="admin-section-heading"><h2 id="h-drafts">Waiting for approval (<%= drafts.length %>)</h2></div>
     <% if (!drafts.length) { %><p>None. Every Pijin text is approved.</p><% } %>
     <% for (const c of drafts) { %>
-    <article class="review-card" aria-labelledby="card-<%= c.card_id %>">
+    <article class="admin-card review-card" aria-labelledby="card-<%= c.card_id %>">
       <h3 id="card-<%= c.card_id %>"><%= c.card_code %>: <span lang="pis"><%= c.pis_title_clean %></span></h3>
       <p class="srca-small">English: <%= c.en_title || '—' %></p>
       <dl class="review-facts">
@@ -27,13 +30,13 @@
     <% } %>
   </section>
 
-  <section class="review-section" aria-labelledby="h-approved">
-    <h2 id="h-approved" class="srca-h3">Approved (<%= approved.length %>)</h2>
+  <section class="admin-section" aria-labelledby="h-approved">
+    <div class="admin-section-heading"><h2 id="h-approved">Approved (<%= approved.length %>)</h2></div>
     <% if (!approved.length) { %><p>None yet.</p><% } else { %>
-    <ul class="srca-list">
+    <ul class="srca-list admin-card">
       <% for (const c of approved) { %><li><%= c.card_code %>: <span lang="pis"><%= c.pis_title_clean %></span></li><% } %>
     </ul>
     <% } %>
   </section>
 </main>
-<%- include('foot') %>
+<%- include('shell-foot') %>

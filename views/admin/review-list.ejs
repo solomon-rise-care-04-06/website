@@ -1,6 +1,10 @@
-<%- include('field/head') %>
-<main id="main" class="review-main">
-  <h1>Review field entries</h1>
+<%- include('field/shell-head') %>
+<main id="main" class="admin-main">
+  <section class="admin-welcome" aria-labelledby="page-title">
+    <p class="admin-eyebrow">Field data</p>
+    <h1 id="page-title" class="srca-heading--hunter">Review field entries</h1>
+    <p class="admin-intro">Check what field agents send in from their phones before it appears on the public site.</p>
+  </section>
 
   <% if (flash) { %>
   <p class="srca-notice<%= flash.type === 'error' ? ' srca-notice--error' : '' %>" role="status"><%= flash.text %></p>
@@ -61,4 +65,4 @@
   </nav>
   <% } %>
 </main>
-<%- include('field/foot') %>
+<%- include('field/shell-foot') %>

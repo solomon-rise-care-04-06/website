@@ -1,4 +1,4 @@
-<%- include('field/head') %>
+<%- include('field/shell-head') %>
 <%
   const c = conflict;
   const isPair = c.conflict_type === 'same_business_month';
@@ -19,9 +19,12 @@
   };
   const differing = rows.filter((r) => r.differs);
 %>
-<main id="main" class="review-main">
-  <p><a class="srca-link" href="/admin/conflicts">Back to conflicts</a></p>
-  <h1><%= meta.place %>: <%= isPair ? 'same business and month' : 'two versions of one entry' %></h1>
+<main id="main" class="admin-main">
+  <section class="admin-welcome" aria-labelledby="page-title">
+    <p class="admin-eyebrow">Sync conflict</p>
+    <h1 id="page-title" class="srca-heading--hunter"><%= meta.place %>: <%= isPair ? 'same business and month' : 'two versions of one entry' %></h1>
+    <p class="admin-intro"><a class="srca-link" href="/admin/conflicts">Back to conflicts</a></p>
+  </section>
 
   <% if (message) { %>
   <p class="srca-notice<%= message.type === 'error' ? ' srca-notice--error' : '' %>" role="<%= message.type === 'error' ? 'alert' : 'status' %>"><%= message.text %></p>
@@ -75,7 +78,7 @@
     <% if (isPair) { %><input type="hidden" name="right_version" value="<%= right.version %>"><% } %>
 
     <% if (isPair) { %>
-    <fieldset class="review-section">
+    <fieldset class="admin-section admin-card">
       <legend class="srca-label">Which entry stays in the review queue?</legend>
       <p class="srca-help" id="keep-help">The other one is sent back to its agent with the note “<%= locals.loserNote || 'Replaced during conflict resolution.' %>”</p>
       <div class="review-inline-check">
@@ -90,7 +93,7 @@
     <% } %>
   <% } %>
 
-  <div class="srca-table-wrap review-section">
+  <div class="srca-table-wrap admin-section">
     <table class="srca-table">
       <caption>
         <%= differing.length %> of <%= rows.length %> fields differ.
@@ -143,4 +146,4 @@
   </form>
   <% } %>
 </main>
-<%- include('field/foot') %>
+<%- include('field/shell-foot') %>
