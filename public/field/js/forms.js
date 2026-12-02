@@ -7,6 +7,7 @@
 //
 // Nothing here needs a connection. Save writes to IndexedDB and that's it;
 // the sync engine sends it later.
+import { filterPlaces } from './place-filter.js';
 import { h, render, field, showErrors, announce, formatDate, confirmDialog } from './ui.js';
 import * as store from './db.js';
 import { startGps } from './gps.js';
@@ -83,17 +84,50 @@ export async function entryForm({ user, entryId = null, keep = null }) {
 
   // "Searchable": typing narrows the list. A native <select> stays the most
   // accessible picker on Android (TalkBack, keyboard), so we hide options
-  // that don't match rather than build a custom combobox. Like a list
-  // comprehension filter in Python, but toggling .hidden in place.
+  // that don't match rather than build a custom combobox. Matching is in
+  // place-filter.js: every typed word, anywhere in the name, any order.
+  // Hidden options are also disabled, so a phone that ignores `hidden` on
+  // <option> still can't pick one that doesn't match.
+  const noPlaces = projects.length === 0 && businesses.length === 0;
+  const filterStatus = h('div', { class: 'filter-status', id: 'f-filter-status', role: 'status' });
   const filterInput = h('input', {
     type: 'search', placeholder: 'Type part of a name', autocomplete: 'off',
-    oninput: () => {
-      const q = filterInput.value.trim().toLowerCase();
-      for (const o of placeSelect.querySelectorAll('optgroup option')) {
-        o.hidden = q !== '' && !o.textContent.toLowerCase().includes(q);
-      }
-    },
+    'aria-describedby': 'f-filter-status',
+    oninput: () => applyFilter(),
   });
+  const placeGroups = () => [...placeSelect.querySelectorAll('optgroup')].map((g) => ({
+    label: g.label, el: g,
+    options: [...g.querySelectorAll('option')].map((o) => ({ value: o.value, text: o.textContent, el: o })),
+  }));
+  function applyFilter() {
+    const query = filterInput.value.trim();
+    const groups = placeGroups();
+    const { visible, groupsShown, count, only } = filterPlaces(groups, query);
+    for (const g of groups) {
+      for (const o of g.options) o.el.hidden = o.el.disabled = query !== '' && !visible.has(o.value);
+      g.el.hidden = query !== '' && !groupsShown.has(g.label);
+    }
+    filterStatus.replaceChildren();
+    if (query === '') return;
+    if (count === 0) {
+      filterStatus.append(
+        h('p', { class: 'srca-help' }, `No places match '${query}'.`),
+        h('button', {
+          type: 'button', class: 'srca-button srca-button--secondary',
+          onclick: () => { filterInput.value = ''; applyFilter(); filterInput.focus(); announce('Search cleared. All places are shown.'); },
+        }, 'Clear search'));
+    } else if (only && placeSelect.value !== only) {
+      // Exactly one place left: choose it, so the agent doesn't have to open the list.
+      placeSelect.value = only;
+      updatePillar();
+      filterStatus.append(h('p', { class: 'srca-help' }, `Chose ${placeSelect.selectedOptions[0].textContent}.`));
+    }
+  }
+  if (noPlaces) {
+    placeSelect.disabled = true;
+    filterInput.disabled = true;
+    filterStatus.append(h('p', { class: 'srca-notice' }, 'No projects or businesses are set up for you yet. Ask an admin.'));
+  }
 
   const pillarText = h('p', { class: 'readonly', id: 'f-pillar' });
   const projectText = h('p', { class: 'readonly', id: 'f-project' });
@@ -308,26 +342,38 @@ export async function entryForm({ user, entryId = null, keep = null }) {
 
   // ---------- save ----------
   const saveBtn = h('button', { type: 'submit', class: 'srca-button big' }, 'Save on this phone');
+  // The form is grouped into cards (Place, What happened, Numbers, Photos
+  // and consent, Note). Each card starts with an <h2>, so TalkBack users can
+  // jump between them by heading. (Not aria-labelledby on the section: that
+  // would give the card the same accessible name as the field inside it,
+  // e.g. two things called "What happened".)
+  const card = (id, title, attrs, ...children) => h('section', { class: 'form-card', ...attrs }, h('h2', { id }, title), ...children);
+  const filterField = field({ id: 'f-filter', label: 'Find a place', input: filterInput });
+  filterInput.setAttribute('aria-describedby', `${filterInput.getAttribute('aria-describedby')} f-filter-status`);
   const form = h('form', { novalidate: true, onsubmit: (e) => { e.preventDefault(); save(); } },
-    typeGroup,
-    h('p', { class: 'srca-error', id: 'f-type-error' }),
-    field({ id: 'f-filter', label: 'Find a place', input: filterInput }),
-    field({ id: 'f-place', label: 'Project or business', hint: 'For business numbers, choose the business.', input: placeSelect }),
-    h('div', { class: 'field srca-field' }, h('span', { class: 'srca-help' }, 'Project'), projectText),
-    h('div', { class: 'field srca-field' }, h('span', { class: 'srca-help' }, 'Pillar'), pillarText),
-    field({ id: 'f-date', label: 'Date', input: dateInput }),
-    chip,
-    visitOrPeople,
-    metricsGroup,
-    storyGroup,
-    h('h2', {}, 'Photos'),
-    h('p', { class: 'srca-help' }, `Up to ${MAX_PHOTOS}. Each one is shrunk on the phone before it’s saved.`),
-    h('div', { class: 'row' }, takeBtn, galleryBtn, cameraInput, galleryInput),
-    photoCount,
-    photoList,
-    h('p', { class: 'srca-error', id: 'f-photos-error' }),
-    noteField,
-    saveBtn);
+    card('fc-place', 'Place', {},
+      filterField,
+      filterStatus,
+      field({ id: 'f-place', label: 'Project or business', hint: 'For business numbers, choose the business.', input: placeSelect }),
+      h('div', { class: 'field srca-field' }, h('span', { class: 'srca-help' }, 'Project'), projectText),
+      h('div', { class: 'field srca-field' }, h('span', { class: 'srca-help' }, 'Pillar'), pillarText),
+      chip),
+    card('fc-what', 'What happened', {},
+      typeGroup,
+      h('p', { class: 'srca-error', id: 'f-type-error' }),
+      field({ id: 'f-date', label: 'Date', input: dateInput }),
+      visitOrPeople,
+      storyGroup),
+    card('fc-numbers', 'Numbers', { 'data-for': 'business_metrics' }, metricsGroup),
+    card('fc-photos', 'Photos and consent', {},
+      h('p', { class: 'srca-help' }, `Up to ${MAX_PHOTOS}. Each one is shrunk on the phone before it’s saved.`),
+      h('div', { class: 'row' }, takeBtn, galleryBtn, cameraInput, galleryInput),
+      photoCount,
+      photoList,
+      h('p', { class: 'srca-error', id: 'f-photos-error' })),
+    card('fc-note', 'Note', {}, noteField),
+    // Sticky above the tab bar, so Save is always one tap away.
+    h('div', { class: 'save-bar' }, saveBtn));
 
   async function save() {
     const type = form.querySelector('input[name=entry_type]:checked')?.value;
