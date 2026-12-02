@@ -1,9 +1,109 @@
 <%- include('../partials/head') %>
-<main id="main">
-  <h1>Dashboard</h1>
-  <p>Signed in as <%= user.role %>.</p>
-  <!-- TODO (IS 403: at least one meaningful metric): field activation + retention,
-       % of inquiries past the 5-day flag, supporter pipeline by status, results freshness -->
-  <form method="post" action="/admin/logout"><button type="submit">Log out</button></form>
-</main>
+
+<div class="admin-shell srca-typography">
+  <header class="admin-header">
+    <a class="admin-brand" href="/admin" aria-label="Solomon Rise and Care staff dashboard">
+      <span class="admin-brand-mark" aria-hidden="true"><img src="/brand/03-symbol-only.svg" alt=""></span>
+      <span class="admin-brand-copy"><span class="admin-brand-name">Solomon Rise &amp; Care</span><span class="admin-brand-context">Staff workspace</span></span>
+    </a>
+
+    <nav class="admin-nav srca-nav" aria-label="Staff navigation">
+      <a href="/admin" aria-current="page">Overview</a>
+      <span class="admin-nav-item" aria-disabled="true">Field review <span class="admin-coming">Planned</span></span>
+      <span class="admin-nav-item" aria-disabled="true">Field staff <span class="admin-coming">Planned</span></span>
+    </nav>
+
+    <div class="admin-account">
+      <div class="admin-account-copy">
+        <span class="admin-account-name"><%= user.email || 'Staff member' %></span>
+        <span class="admin-role"><%= typeof roleLabel !== 'undefined' ? roleLabel : (user.role || 'Staff') %></span>
+      </div>
+      <form method="post" action="/admin/logout">
+        <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+        <button class="srca-button srca-button--secondary admin-logout" type="submit">Log out</button>
+      </form>
+    </div>
+  </header>
+
+  <main id="main" class="admin-main">
+    <section class="admin-welcome" aria-labelledby="page-title">
+      <p class="admin-eyebrow">Solomon Rise &amp; Care Association</p>
+      <h1 id="page-title" class="srca-heading--hunter">Good to see you.</h1>
+      <p class="admin-intro">Your workspace for field updates, review, and team activity.</p>
+    </section>
+
+    <section class="admin-section" aria-labelledby="attention-title">
+      <div class="admin-section-heading">
+        <div>
+          <p class="admin-eyebrow">At a glance</p>
+          <h2 id="attention-title">Needs attention</h2>
+        </div>
+        <p class="admin-updated">Live totals will appear when the field data is connected.</p>
+      </div>
+
+      <div class="admin-metrics">
+        <article class="admin-card admin-metric">
+          <div class="admin-metric-top"><span class="admin-metric-icon" aria-hidden="true">01</span><span class="admin-status">Not connected</span></div>
+          <p class="admin-metric-label">Entries awaiting review</p>
+          <p class="admin-metric-value" aria-label="Unavailable">—</p>
+          <p class="admin-metric-note">Review submissions from field staff.</p>
+        </article>
+        <article class="admin-card admin-metric">
+          <div class="admin-metric-top"><span class="admin-metric-icon" aria-hidden="true">02</span><span class="admin-status">Not connected</span></div>
+          <p class="admin-metric-label">Open conflicts</p>
+          <p class="admin-metric-value" aria-label="Unavailable">—</p>
+          <p class="admin-metric-note">Resolve changes that need a staff decision.</p>
+        </article>
+        <article class="admin-card admin-metric">
+          <div class="admin-metric-top"><span class="admin-metric-icon" aria-hidden="true">03</span><span class="admin-status">Not connected</span></div>
+          <p class="admin-metric-label">Field team activity</p>
+          <p class="admin-metric-value admin-metric-value--text">—</p>
+          <p class="admin-metric-note">See recent syncs and staff who may need follow-up.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="admin-section" aria-labelledby="work-title">
+      <div class="admin-section-heading">
+        <div>
+          <p class="admin-eyebrow">Workspace</p>
+          <h2 id="work-title">Your admin tools</h2>
+        </div>
+      </div>
+
+      <div class="admin-tools">
+        <article class="admin-card admin-tool-card">
+          <span class="admin-tool-kicker">01 / Field operations</span>
+          <h3>Review field entries</h3>
+          <p>Check submitted updates, consent details, and alerts before approving them for public reporting.</p>
+          <span class="admin-tool-state">Planned</span>
+        </article>
+        <article class="admin-card admin-tool-card">
+          <span class="admin-tool-kicker">02 / Data quality</span>
+          <h3>Resolve conflicts</h3>
+          <p>Compare incoming and saved versions, then record the resolution for the audit trail.</p>
+          <span class="admin-tool-state">Planned</span>
+        </article>
+        <article class="admin-card admin-tool-card">
+          <span class="admin-tool-kicker">03 / Team</span>
+          <h3>Manage field staff</h3>
+          <p>Review staff activity, recent phone syncs, and access for field devices.</p>
+          <span class="admin-tool-state">Planned</span>
+        </article>
+        <article class="admin-card admin-tool-card">
+          <span class="admin-tool-kicker">04 / Communications</span>
+          <h3>Supporter updates</h3>
+          <p>Review draft updates tied to approved field stories before they are sent.</p>
+          <span class="admin-tool-state">Planned</span>
+        </article>
+      </div>
+    </section>
+
+    <aside class="admin-note" aria-label="Dashboard data status">
+      <span class="admin-note-mark" aria-hidden="true">i</span>
+      <p><strong>Dashboard data is not connected yet.</strong> Counts and activity will populate as the admin workflows and database tables are added.</p>
+    </aside>
+  </main>
+
+</div>
 <%- include('../partials/foot') %>

@@ -5,6 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= title %></title>
   <link rel="stylesheet" href="/css/site.css">
+  <% if (title === 'Dashboard') { %>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/fonts.css">
+  <link rel="stylesheet" href="/css/admin-dashboard.css">
+  <% } %>
+  <% if (typeof stylesheets !== 'undefined') { stylesheets.forEach((stylesheet) => { %>
+  <link rel="stylesheet" href="<%= stylesheet %>">
+  <% }); } %>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
