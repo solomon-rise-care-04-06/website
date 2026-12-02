@@ -1,0 +1,472 @@
+// Newsletter / donor update -> public /news (lib/newsletter.js,
+// routes/admin-newsletter.js, the /news routes in donor-site/app.js).
+//
+// Checks: figures equal the data and each has a source entry (pending and
+// rejected entries never count); exactly what the AI is sent, and what it
+// never is; AI down, slow or misbehaving -> template draft; who may
+// approve, publish and hide; CSRF and same-origin; /news shows only
+// published, unhidden issues; withdrawing a consent drops that story or
+// photo from a published issue; HTML is sanitized; migration 001 adds
+// exactly what schema.sql has.
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import request from 'supertest';
+import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
+import { describeDb } from './helpers/db.js';
+import app from '../app.js';
+import poolModule from '../db/pool.js';
+import staffSession from './helpers/staff-session.js';
+import storageModule from '../lib/storage.js';
+import newsletter from '../lib/newsletter.js';
+import aiModule from '../lib/ai.js';
+
+const { pool, query } = poolModule;
+const { createStaffSession } = staffSession;
+const { createStorage, keyFor } = storageModule;
+const { AiUnavailableError, createAi } = aiModule;
+const SECRET = process.env.SESSION_SECRET;
+const HOST = 'news.test';
+const ORIGIN = `http://${HOST}`;
+const uuid = () => crypto.randomUUID();
+
+// A period no other test file uses, so the figures are exactly ours.
+const START = '2025-03-01';
+const END = '2025-03-14';
+const SLUG = `${START}-to-${END}`;
+
+// ---------------------------------------------------------------------------
+// Pure: the prompt
+// ---------------------------------------------------------------------------
+it('buildNewsletterPrompt sends exactly the period, pillars, places, figure placeholders and story placeholders', () => {
+  const storyId = '0b9a7c1e-1111-4222-8333-944455556666';
+  const { system, prompt } = newsletter.buildNewsletterPrompt({
+    period: { start: '2025-03-01', end: '2025-03-14' },
+    pillars: ['Education', 'Basic Needs', 'Job Creation'],
+    places: [
+      { name: 'Test School Literacy', kind: 'project', pillar: 'Education', featured: true },
+      { name: 'Test Bakery', kind: 'business', pillar: 'Job Creation', featured: false },
+    ],
+    figures: [
+      { n: 1, label: 'People served: Education', value: 15 },
+      { n: 2, label: 'Monthly revenue in SBD at Test Bakery (March 2025)', value: 1234567 },
+    ],
+    stories: [{ storyId, place: 'Test School Literacy', pillar: 'Education', featured: true }],
+    scrubNames: ['Mere Kaku'],
+  });
+  expect(prompt).toBe([
+    `Period: ${newsletter.formatPeriod('2025-03-01', '2025-03-14')}`,
+    "SRCA's pillars: Education, Basic Needs, Job Creation",
+    '',
+    'Places with approved field reports:',
+    '- Test School Literacy (project, Education): HIGHLIGHT FIRST',
+    '- Test Bakery (business, Job Creation)',
+    '',
+    'Figures (use the placeholder, never the number):',
+    '- {fig:1} = 15: People served: Education',
+    '- {fig:2} = 1,234,567: Monthly revenue in SBD at Test Bakery (March 2025)',
+    '',
+    'Stories (use the placeholder alone in its own paragraph):',
+    `- {story:${storyId}}: a story from Test School Literacy (Education), HIGHLIGHT FIRST`,
+  ].join('\n'));
+  expect(system).toMatch(/Never write a digit/);
+  expect(system).toMatch(/Never invent numbers/);
+});
+
+it('buildNewsletterPrompt runs through the scrubber: a name in a place name is removed, placeholders survive', () => {
+  const storyId = '12345678-1234-4234-8234-123456789012';   // digits that look like a phone number
+  const { prompt } = newsletter.buildNewsletterPrompt({
+    period: { start: '2025-03-01', end: '2025-03-14' },
+    places: [{ name: 'Mere Kaku Garden', kind: 'project', pillar: 'Basic Needs', featured: false }],
+    figures: [{ n: 1, label: 'People served: Basic Needs', value: 7 }],
+    stories: [{ storyId, place: 'Mere Kaku Garden', pillar: 'Basic Needs', featured: false }],
+    scrubNames: ['Mere Kaku'],
+  });
+  expect(prompt).not.toMatch(/Mere|Kaku/);
+  expect(prompt).toContain('[name] Garden');
+  expect(prompt).toContain(`{story:${storyId}}`);
+});
+
+it('parseAiDraft rejects a reply that writes a number itself, and drops unknown placeholders', () => {
+  const opts = { figureNumbers: new Set([1]), storyIds: new Set(['0b9a7c1e-1111-4222-8333-944455556666']) };
+  expect(newsletter.parseAiDraft('SUBJECT: Hi\nSUMMARY: A\nBODY:\n<p>We served 40 people.</p>', opts).invalid).toBeTruthy();
+  const ok = newsletter.parseAiDraft('SUBJECT: Good news\nSUMMARY: Read on.\nBODY:\n<p>We served {fig:1} people and {fig:9} more.</p><p>{photo:abc}</p><script>x()</script>', opts);
+  expect(ok).toEqual({ subject: 'Good news', summary: 'Read on.', body: '<p>We served {fig:1} people and  more.</p><p></p>' });
+});
+
+it('sanitizeBody keeps only the allowlist: no script, no img, no event handlers, https or relative links only', () => {
+  const dirty = '<h2 onclick="x()">Hi</h2><script>alert(1)</script><img src=x onerror=alert(2)>'
+    + '<p><a href="javascript:alert(3)">a</a><a href="http://x.org">b</a><a href="//x.org">c</a>'
+    + '<a href="https://srca.org/x">d</a><a href="/news">e</a><span style="color:red">f</span></p><iframe src="https://x.org"></iframe>';
+  expect(newsletter.sanitizeBody(dirty)).toBe(
+    '<h2>Hi</h2><p><a>a</a><a>b</a><a>c</a><a href="https://srca.org/x">d</a><a href="/news">e</a>f</p>');
+});
+
+// ---------------------------------------------------------------------------
+// With the database
+// ---------------------------------------------------------------------------
+describeDb('newsletter', () => {
+  let ids, cookies, csrf;
+  const E = {};          // entry ids
+  const C = {};          // consent ids
+  const S = {};          // story ids
+  const P = {};          // photo ids
+  const storage = createStorage();
+
+  const get = (p, who = 'editor') => request(app).get(p).set('Host', HOST).set('Cookie', cookies[who]);
+  const pub = (p) => request(app).get(p).set('Host', HOST);
+  const post = (p, form = {}, who = 'editor', { token = true, origin = ORIGIN } = {}) => {
+    const r = request(app).post(p).set('Host', HOST).set('Cookie', cookies[who]).type('form');
+    if (origin) r.set('Origin', origin);
+    return r.send(token ? { _csrf: csrf[who], ...form } : form);
+  };
+  const audits = async (action, id) => (await query(
+    `SELECT user_id, details FROM audit_log WHERE action = $1 AND record_id = $2 ORDER BY audit_id`, [action, String(id)])).rows;
+  const entry = async (o) => {
+    const id = uuid();
+    await query(
+      `INSERT INTO field_entry (entry_id, project_id, business_id, entry_type, entry_date, people_served, latitude, longitude,
+                                recorded_by, recorded_at, review_status, feature_in_newsletter)
+       VALUES ($1, $2, $3, $4, $5, $6, -9.433, 159.95, $7, now(), $8, $9)`,
+      [id, o.project ?? null, o.business ?? null, o.type, o.date, o.people ?? null, ids.agent, o.status || 'approved', Boolean(o.featured)]);
+    if (o.metrics) {
+      await query(`INSERT INTO business_metric (entry_id, reporting_month, employee_count, revenue_sbd) VALUES ($1, $2, $3, $4)`,
+        [id, o.metrics.month, o.metrics.employees, o.metrics.revenue]);
+    }
+    return id;
+  };
+  const consent = async (name, newsletterOk) => {
+    const id = uuid();
+    await query(`INSERT INTO consent_record (consent_id, person_name, method, allow_website, allow_newsletter, given_at, recorded_by)
+                 VALUES ($1, $2, 'verbal', true, $3, now(), $4)`, [id, name, newsletterOk, ids.agent]);
+    return id;
+  };
+  const photo = async (entryId, { people = false, consents = [], alt }) => {
+    const id = uuid();
+    await query(`INSERT INTO photo (photo_id, entry_id, s3_key, has_people, alt_text, width_px, height_px, upload_status)
+                 VALUES ($1, $2, $3, $4, $5, 1600, 1200, 'uploaded')`, [id, entryId, keyFor(id, 'original'), people, alt]);
+    for (const c of consents) await query(`INSERT INTO photo_consent (photo_id, consent_id) VALUES ($1, $2)`, [id, c]);
+    for (const s of ['original', 'web', 'thumb']) await storage.putObject(keyFor(id, s), Buffer.from(`fake ${s}`));
+    return id;
+  };
+  const story = async (entryId, { title, body, status = 'published', consents = [] }) => {
+    const id = uuid();
+    await query(`INSERT INTO story (story_id, entry_id, title, body, status) VALUES ($1, $2, $3, $4, $5)`, [id, entryId, title, body, status]);
+    for (const c of consents) await query(`INSERT INTO story_consent (story_id, consent_id) VALUES ($1, $2)`, [id, c]);
+    return id;
+  };
+
+  beforeAll(async () => {
+    await query(`INSERT INTO app_user (email, full_name, role) VALUES
+                   ('viewer@example.org', 'Test Viewer', 'viewer'), ('admin@example.org', 'Test Admin', 'admin')
+                 ON CONFLICT (email) DO NOTHING`);
+    ids = (await query(
+      `SELECT (SELECT project_id FROM project WHERE slug='test-school-literacy') AS school,
+              (SELECT project_id FROM project WHERE slug='test-market-vendors') AS market,
+              (SELECT business_id FROM business WHERE slug='test-bakery') AS bakery,
+              (SELECT user_id FROM app_user WHERE email='agent@example.org') AS agent,
+              (SELECT user_id FROM app_user WHERE email='editor@example.org') AS editor,
+              (SELECT user_id FROM app_user WHERE email='viewer@example.org') AS viewer,
+              (SELECT user_id FROM app_user WHERE email='admin@example.org') AS admin`)).rows[0];
+    const mk = (id, role) => createStaffSession(pool, { id, role }, SECRET);
+    const made = { editor: await mk(ids.editor, 'editor'), admin: await mk(ids.admin, 'admin'), viewer: await mk(ids.viewer, 'viewer') };
+    cookies = Object.fromEntries(Object.entries(made).map(([k, v]) => [k, v.cookie]));
+    csrf = Object.fromEntries(Object.entries(made).map(([k, v]) => [k, v.csrf]));
+
+    // Approved entries in the period...
+    E.schoolVisit = await entry({ project: ids.school, type: 'visit', date: '2025-03-02', people: 10, featured: true });
+    E.schoolServed = await entry({ project: ids.school, type: 'people_served', date: '2025-03-05', people: 5 });
+    E.marketVisit = await entry({ project: ids.market, type: 'visit', date: '2025-03-03', people: 7 });
+    E.bakeryFeb = await entry({ business: ids.bakery, type: 'business_metrics', date: '2025-03-04', metrics: { month: '2025-02-01', employees: 3, revenue: 1500 } });
+    E.bakeryMar = await entry({ business: ids.bakery, type: 'business_metrics', date: '2025-03-10', metrics: { month: '2025-03-01', employees: 4, revenue: 2000 } });
+    // ...and ones that must never count.
+    E.pending = await entry({ project: ids.school, type: 'visit', date: '2025-03-06', people: 100, status: 'pending' });
+    E.rejected = await entry({ project: ids.school, type: 'visit', date: '2025-03-07', people: 1000, status: 'rejected' });
+    E.outside = await entry({ project: ids.school, type: 'visit', date: '2025-03-20', people: 50 });
+
+    C.yes = await consent('Mere Kaku', true);
+    C.no = await consent('John Tobo', false);
+    S.ok = await story(E.schoolVisit, { title: 'Mere’s reading corner', body: 'Mere Kaku now reads to six children every afternoon.', consents: [C.yes] });
+    S.noConsent = await story(E.schoolVisit, { title: 'John’s new shelf', body: 'John Tobo built a shelf.', consents: [C.no] });
+    S.draft = await story(E.schoolVisit, { title: 'Unfinished story', body: 'Not yet.', status: 'draft' });
+    P.plain = await photo(E.schoolVisit, { alt: 'Books on the new shelf' });
+    P.consented = await photo(E.marketVisit, { people: true, consents: [C.yes], alt: 'A reader at the market library' });
+    P.notForNewsletter = await photo(E.schoolServed, { people: true, consents: [C.no], alt: 'Not for the newsletter' });
+    P.pendingEntry = await photo(E.pending, { alt: 'Pending entry photo' });
+  });
+
+  // Each test starts with no issue for the test period, even if one before it failed.
+  const clearIssues = () => query(`DELETE FROM newsletter WHERE period_start >= '2025-01-01' AND period_end <= '2025-12-31'`);
+  beforeEach(clearIssues);
+  afterAll(clearIssues);
+
+  // An AI stub that records what it was sent.
+  const recorder = (text = 'SUBJECT: Reading and business news\nSUMMARY: A good fortnight.\nBODY:\n<p>Our readers: {fig:1} people.</p>') => {
+    const calls = [];
+    return { calls, makeAi: () => ({ complete: async (req) => { calls.push(req); return { text }; } }) };
+  };
+
+  it('figures equal the data, each has at least one source entry, and pending, rejected and out-of-period entries never count', async () => {
+    const rec = recorder();
+    const out = await newsletter.createDraft({ start: START, end: END, userId: ids.editor, makeAi: rec.makeAi });
+    expect(out).toMatchObject({ result: 'ok', aiGenerated: true });
+    const { figures } = await newsletter.getForAdmin(out.id);
+    expect(figures.map((f) => [f.n, f.label, f.value])).toEqual([
+      [1, 'People served: Education', 15],
+      [2, 'People served: Job Creation', 7],
+      [3, 'Site visits: Education', 1],
+      [4, 'Site visits: Job Creation', 1],
+      [5, 'People employed at Test Bakery (March 2025)', 4],
+      [6, 'Monthly revenue in SBD at Test Bakery (March 2025)', 2000],
+    ]);
+    for (const f of figures) expect(f.sources.length).toBeGreaterThan(0);
+    expect(figures[0].entryIds.sort()).toEqual([E.schoolVisit, E.schoolServed].sort());
+    expect(figures[5].entryIds).toEqual([E.bakeryMar]);
+    const never = [E.pending, E.rejected, E.outside, E.bakeryFeb];
+    for (const f of figures) for (const id of never) expect(f.entryIds).not.toContain(id);
+
+    // newsletter_source: what the issue draws on, nothing it doesn't.
+    const sources = (await query(`SELECT entry_id FROM newsletter_source WHERE newsletter_id = $1`, [out.id])).rows.map((r) => r.entry_id);
+    expect(sources.sort()).toEqual([E.schoolVisit, E.schoolServed, E.marketVisit, E.bakeryMar].sort());
+    expect(await audits('newsletter_create', out.id)).toMatchObject([{ user_id: ids.editor, details: { ai_generated: true, figures: 6 } }]);
+
+    // The admin page links every figure to its entries.
+    const page = await get(`/admin/newsletters/${out.id}`);
+    expect(page.status).toBe(200);
+    for (const id of [E.schoolVisit, E.schoolServed, E.marketVisit, E.bakeryMar]) expect(page.text).toContain(`href="/admin/review/${id}"`);
+    for (const id of never) expect(page.text).not.toContain(id);
+
+    // What the AI was sent: placeholders and labels; never names, story
+    // titles or bodies, photo ids, GPS or consent data.
+    expect(rec.calls).toHaveLength(1);
+    expect(rec.calls[0].feature).toBe('newsletter_draft');
+    const sent = `${rec.calls[0].system}\n${rec.calls[0].prompt}`;
+    expect(sent).toContain('{fig:1} = 15: People served: Education');
+    expect(sent).toContain(`{story:${S.ok}}`);
+    expect(sent).toContain('Test School Literacy (project, Education): HIGHLIGHT FIRST');
+    for (const bad of ['Mere', 'Kaku', 'John', 'Tobo', 'Test Field Agent', 'reading corner', 'six children', 'shelf',
+      P.plain, P.consented, P.notForNewsletter, S.noConsent, S.draft, C.yes, C.no, '-9.43', '159.95', 'verbal', E.schoolVisit]) {
+      expect(sent).not.toContain(bad);
+    }
+
+    // Every figure ends up in the body (the AI used {fig:1}; the rest are
+    // listed), plus the allowed story and photos, never the others.
+    const body = (await query(`SELECT body_html FROM newsletter WHERE newsletter_id = $1`, [out.id])).rows[0].body_html;
+    for (let n = 1; n <= 6; n += 1) expect(body).toContain(`{fig:${n}}`);
+    expect(body).toContain(`{story:${S.ok}}`);
+    expect(body).toContain(`{photo:${P.plain}}`);
+    expect(body).toContain(`{photo:${P.consented}}`);
+    for (const id of [S.noConsent, S.draft, P.notForNewsletter, P.pendingEntry]) expect(body).not.toContain(id);
+    await newsletter.deleteDraft({ id: out.id, userId: ids.editor });
+  });
+
+  it('AI down, slow, or writing its own numbers -> a template draft with the same figures, ai_generated false; real calls are logged', async () => {
+    const down = await newsletter.createDraft({
+      start: START, end: END, userId: ids.editor,
+      makeAi: () => ({ complete: async () => { throw new AiUnavailableError('down'); } }),
+    });
+    expect(down).toMatchObject({ result: 'ok', aiGenerated: false, fallbackReason: 'the AI service was unavailable' });
+    const d = await newsletter.getForAdmin(down.id);
+    expect(d.newsletter.ai_generated).toBe(false);
+    expect(d.figures).toHaveLength(6);
+    for (let n = 1; n <= 6; n += 1) expect(d.newsletter.body_html).toContain(`{fig:${n}}`);
+    expect(d.previewHtml).toContain('15 people served and 1 site visits');
+    await newsletter.deleteDraft({ id: down.id, userId: ids.editor });
+
+    const slow = await newsletter.createDraft({
+      start: START, end: END, userId: ids.editor, timeoutMs: 50,
+      makeAi: () => ({ complete: () => new Promise(() => {}) }),
+    });
+    expect(slow).toMatchObject({ result: 'ok', aiGenerated: false, fallbackReason: 'the AI took longer than 15 seconds' });
+    await newsletter.deleteDraft({ id: slow.id, userId: ids.editor });
+
+    const sneaky = await newsletter.createDraft({ start: START, end: END, userId: ids.editor, makeAi: recorder('BODY:\n<p>We reached 999 people.</p>').makeAi });
+    expect(sneaky).toMatchObject({ result: 'ok', aiGenerated: false, fallbackReason: 'the AI wrote a number itself' });
+    await newsletter.deleteDraft({ id: sneaky.id, userId: ids.editor });
+
+    // The real driver (fake mode, failing) logs the call like the Coach does.
+    const before = Number((await query(`SELECT count(*) FROM ai_call_log WHERE feature = 'newsletter_draft' AND status = 'error'`)).rows[0].count);
+    const logged = await newsletter.createDraft({ start: START, end: END, userId: ids.editor, makeAi: (t) => createAi({ timeoutMs: t, failFeatures: 'all' }) });
+    expect(logged.aiGenerated).toBe(false);
+    const after = Number((await query(`SELECT count(*) FROM ai_call_log WHERE feature = 'newsletter_draft' AND status = 'error'`)).rows[0].count);
+    expect(after).toBe(before + 1);
+    await newsletter.deleteDraft({ id: logged.id, userId: ids.editor });
+  });
+
+  it('only admin and editor can create, approve, publish, hide and delete; viewer reads; CSRF and same-origin are enforced', async () => {
+    // Viewer: reads the list, sees no form, and every POST is refused.
+    const list = await get('/admin/newsletters', 'viewer');
+    expect(list.status).toBe(200);
+    expect(list.text).toContain('href="/admin/newsletters"');               // nav link for every staff role
+    expect(list.text).not.toContain('action="/admin/newsletters"');
+    expect((await post('/admin/newsletters', { period_start: START, period_end: END }, 'viewer')).status).toBe(403);
+
+    // Editor creates through the form (the fake AI driver writes the text).
+    const made = await post('/admin/newsletters', { period_start: START, period_end: END });
+    expect(made.status).toBe(303);
+    const id = Number(made.headers.location.split('/').pop());
+    expect(await audits('newsletter_create', id)).toHaveLength(1);
+    // The same period again goes to the existing issue.
+    expect((await post('/admin/newsletters', { period_start: START, period_end: END })).headers.location).toBe(`/admin/newsletters/${id}`);
+    expect((await post('/admin/newsletters', { period_start: END, period_end: START })).status).toBe(400);
+
+    // Missing token, foreign origin, no origin at all: refused, nothing changes.
+    expect((await post(`/admin/newsletters/${id}/publish`, {}, 'editor', { token: false })).status).toBe(403);
+    expect((await post(`/admin/newsletters/${id}/publish`, {}, 'editor', { origin: 'https://evil.example' })).status).toBe(403);
+    expect((await post(`/admin/newsletters/${id}/publish`, {}, 'editor', { origin: null })).status).toBe(403);
+    expect((await post(`/admin/newsletters/${id}/publish`, {}, 'viewer')).status).toBe(403);
+    expect((await query(`SELECT status FROM newsletter WHERE newsletter_id = $1`, [id])).rows[0].status).toBe('draft');
+    expect((await pub(`/news/${SLUG}`)).status).toBe(404);
+
+    // Viewer sees the draft read-only.
+    const asViewer = await get(`/admin/newsletters/${id}`, 'viewer');
+    expect(asViewer.status).toBe(200);
+    expect(asViewer.text).not.toContain('/publish');
+    expect(asViewer.text).not.toContain('name="body_html"');
+
+    // Admin approves and publishes.
+    const ok = await post(`/admin/newsletters/${id}/publish`, {}, 'admin');
+    expect(ok.status).toBe(303);
+    const row = (await query(`SELECT * FROM newsletter WHERE newsletter_id = $1`, [id])).rows[0];
+    expect(row).toMatchObject({ status: 'approved', approved_by: ids.admin, slug: SLUG });
+    expect(row.approved_at).toBeTruthy();
+    expect(row.web_published_at).toBeTruthy();
+    expect(await audits('newsletter_publish', id)).toMatchObject([{ user_id: ids.admin, details: { slug: SLUG } }]);
+    // Approved issues can't be edited or deleted.
+    await post(`/admin/newsletters/${id}`, { subject: 'Changed', summary: 'x', body_html: '<p>x</p>' });
+    expect((await query(`SELECT subject FROM newsletter WHERE newsletter_id = $1`, [id])).rows[0].subject).not.toBe('Changed');
+    await post(`/admin/newsletters/${id}/delete`);
+    expect((await query(`SELECT 1 FROM newsletter WHERE newsletter_id = $1`, [id])).rowCount).toBe(1);
+
+    // /news lists it and shows it, figures as plain numbers, no admin links.
+    const news = await pub('/news');
+    expect(news.status).toBe(200);
+    expect(news.text).toContain(`href="/news/${SLUG}"`);
+    expect(news.text).toContain(row.subject);
+    const issue = await pub(`/news/${SLUG}`);
+    expect(issue.status).toBe(200);
+    expect(issue.text).toContain('Mere’s reading corner');
+    expect(issue.text).not.toContain('/admin/review/');
+    expect(issue.text).not.toMatch(/\{(fig|story|photo):/);
+
+    // Hide: viewer can't; a reason is required; then it's gone.
+    expect((await post(`/admin/newsletters/${id}/hide`, { reason: 'Typo' }, 'viewer')).status).toBe(403);
+    expect((await post(`/admin/newsletters/${id}/hide`, { reason: 'Typo' }, 'editor', { token: false })).status).toBe(403);
+    expect((await post(`/admin/newsletters/${id}/hide`, { reason: '   ' })).status).toBe(400);
+    expect((await post(`/admin/newsletters/${id}/hide`, { reason: 'Wrong business named' })).status).toBe(303);
+    expect((await query(`SELECT web_hidden_by, web_hidden_reason FROM newsletter WHERE newsletter_id = $1`, [id])).rows[0])
+      .toEqual({ web_hidden_by: ids.editor, web_hidden_reason: 'Wrong business named' });
+    expect(await audits('newsletter_hide', id)).toMatchObject([{ user_id: ids.editor, details: { reason: 'Wrong business named' } }]);
+    expect((await pub(`/news/${SLUG}`)).status).toBe(404);
+    expect((await pub('/news')).text).not.toContain(`/news/${SLUG}`);
+    await query(`DELETE FROM newsletter WHERE newsletter_id = $1`, [id]);
+
+    // Delete: drafts only, through the confirm page, audited.
+    const draft = await newsletter.createDraft({ start: START, end: END, userId: ids.editor, makeAi: recorder().makeAi });
+    expect((await get(`/admin/newsletters/${draft.id}/delete`)).status).toBe(200);
+    expect((await get(`/admin/newsletters/${draft.id}/delete`, 'viewer')).status).toBe(403);
+    expect((await post(`/admin/newsletters/${draft.id}/delete`, {}, 'viewer')).status).toBe(403);
+    expect((await post(`/admin/newsletters/${draft.id}/delete`)).status).toBe(303);
+    expect((await query(`SELECT 1 FROM newsletter WHERE newsletter_id = $1`, [draft.id])).rowCount).toBe(0);
+    expect(await audits('newsletter_delete', draft.id)).toHaveLength(1);
+  });
+
+  it('withdrawing a consent removes that story and photo from a published issue; other content stays', async () => {
+    const out = await newsletter.createDraft({ start: START, end: END, userId: ids.editor, makeAi: recorder().makeAi });
+    await newsletter.approveAndPublish({ id: out.id, userId: ids.editor });
+    const before = await pub(`/news/${SLUG}`);
+    expect(before.text).toContain('Mere’s reading corner');
+    expect(before.text).toContain('Mere Kaku now reads');
+    expect(before.text).toContain('A reader at the market library');
+    expect(before.text).toContain('Books on the new shelf');
+    expect(before.text).toMatch(/<img [^>]*loading="lazy"/);
+
+    await query(`UPDATE consent_record SET withdrawn_at = now(), withdrawn_by = $2 WHERE consent_id = $1`, [C.yes, ids.editor]);
+    const after = await pub(`/news/${SLUG}`);
+    expect(after.status).toBe(200);
+    expect(after.text).not.toContain('Mere');
+    expect(after.text).not.toContain('A reader at the market library');
+    expect(after.text).not.toContain(P.consented);
+    expect(after.text).toContain('Books on the new shelf');     // no people in it: stays
+    expect(after.text).toContain('15');                         // figures unchanged
+
+    await query(`UPDATE consent_record SET withdrawn_at = NULL, withdrawn_by = NULL WHERE consent_id = $1`, [C.yes]);
+    await query(`DELETE FROM newsletter WHERE newsletter_id = $1`, [out.id]);
+  });
+
+  it('HTML is sanitized on save and on render: a <script> in the body never reaches the page', async () => {
+    const out = await newsletter.createDraft({ start: START, end: END, userId: ids.editor, makeAi: recorder().makeAi });
+    const res = await post(`/admin/newsletters/${out.id}`, {
+      subject: 'Hello <b>there</b> {fig:1}', summary: 'Short.',
+      body_html: '<p>Served {fig:1}.</p><script>alert("x")</script><img src="https://evil.example/a.png" onerror="alert(1)"><p><a href="javascript:alert(2)">click</a></p>',
+    });
+    expect(res.status).toBe(303);
+    const saved = (await query(`SELECT subject, body_html FROM newsletter WHERE newsletter_id = $1`, [out.id])).rows[0];
+    expect(saved.subject).toBe('Hello there');
+    expect(saved.body_html).toBe('<p>Served {fig:1}.</p><p><a>click</a></p>');
+
+    // Even if bad HTML got into the database another way, rendering strips it.
+    await query(`UPDATE newsletter SET body_html = body_html || '<script>alert("y")</script><p onmouseover="z()">Hi</p>' WHERE newsletter_id = $1`, [out.id]);
+    await newsletter.approveAndPublish({ id: out.id, userId: ids.editor });
+    const page = await pub(`/news/${SLUG}`);
+    expect(page.status).toBe(200);
+    expect(page.text).toContain('Served 15.');
+    expect(page.text).not.toContain('alert(');
+    expect(page.text).not.toContain('onmouseover');
+    expect(page.text).not.toContain('evil.example');
+    await query(`DELETE FROM newsletter WHERE newsletter_id = $1`, [out.id]);
+  });
+
+  it('/news keeps its empty-state text when nothing is published, and unknown slugs are 404', async () => {
+    await query(`DELETE FROM newsletter WHERE period_start >= '2025-01-01' AND period_end <= '2025-12-31'`);
+    const res = await pub('/news');
+    if (!(await query(`SELECT 1 FROM v_public_newsletters`)).rowCount) {
+      expect(res.text).toContain('Newsletter issues will appear here as they’re published.');
+    }
+    expect((await pub('/news/2025-01-01-to-2025-01-14')).status).toBe(404);
+    expect((await pub('/news/not-a-slug')).status).toBe(404);
+  });
+
+  it('the database refuses a web-published issue that is not approved, and a hidden one with no hider', async () => {
+    const bad = query(`INSERT INTO newsletter (period_start, period_end, status, web_published_at) VALUES ('2025-02-01', '2025-02-02', 'draft', now())`);
+    await expect(bad).rejects.toThrow(/newsletter_web_needs_approval/);
+    const bad2 = query(`INSERT INTO newsletter (period_start, period_end, status, slug, approved_by, web_published_at, web_hidden_at)
+                        VALUES ('2025-02-03', '2025-02-04', 'approved', 'x', $1, now(), now())`, [ids.editor]);
+    await expect(bad2).rejects.toThrow(/newsletter_hidden_together/);
+    await query(`INSERT INTO newsletter (period_start, period_end) VALUES ('2025-02-05', '2025-02-06')`);
+    await expect(query(`INSERT INTO newsletter (period_start, period_end) VALUES ('2025-02-05', '2025-02-06')`)).rejects.toThrow(/newsletter_period_unique/);
+    await query(`DELETE FROM newsletter WHERE period_start = '2025-02-05'`);
+  });
+
+  it('migration 001 adds exactly what schema.sql has, and db:init does not run it', async () => {
+    const shape = async (client) => {
+      const cols = (await client.query(
+        `SELECT column_name, data_type, character_maximum_length, is_nullable FROM information_schema.columns
+         WHERE table_name = 'newsletter' ORDER BY column_name`)).rows;
+      const cons = (await client.query(
+        `SELECT conname, pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid = 'newsletter'::regclass ORDER BY conname`)).rows;
+      const view = (await client.query(`SELECT pg_get_viewdef('v_public_newsletters'::regclass) AS def`)).rows[0].def;
+      return { cols, cons, view };
+    };
+    const sql = fs.readFileSync(path.resolve('db/migrations/001_newsletter_news_page.sql'), 'utf8');
+    expect(sql).toMatch(/^BEGIN;$/m);
+    expect(sql).toMatch(/^COMMIT;$/m);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const fromSchema = await shape(client);
+      // Back to the database as it was before this change...
+      await client.query(`DROP VIEW v_public_newsletters`);
+      await client.query(`ALTER TABLE newsletter DROP COLUMN slug, DROP COLUMN summary, DROP COLUMN recipient_count,
+        DROP COLUMN web_published_at, DROP COLUMN web_hidden_at, DROP COLUMN web_hidden_by, DROP COLUMN web_hidden_reason,
+        DROP CONSTRAINT newsletter_period_unique`);
+      // ...then the migration (its own BEGIN/COMMIT removed: this test rolls back).
+      await client.query(sql.replace(/^(BEGIN|COMMIT);$/gm, ''));
+      expect(await shape(client)).toEqual(fromSchema);
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+    expect(fs.readFileSync(path.resolve('scripts/init-db.js'), 'utf8')).not.toMatch(/migrations/);
+  });
+});

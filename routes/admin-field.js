@@ -76,15 +76,20 @@ function adminNavigation(user) {
 }
 
 // Every /admin page (Heidi's too): whether the shared navigation
-// (views/admin/navigation.ejs) shows our Field phones and Playbook links.
-// Same rules as the routes below: Field phones for admin/editor, Playbook
-// with playbook:edit. Only sets template variables; never blocks anything.
+// (views/admin/navigation.ejs) shows our Field phones, Playbook and
+// Newsletter links. Same rules as the routes: Field phones for
+// admin/editor, Playbook with playbook:edit, Newsletter for every staff role. Only sets template variables; never blocks anything.
 router.use((req, res, next) => {
   const user = req.session && req.session.user;
   res.locals.navFieldDevices = Boolean(user && WRITE_ROLES.includes(user.role));
   res.locals.navPlaybook = Boolean(user && hasPermission(user.role, 'playbook:edit'));
+  res.locals.navNewsletter = Boolean(user && READ_ROLES.includes(user.role));
   next();
 });
+
+// /admin/newsletters (donor updates, routes/admin-newsletter.js). Mounted
+// here so app.js stays as it is; it sets its own headers and checks.
+router.use(require('./admin-newsletter'));
 
 router.use(PAGES, (req, res, next) => {
   const user = req.session && req.session.user;

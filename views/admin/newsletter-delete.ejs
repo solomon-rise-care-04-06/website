@@ -1,0 +1,22 @@
+<%# Confirmation step for Delete draft: a real page, not a JavaScript confirm(). %>
+<%- include('field/shell-head') %>
+<main id="main" class="admin-main">
+  <section class="admin-welcome" aria-labelledby="page-title">
+    <p class="admin-eyebrow">Newsletter</p>
+    <h1 id="page-title" class="srca-heading--hunter">Delete draft</h1>
+    <p class="admin-intro"><a class="srca-link" href="/admin/newsletters/<%= newsletter.newsletter_id %>">Back to the draft</a></p>
+  </section>
+  <% if (newsletter.status !== 'draft') { %>
+  <p class="srca-notice" role="status">This issue has been approved, so it can’t be deleted. To take it off the public site, use “Hide from /news”.</p>
+  <% } else { %>
+  <p>You’re about to delete the draft for <strong><%= newsletter.periodLabel %></strong><% if (newsletter.subject) { %>, “<%= newsletter.subject %>”<% } %>. Its text is lost; the field entries it used aren’t touched. You can make a new draft for the same period afterwards.</p>
+  <form method="post" action="/admin/newsletters/<%= newsletter.newsletter_id %>/delete" class="review-confirm admin-card">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="review-confirm-actions">
+      <button class="srca-button" type="submit">Delete draft</button>
+      <a class="srca-link" href="/admin/newsletters/<%= newsletter.newsletter_id %>">Cancel</a>
+    </div>
+  </form>
+  <% } %>
+</main>
+<%- include('field/shell-foot') %>
