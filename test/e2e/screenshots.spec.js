@@ -52,8 +52,27 @@ test('field screens at 360x740, and first-load size', async ({ page, context }) 
   await page.locator('#tabs a[data-tab=new]').click();
   await expect(page.getByRole('heading', { name: 'New entry' })).toBeVisible();
   await expect(page.locator('#f-location')).toContainText('Location');
+  // Which controls are cut by the sticky Save bar in the first view
+  // (partly above it, partly under it). Recorded in layout.json for review,
+  // not asserted: with a long form under a sticky bar, what gets cut
+  // depends on the font, the place names and whether a place is chosen.
+  const halfHidden = () => page.evaluate(() => {
+    const barTop = document.querySelector('.save-bar').getBoundingClientRect().top;
+    return [...document.querySelectorAll('main input, main select, main textarea, main button, main .chip, main .types label')]
+      .filter((el) => el.offsetParent && !el.closest('.save-bar'))
+      .map((el) => ({ el, r: el.getBoundingClientRect() }))
+      .filter(({ r }) => r.top < barTop && r.bottom > barTop)
+      .map(({ el, r }) => `${el.id || el.textContent.trim() || el.tagName} ${Math.round(r.top)}-${Math.round(r.bottom)} bar ${Math.round(barTop)}`);
+  });
+  const layout = { new_entry: await halfHidden() };
   await page.screenshot({ path: path.join(OUT, '2-new-entry.png') });
   await page.screenshot({ path: path.join(OUT, '2-new-entry-full.png'), fullPage: true });
+  // With a place chosen: the one-line "pillar · place" summary appears.
+  await page.getByLabel('Project or business').selectOption({ label: 'Test School Literacy' });
+  await expect(page.locator('#f-place-summary')).toBeVisible();
+  layout.place_chosen = await halfHidden();
+  fs.writeFileSync(path.join(OUT, 'layout.json'), JSON.stringify({ cut_by_save_bar: layout }, null, 2));
+  await page.screenshot({ path: path.join(OUT, '2b-place-chosen.png') });
 
   // ---------- Coach ----------
   await page.locator('#tabs a[data-tab=coach]').click();
@@ -64,7 +83,7 @@ test('field screens at 360x740, and first-load size', async ({ page, context }) 
   await context.setOffline(true);
   await page.locator('#tabs a[data-tab=new]').click();
   await page.getByLabel('Project or business').selectOption({ label: 'Test School Literacy' });
-  await page.getByLabel('What happened').fill('Reading circle with year 3.');
+  await page.getByLabel('Note', { exact: true }).fill('Reading circle with year 3.');
   await page.getByRole('button', { name: 'Save on this phone' }).click();
   await expect(page.getByRole('heading', { name: '✓ Saved on this phone' })).toBeVisible();
   await page.locator('#tabs a[data-tab=home]').click();

@@ -32,7 +32,7 @@ test('photos wait for Wi-Fi; entries still sync', async ({ page }) => {
 
   await page.getByRole('link', { name: '＋ New entry' }).click();
   await page.getByLabel('Project or business').selectOption({ label: 'Test School Literacy' });
-  await page.getByLabel('What happened').fill('Wi-Fi test');
+  await page.getByLabel('Note', { exact: true }).fill('Wi-Fi test');
   await page.locator('input[type=file][capture]').setInputFiles(path.join(__dirname, '..', 'fixtures', 'photo-portrait-exif.jpg'));
   await page.getByLabel('Photo 1 caption').fill('Classroom');
   await page.getByRole('group', { name: 'Are there people in this photo?' }).getByLabel('No').check();

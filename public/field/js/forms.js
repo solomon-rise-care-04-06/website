@@ -129,8 +129,12 @@ export async function entryForm({ user, entryId = null, keep = null }) {
     filterStatus.append(h('p', { class: 'srca-notice' }, 'No projects or businesses are set up for you yet. Ask an admin.'));
   }
 
-  const pillarText = h('p', { class: 'readonly', id: 'f-pillar' });
-  const projectText = h('p', { class: 'readonly', id: 'f-project' });
+  // One short line under the dropdown once a place is chosen, e.g.
+  // "Basic Needs · Auki Water Tanks" (a business adds its project). Hidden
+  // until then, and read by TalkBack with the dropdown (aria-describedby).
+  const pillarText = h('span', { id: 'f-pillar' });
+  const projectText = h('span', { id: 'f-project' });
+  const placeSummary = h('p', { class: 'place-summary', id: 'f-place-summary', hidden: true }, pillarText, ' · ', projectText);
   const place = () => {
     const [kind, id] = placeSelect.value.split(':');
     const b = kind === 'b' ? businesses.find((x) => String(x.business_id) === id) : undefined;
@@ -139,8 +143,9 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   };
   const updatePillar = () => {
     const { b, p, best } = place();
-    pillarText.textContent = best ? best.pillar : 'Chosen automatically from the place';
-    projectText.textContent = b ? (p ? `${p.name} (this business’s project)` : '—') : p ? p.name : '—';
+    placeSummary.hidden = !best;
+    pillarText.textContent = best ? best.pillar : '';
+    projectText.textContent = b ? (p ? `${b.name} · ${p.name}` : b.name) : p ? p.name : '';
     updateLocationChip();
   };
   placeSelect.addEventListener('change', updatePillar);
@@ -337,7 +342,7 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   function showType(type) {
     for (const el of form.querySelectorAll('[data-for]')) el.hidden = !el.dataset.for.split(' ').includes(type);
     peopleLabel.textContent = type === 'people_served' ? 'Total people served (required)' : 'People present (optional)';
-    noteLabel.textContent = type === 'visit' ? 'What happened' : 'Note (optional)';
+    noteLabel.textContent = type === 'visit' ? 'Note' : 'Note (optional)';
   }
 
   // ---------- save ----------
@@ -349,14 +354,15 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   // e.g. two things called "What happened".)
   const card = (id, title, attrs, ...children) => h('section', { class: 'form-card', ...attrs }, h('h2', { id }, title), ...children);
   const filterField = field({ id: 'f-filter', label: 'Find a place', input: filterInput });
+  const placeField = field({ id: 'f-place', label: 'Project or business', hint: 'For business numbers, choose the business.', input: placeSelect });
+  placeSelect.after(placeSummary);
+  placeSelect.setAttribute('aria-describedby', `${placeSelect.getAttribute('aria-describedby')} f-place-summary`);
   filterInput.setAttribute('aria-describedby', `${filterInput.getAttribute('aria-describedby')} f-filter-status`);
   const form = h('form', { novalidate: true, onsubmit: (e) => { e.preventDefault(); save(); } },
     card('fc-place', 'Place', {},
       filterField,
       filterStatus,
-      field({ id: 'f-place', label: 'Project or business', hint: 'For business numbers, choose the business.', input: placeSelect }),
-      h('div', { class: 'field srca-field' }, h('span', { class: 'srca-help' }, 'Project'), projectText),
-      h('div', { class: 'field srca-field' }, h('span', { class: 'srca-help' }, 'Pillar'), pillarText),
+      placeField,
       chip),
     card('fc-what', 'What happened', {},
       typeGroup,
