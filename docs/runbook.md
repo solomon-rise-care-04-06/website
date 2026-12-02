@@ -11,6 +11,31 @@ TODO (Beanstalk console > Health; `/healthz` should return `ok`)
 ## Restore the database from a backup
 TODO (test one restore before launch)
 
+## Prepare the staff session table
+
+Fresh databases get `public.session` from `db/schema.sql`. Before deploying to an
+existing database or a restored backup, connect to `srca` as the database owner
+and run the SQL below. Apply the grant on fresh databases too, if `srca_app` has
+been created as a separate login. The app reads and writes sessions without
+creating tables at runtime.
+
+```sql
+BEGIN;
+CREATE TABLE IF NOT EXISTS public."session" (
+    sid varchar PRIMARY KEY,
+    sess json NOT NULL,
+    expire timestamp(6) NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "IDX_session_expire" ON public."session" (expire);
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."session" TO srca_app;
+COMMIT;
+```
+
+If an older release already failed to create the table, restart the Beanstalk
+app servers after applying the SQL. Verify by signing in, loading the
+authenticator screen or staff dashboard, and opening the public homepage in
+the same browser session.
+
 ## Rotate the database password
 TODO (Secrets Manager)
 
@@ -36,7 +61,7 @@ Run every SQL below on RDS from the jump box (see the last section for how to co
 
 ## An agent says entries won't sync
 
-1. **Is the phone signed out?** The app says "This phone was signed out by an admin" when its session was revoked or the user was disabled on `/admin/staff`. Check:
+1. **Is the phone signed out?** The app says "This phone was signed out by an admin" when its session was revoked or the user was paused. Check:
    ```sql
    SELECT s.session_id, s.device_label, s.created_at, s.expires_at, s.revoked_at, u.is_active
      FROM field_session s JOIN app_user u USING (user_id)
@@ -97,7 +122,7 @@ Check who signed out what:
 SELECT a.created_at, u.email AS by_staff, a.details FROM audit_log a JOIN app_user u USING (user_id)
  WHERE a.action = 'device_signed_out' ORDER BY a.created_at DESC LIMIT 20;
 ```
-The page lists only phones that can still sync (not revoked, not expired, agent active). To stop the person entirely, choose **Disable** for them on `/admin/staff`. Entries that hadn't synced are only on the lost phone and can't be recovered.
+The page lists only phones that can still sync (not revoked, not expired, agent active). To stop the person entirely, pause the account on `/admin/staff`. Entries that hadn't synced are only on the lost phone and can't be recovered.
 
 ## Withdrawing consent or a photo
 
@@ -124,19 +149,7 @@ Staff with `playbook:edit` (Admin, Editor) do this on **Playbook Pijin text** (`
 
 ## Creating a field agent account
 
-Admins do this themselves on `/admin/staff` (since #26); steps for staff are in `docs/admin-guide-field.md` §7. In short:
-
-1. **Create:** `/admin/staff` → Create staff account → Role **Field agent**, temporary password (12+ characters).
-2. **Enrol once at `/admin/login`:** email + temporary password → **Set up your authenticator** (setup key typed into the app by hand) → code → "You’re set up." Field agents get no admin session: `completeLogin` shows `admin/field-ready` instead, and any `/admin` page sends them back to the login page.
-3. **Sign in at `/field`:** same email and password, and the **next** code. `mfa_last_used_step` blocks reusing the enrolment code, so `/field/api/login` answers 401 for it.
-
-Audit rows: `mfa_enroll` at setup, `mfa_verify` on each later staff-site sign-in by a field agent.
-
-**Problems:**
-- *"That code was not accepted" / 401 on the phone right after setup:* they reused the setup code, or the phone's clock is off. Wait for a new code; check the phone's time is set automatically.
-- *Lost or replaced authenticator:* `/admin/staff` → **Reset MFA** (sets `mfa_enabled = false` and clears the secret, audit `mfa_reset`), then the agent enrols again from step 2. Reset MFA does **not** revoke field sessions: for a lost phone also use **Sign out this phone** on `/admin/field-devices`.
-- *Agent leaves:* **Disable** on `/admin/staff` (`is_active = false`, audit `status_change`). Every field session is refused at once (401 `revoked`).
-- `FIELD_STUB_PASSWORD` is never the way in production: the app ignores it unless `NODE_ENV` is `development` or `test`.
+Not possible from `/admin/staff` yet: that page manages only Admin, Editor and Viewer accounts, and a field agent can't enrol an authenticator there. In production a field agent needs a password and an enrolled authenticator (the development-only `FIELD_STUB_PASSWORD` is ignored when `NODE_ENV=production`). This needs a change to the staff page (Heidi's); it's listed in `docs/field-app-handoff.md` under known issues.
 
 ## Run the admin auth migration and playbook cards on RDS
 
