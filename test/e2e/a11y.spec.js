@@ -99,7 +99,7 @@ test.describe('field screens (360x740 phone)', () => {
 test.describe('admin pages (desktop)', () => {
   test.use({ viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false });
 
-  test('/admin/review and /admin/conflicts, list and detail', async ({ page, context, request }) => {
+  test('/admin/review, /admin/conflicts, /admin/field-devices, /admin/playbook and the confirm pages', async ({ page, context, request }) => {
     const ours = [];
     const check = async (name) => ours.push(...(await scan(page, `admin: ${name}`)).filter((v) => v.owner === 'ours'));
 
@@ -121,6 +121,19 @@ test.describe('admin pages (desktop)', () => {
       await request.post('/field/api/sync', { headers: { Authorization: `Bearer ${token}` }, data: { device_id: deviceId, entries: [entry(note, base)] } });
     }
 
+    // An entry with a person in a photo, for the consent section and the
+    // Withdraw consent / Remove photo confirmation pages (Phase 6b).
+    const peopleEntry = crypto.randomUUID();
+    const consentId = crypto.randomUUID();
+    const photoId = crypto.randomUUID();
+    await request.post('/field/api/sync', { headers: { Authorization: `Bearer ${token}` }, data: {
+      device_id: deviceId,
+      consents: [{ consent_id: consentId, person_name: 'Ana Rove', method: 'verbal', is_minor: false, guardian_name: null,
+        allow_website: true, allow_newsletter: false, given_at: '2026-11-20T01:00:00.000Z' }],
+      entries: [{ ...entry('With a person', 0), entry_id: peopleEntry, photos: [{ photo_id: photoId, width_px: 1600, height_px: 1200,
+        file_bytes: 300000, sha256: crypto.randomBytes(32).toString('hex'), has_people: true, alt_text: 'Ana at the tank', consent_ids: [consentId] }] }],
+    } });
+
     const { rows: [editor] } = await db.query(`SELECT user_id FROM app_user WHERE email = 'editor@example.org'`);
     const staff = await createStaffSession(db, { id: editor.user_id, role: 'editor' }, 'e2e-only-secret');
     await context.addCookies([{ name: staff.name, value: encodeURIComponent(staff.value), domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax' }]);
@@ -135,6 +148,19 @@ test.describe('admin pages (desktop)', () => {
     const { rows: [c] } = await db.query(`SELECT conflict_id FROM sync_conflict WHERE entry_id = $1`, [entryId]);
     await page.goto(`/admin/conflicts/${c.conflict_id}`);
     await check('conflict detail');
+    await page.goto(`/admin/review/${peopleEntry}`);
+    await expect(page.getByRole('heading', { level: 2, name: 'People and consent' })).toBeVisible();
+    await check('review detail with consent');
+    await page.goto(`/admin/review/${peopleEntry}/consents/${consentId}/withdraw`);
+    await check('withdraw consent confirm');
+    await page.goto(`/admin/review/${peopleEntry}/photos/${photoId}/remove`);
+    await check('remove photo confirm');
+    await page.goto('/admin/field-devices');
+    await expect(page.getByRole('heading', { level: 1, name: 'Field phones' })).toBeVisible();
+    await check('field phones');
+    await page.goto('/admin/playbook');
+    await expect(page.getByRole('heading', { level: 1, name: 'Playbook: Pijin text' })).toBeVisible();
+    await check('playbook');
 
     // Leave the database as we found it: other specs count open conflicts.
     await db.query(`DELETE FROM sync_conflict WHERE entry_id = $1 OR other_entry_id = $1`, [entryId]);

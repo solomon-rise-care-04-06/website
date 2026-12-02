@@ -64,7 +64,7 @@ SELECT ph.photo_id, ph.upload_status, ph.created_at, u.email
 If photos from *every* phone are stuck, check in this order:
 1. **CORS on the S3 bucket.** The phone POSTs straight to S3. The bucket's CORS must allow `POST` from the site's origin (`https://<our domain>`). A CORS error shows in the phone's browser console, not in our logs.
 2. **CSP.** `routes/field.js` adds the bucket to the field app's `connect-src` only when `STORAGE_DRIVER=s3` and `S3_BUCKET` are both set on Beanstalk. Missing either means the browser blocks the upload (a "Content Security Policy" console error).
-3. **IAM.** The Beanstalk instance role needs `s3:PutObject` and `s3:GetObject` on `arn:aws:s3:::<bucket>/photos/*`. Without them the server can't sign uploads or read photos back to process them (`AccessDenied` in the Beanstalk logs).
+3. **IAM.** The Beanstalk instance role needs `s3:PutObject`, `s3:GetObject` and `s3:DeleteObject` (for removed photos) on `arn:aws:s3:::<bucket>/photos/*`. Without them the server can't sign uploads or read photos back to process them (`AccessDenied` in the Beanstalk logs).
 4. **sharp.** After upload, the server re-encodes each photo with `sharp` (strips metadata, makes the smaller copies). If the logs show `Could not load the "sharp" module`, the installed build doesn't match the server: redeploy so Beanstalk runs `npm install` on the instance, rather than shipping a `node_modules` built on a Mac.
 
 A photo with `upload_status = 'failed'` was rejected by the server (too big or not a real image). The agent can remove it and take it again.
@@ -90,40 +90,37 @@ See "Anthropic API key (the Coach)" above: new key in the Claude Console, update
 
 ## Signing out a lost or stolen phone
 
-There's no button for this yet. Find the phone's session, then revoke it:
-```sql
-SELECT s.session_id, s.device_label, s.created_at, s.expires_at
-  FROM field_session s JOIN app_user u USING (user_id)
- WHERE u.email = '<agent email>' AND s.revoked_at IS NULL ORDER BY s.created_at DESC;
+Staff (Admin or Editor) do this themselves now: **Field phones** (`/admin/field-devices`) → **Sign out this phone**. It sets `field_session.revoked_at` / `revoked_by` and writes an `audit_log` row (`device_signed_out`). The phone's next request gets 401 `revoked` and the app goes to the sign-in screen. Steps for staff are in `docs/admin-guide-field.md` §6.
 
-UPDATE field_session
-   SET revoked_at = now(), revoked_by = (SELECT user_id FROM app_user WHERE email = '<your staff email>')
- WHERE session_id = '<session_id>' AND revoked_at IS NULL;
+Check who signed out what:
+```sql
+SELECT a.created_at, u.email AS by_staff, a.details FROM audit_log a JOIN app_user u USING (user_id)
+ WHERE a.action = 'device_signed_out' ORDER BY a.created_at DESC LIMIT 20;
 ```
-The phone's next request is refused and it shows "This phone was signed out by an admin". If you can't tell which session is the lost phone, revoke all of that agent's open sessions (drop the `session_id` condition and use `user_id`), and the agent signs in again on their other phone. To stop the person entirely, pause the account: `UPDATE app_user SET is_active = false WHERE email = '<agent email>';` (this ends every session of that user). Entries that hadn't synced are only on the lost phone and can't be recovered.
+The page lists only phones that can still sync (not revoked, not expired, agent active). To stop the person entirely, pause the account on `/admin/staff`. Entries that hadn't synced are only on the lost phone and can't be recovered.
 
 ## Withdrawing consent or a photo
 
-There's no button for this yet either. **One person, every photo of them:**
+Staff do this on the entry page: **Withdraw consent** (per person) or **Remove photo** (per photo), each with a confirmation page (`docs/admin-guide-field.md` §4). What it does, in one transaction with an `audit_log` row (`consent_withdrawn` / `photo_removed`):
+- `consent_record.withdrawn_at/withdrawn_by/withdrawn_reason` set; every photo linked to that consent gets `is_withdrawn = true`; every story linked to it gets `status = 'withdrawn'`.
+- `v_public_photos` drops them at once (it checks both flags).
+- **After** the commit, the photo files (`photos/original|web|thumb/<id>.jpg`) are deleted from S3. The instance role needs **`s3:DeleteObject`** on `photos/*` as well as Put/Get.
+
+### Withdrawn photo files still in storage
+
+If S3 refused the delete, staff see "couldn't be deleted from storage yet". The photo is already hidden and the review page no longer issues links to it, so this is clean-up, not an emergency. Check the IAM role has `s3:DeleteObject`, then delete the leftovers:
 ```sql
-UPDATE consent_record
-   SET withdrawn_at = now(), withdrawn_by = (SELECT user_id FROM app_user WHERE email = '<your staff email>'),
-       withdrawn_reason = '<short reason>'
- WHERE consent_id = '<consent_id>' AND withdrawn_at IS NULL;
+-- withdrawn photos (the audit row says when)
+SELECT photo_id, withdrawn_at FROM photo WHERE is_withdrawn ORDER BY withdrawn_at DESC;
 ```
-**One photo:** `UPDATE photo SET is_withdrawn = true, withdrawn_at = now(), withdrawn_by = <your user_id> WHERE photo_id = '<photo_id>';`
-The public site stops showing it at once (the public views check both), and already-issued photo links expire within an hour. The review page then marks it "(withdrawn)".
+```bash
+for size in original web thumb; do aws s3 rm "s3://<bucket>/photos/$size/<photo_id>.jpg"; done
+```
+Deleting a key that's already gone is harmless.
 
 ## Approving a Pijin playbook card
 
-Remove the draft marker from the card's Pijin title once an SRCA staff member has checked the text:
-```sql
-UPDATE playbook_card_text t
-   SET title = regexp_replace(title, '\s*\(DRAFT, needs SRCA review\.\)$', '')
-  FROM playbook_card c
- WHERE c.card_id = t.card_id AND c.card_code = '<e.g. PB-PRC-01>' AND t.lang = 'pis';
-```
-Phones show it without the DRAFT label after their next sync.
+Staff with `playbook:edit` (Admin, Editor) do this on **Playbook Pijin text** (`/admin/playbook`) → **Approve Pijin text**. It strips the "(DRAFT, needs SRCA review.)" marker from the `pis` title, bumps `playbook_card.updated_at` and `version` (phones only fetch cards whose `updated_at` moved), and writes an `audit_log` row (`pis_card_approved`). There's still no editor for the card text itself: corrections are SQL updates to `playbook_card_text`, followed by `UPDATE playbook_card SET updated_at = now(), version = version + 1 WHERE card_code = '<code>';` so phones pick them up.
 
 ## Creating a field agent account
 

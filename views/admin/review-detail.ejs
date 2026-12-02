@@ -85,10 +85,13 @@
           <img src="<%= p.url %>" alt="<%= p.alt_text || `Photo ${i + 1} (the agent gave no description)` %>"
                <% if (p.width_px && p.height_px) { %>width="<%= p.width_px %>" height="<%= p.height_px %>"<% } %> loading="lazy">
           <% } else { %>
-          <p class="review-photo-missing"><%= p.upload_status === 'uploaded' ? 'Photo file not found in storage.' : 'Still uploading from the phone.' %></p>
+          <p class="review-photo-missing"><%= p.is_withdrawn ? 'Removed. The photo files were deleted.' : p.upload_status === 'uploaded' ? 'Photo file not found in storage.' : 'Still uploading from the phone.' %></p>
           <% } %>
           <figcaption>
-            <p><%= p.alt_text || 'No description.' %><% if (p.is_withdrawn) { %> <strong>(withdrawn)</strong><% } %></p>
+            <p><%= p.alt_text || 'No description.' %><% if (p.is_withdrawn) { %> <strong>(removed)</strong><% } %></p>
+            <% if (canWrite && !p.is_withdrawn) { %>
+            <p><a class="srca-link" href="/admin/review/<%= e.entry_id %>/photos/<%= p.photo_id %>/remove">Remove photo<span class="srca-visually-hidden"> (<%= p.alt_text || `photo ${i + 1}` %>)</span></a></p>
+            <% } %>
             <% if (p.has_people && !p.consents.length) { %>
             <p class="srca-notice srca-notice--error">No consent: will stay hidden from the public site.</p>
             <% } else if (!p.has_people) { %>
@@ -111,6 +114,26 @@
     </ul>
     <% } %>
   </section>
+
+  <% if (people.length) { %>
+  <section class="review-section" aria-labelledby="h-people">
+    <h2 id="h-people" class="srca-h3">People and consent</h2>
+    <p class="srca-help">If someone no longer agrees to appear, withdraw their consent: every photo of them is removed and its files deleted, and stories naming them are withdrawn. You’ll be asked to confirm.</p>
+    <ul class="srca-list review-people">
+      <% for (const c of people) { %>
+      <li>
+        <strong><%= c.person_name %></strong><% if (c.is_minor) { %> (minor, guardian: <%= c.guardian_name || 'missing' %>)<% } %>.
+        <%= c.photo_count %> photo<%= c.photo_count === 1 ? '' : 's' %>, <%= c.story_count %> stor<%= c.story_count === 1 ? 'y' : 'ies' %>.
+        <% if (c.withdrawn_at) { %>
+        <strong>Consent withdrawn <%= fmtTime(c.withdrawn_at) %><% if (c.withdrawn_by_name) { %> by <%= c.withdrawn_by_name %><% } %>.</strong><% if (c.withdrawn_reason) { %> Reason: <%= c.withdrawn_reason %><% } %>
+        <% } else if (canWrite) { %>
+        <a class="srca-link" href="/admin/review/<%= e.entry_id %>/consents/<%= c.consent_id %>/withdraw">Withdraw consent<span class="srca-visually-hidden"> for <%= c.person_name %></span></a>
+        <% } %>
+      </li>
+      <% } %>
+    </ul>
+  </section>
+  <% } %>
 
   <% if (!canWrite) { %>
   <p class="srca-notice">You have read-only access, so there are no review actions here.</p>

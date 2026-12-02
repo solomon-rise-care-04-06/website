@@ -1,4 +1,5 @@
-<%# Shared head for Michael's admin pages (/admin/review, /admin/conflicts).
+<%# Shared head for Michael's admin pages (/admin/review, /admin/conflicts,
+    /admin/field-devices, /admin/playbook).
     Uses Ash's shared stylesheet unchanged (tokens.css + components.css) plus
     a few chip/layout rules in admin-field.css built only from her tokens.
     Heidi's views/partials/head.ejs is left alone. %>
@@ -38,3 +39,11 @@
     </div>
     <% } %>
   </header>
+  <%# Our Phase 6b pages. Heidi's navigation partial is hers, so these links
+      live here, shown only to people who may use the page. %>
+  <% if (locals.canWrite || locals.canEditPlaybook) { %>
+  <nav class="review-subnav" aria-label="Field tools">
+    <% if (locals.canWrite) { %><a class="srca-link" href="/admin/field-devices"<% if (locals.navCurrent === 'field-devices') { %> aria-current="page"<% } %>>Field phones</a><% } %>
+    <% if (locals.canEditPlaybook) { %><a class="srca-link" href="/admin/playbook"<% if (locals.navCurrent === 'playbook') { %> aria-current="page"<% } %>>Playbook Pijin text</a><% } %>
+  </nav>
+  <% } %>

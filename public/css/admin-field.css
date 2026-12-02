@@ -61,3 +61,11 @@
   .review-facts { grid-template-columns: 1fr; gap: var(--space-1); }
   .review-facts dd { margin-block-end: var(--space-3); }
 }
+
+/* Phase 6b: field tools links, confirmation pages, Pijin cards. Tokens only. */
+.review-subnav { display: flex; flex-wrap: wrap; gap: var(--space-5); max-inline-size: var(--content-width); margin-inline: auto; padding: var(--space-2) var(--space-5); font-size: var(--text-small); }
+.review-subnav [aria-current="page"] { font-weight: 700; }
+.review-confirm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5); margin-block-start: var(--space-4); }
+.review-confirm-thumb { display: block; max-inline-size: 20rem; block-size: auto; margin-block: var(--space-4); border-radius: var(--radius-card); }
+.review-card { margin-block: var(--space-5); padding: var(--space-4) var(--space-5); border: 1px solid var(--border-subtle); border-radius: var(--radius-card); }
+.review-people li { margin-block: var(--space-2); }

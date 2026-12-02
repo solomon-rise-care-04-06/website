@@ -15,11 +15,12 @@
 //   * POST also needs a same-origin Origin header (lib/same-origin.js).
 const express = require('express');
 const requireLogin = require('../middleware/requireLogin');
-const { hasPermission, ROLE_LABELS } = require('../middleware/permissions');
+const { hasPermission, requirePermission, ROLE_LABELS } = require('../middleware/permissions');
 const { csrfToken, requireCsrf } = require('../middleware/csrf');
 const { requireSameOrigin } = require('../lib/same-origin');
 const review = require('../lib/review');
 const conflicts = require('../lib/conflicts');
+const staffActions = require('../lib/staff-actions');
 const { createStorage } = require('../lib/storage');
 
 const router = express.Router();
@@ -32,7 +33,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 // Only these two page trees. The rest of /admin and the public site keep
 // helmet's site-wide policy untouched.
-const PAGES = ['/review', '/conflicts'];
+const PAGES = ['/review', '/conflicts', '/field-devices', '/playbook'];
 
 // These pages hold people's names, consents and GPS: never cache them in the
 // browser or a proxy. With S3 photos, the pages show presigned S3 URLs, so
@@ -80,6 +81,8 @@ router.use(PAGES, (req, res, next) => {
   res.locals.fmtTime = fmtTime;
   res.locals.fmtNum = fmtNum;
   res.locals.canWrite = Boolean(user && WRITE_ROLES.includes(user.role));
+  // Links in our header to the Phase 6b pages, for those who may use them.
+  res.locals.canEditPlaybook = Boolean(user && hasPermission(user.role, 'playbook:edit'));
   // Heidi's CSRF token (middleware/csrf.js), the same one her own forms use:
   // a hidden _csrf field in every form here, checked by requireCsrf on every
   // POST. And the account area from her dashboard (email, role, Log out).
@@ -120,10 +123,12 @@ async function renderDetail(req, res, entryId, { status = 200, message = null, e
 
   // Signed, expiring photo URLs (local HMAC link or S3 presigned GET).
   // Photos still uploading from the phone have no file yet.
+  // A removed (withdrawn) photo gets no link at all: its files are deleted.
   const storage = createStorage();
   for (const p of detail.photos) {
-    p.url = p.upload_status === 'uploaded' ? await storage.getPhotoUrl(p.photo_id, 'web') : null;
+    p.url = p.upload_status === 'uploaded' && !p.is_withdrawn ? await storage.getPhotoUrl(p.photo_id, 'web') : null;
   }
+  detail.people = await staffActions.entryConsents(entryId);
 
   const { entry, metrics } = detail;
   // The edit form shows what was submitted if it failed validation,
@@ -305,5 +310,114 @@ router.post('/conflicts/:conflictId/resolve', canWrite, requireSameOrigin, requi
     next(err);
   }
 });
+
+// ===========================================================================
+// Phase 6b staff actions. Each POST: login + role, same-origin, Heidi's CSRF
+// token, then the action (lib/staff-actions.js), which writes audit_log in
+// the same transaction.
+// ===========================================================================
+const guardPost = [requireSameOrigin, requireCsrf];
+const wrap = (fn) => async (req, res, next) => { try { await fn(req, res, next); } catch (err) { next(err); } };
+const filesWarning = (n) => (n ? ` But ${n === 1 ? 'its files' : `the files of ${n} photos`} couldn’t be deleted from storage yet; tell the technical contact (runbook: "Withdrawn photo files still in storage").` : '');
+
+// ---------------------------------------------------------------------------
+// Withdraw consent / remove photo: a confirmation page first (GET), then
+// the POST. No JavaScript confirm(): the page works with the strict CSP, a
+// keyboard and a screen reader, and shows exactly what will happen.
+// ---------------------------------------------------------------------------
+router.get('/review/:entryId/consents/:consentId/withdraw', canWrite, entryParam, wrap(async (req, res) => {
+  if (!UUID_RE.test(req.params.consentId)) return notFound(res);
+  const consent = await staffActions.getEntryConsent(req.entryId, req.params.consentId.toLowerCase());
+  if (!consent) return notFound(res);
+  res.render('admin/field/confirm', {
+    title: 'Withdraw consent', kind: 'consent', entryId: req.entryId, consent, photo: null, ...adminNavigation(req.session.user),
+  });
+}));
+
+post('/review/:entryId/consents/:consentId/withdraw', async (req, res) => {
+  if (!UUID_RE.test(req.params.consentId)) return notFound(res);
+  const reason = typeof req.body.reason === 'string' ? req.body.reason.trim().slice(0, 200) : '';
+  const out = await staffActions.withdrawConsent({
+    entryId: req.entryId, consentId: req.params.consentId.toLowerCase(), reason, userId: req.session.user.id, ip: req.ip,
+  });
+  if (out.result === 'not_found') return notFound(res);
+  if (out.result === 'already') {
+    req.session.reviewFlash = { type: 'info', text: `${out.personName}’s consent was already withdrawn. Nothing was changed.` };
+  } else {
+    const failed = out.filesNotDeleted.length;
+    req.session.reviewFlash = {
+      type: failed ? 'error' : 'success',
+      text: `Consent withdrawn for ${out.personName}. ${out.photoIds.length} photo${out.photoIds.length === 1 ? '' : 's'} removed`
+        + `${out.storyCount ? ` and ${out.storyCount} stor${out.storyCount === 1 ? 'y' : 'ies'} withdrawn` : ''}; none of it can appear publicly.${filesWarning(failed)}`,
+    };
+  }
+  res.redirect(303, `/admin/review/${req.entryId}`);
+});
+
+router.get('/review/:entryId/photos/:photoId/remove', canWrite, entryParam, wrap(async (req, res) => {
+  if (!UUID_RE.test(req.params.photoId)) return notFound(res);
+  const photo = await staffActions.getEntryPhoto(req.entryId, req.params.photoId.toLowerCase());
+  if (!photo) return notFound(res);
+  const url = photo.is_withdrawn ? null : await createStorage().getPhotoUrl(photo.photo_id, 'thumb');
+  res.render('admin/field/confirm', {
+    title: 'Remove photo', kind: 'photo', entryId: req.entryId, consent: null, photo: { ...photo, url }, ...adminNavigation(req.session.user),
+  });
+}));
+
+post('/review/:entryId/photos/:photoId/remove', async (req, res) => {
+  if (!UUID_RE.test(req.params.photoId)) return notFound(res);
+  const out = await staffActions.removePhoto({
+    entryId: req.entryId, photoId: req.params.photoId.toLowerCase(), userId: req.session.user.id, ip: req.ip,
+  });
+  if (out.result === 'not_found') return notFound(res);
+  req.session.reviewFlash = out.result === 'already'
+    ? { type: 'info', text: 'That photo was already removed. Nothing was changed.' }
+    : { type: out.filesNotDeleted.length ? 'error' : 'success', text: `Photo removed. It can’t appear publicly.${filesWarning(out.filesNotDeleted.length)}` };
+  res.redirect(303, `/admin/review/${req.entryId}`);
+});
+
+// ---------------------------------------------------------------------------
+// GET /admin/field-devices: phones that can still sync. Admin and editor.
+// ---------------------------------------------------------------------------
+router.get('/field-devices', canWrite, wrap(async (req, res) => {
+  res.render('admin/field/devices', {
+    title: 'Field phones', navCurrent: 'field-devices', devices: await staffActions.listFieldDevices(),
+    flash: takeFlash(req), ...adminNavigation(req.session.user),
+  });
+}));
+
+router.post('/field-devices/:sessionId/sign-out', canWrite, ...guardPost, wrap(async (req, res) => {
+  if (!UUID_RE.test(req.params.sessionId)) return notFound(res);
+  const out = await staffActions.signOutDevice({ sessionId: req.params.sessionId.toLowerCase(), userId: req.session.user.id, ip: req.ip });
+  req.session.reviewFlash = out.result === 'ok'
+    ? { type: 'success', text: `Signed out ${out.agentName}’s phone${out.deviceLabel ? ` (${out.deviceLabel})` : ''}. Its next sync goes to the sign-in screen.` }
+    : { type: 'info', text: 'That phone was already signed out. Nothing was changed.' };
+  res.redirect(303, '/admin/field-devices');
+}));
+
+// ---------------------------------------------------------------------------
+// GET /admin/playbook: cards' Pijin text, drafts first. playbook:edit.
+// ---------------------------------------------------------------------------
+const canEditPlaybook = [requireLogin(...READ_ROLES), requirePermission('playbook:edit')];
+
+router.get('/playbook', ...canEditPlaybook, wrap(async (req, res) => {
+  const cards = await staffActions.listPisCards();
+  res.render('admin/field/playbook', {
+    title: 'Playbook: Pijin text', navCurrent: 'playbook',
+    drafts: cards.filter((c) => c.is_draft), approved: cards.filter((c) => !c.is_draft),
+    flash: takeFlash(req), ...adminNavigation(req.session.user),
+  });
+}));
+
+router.post('/playbook/:cardId/approve-pis', ...canEditPlaybook, ...guardPost, wrap(async (req, res) => {
+  const cardId = Number(req.params.cardId);
+  if (!Number.isInteger(cardId) || cardId < 1) return notFound(res);
+  const out = await staffActions.approvePisCard({ cardId, userId: req.session.user.id, ip: req.ip });
+  if (out.result === 'not_found') return notFound(res);
+  req.session.reviewFlash = out.result === 'ok'
+    ? { type: 'success', text: `Approved the Pijin text of ${out.cardCode}. Phones show it without the DRAFT label after their next sync.` }
+    : { type: 'info', text: `${out.cardCode} was already approved. Nothing was changed.` };
+  res.redirect(303, '/admin/playbook');
+}));
 
 module.exports = router;
