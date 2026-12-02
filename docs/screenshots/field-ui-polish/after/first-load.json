@@ -1,0 +1,39 @@
+{
+  "total_bytes": 483065,
+  "total_kb": 472,
+  "requests": 61,
+  "largest": [
+    {
+      "url": "/fonts/NunitoSans-300-350.woff2",
+      "bytes": 31930
+    },
+    {
+      "url": "/fonts/NunitoSans-300-350.woff2",
+      "bytes": 31930
+    },
+    {
+      "url": "/field/js/forms.js",
+      "bytes": 27761
+    },
+    {
+      "url": "/field/js/forms.js",
+      "bytes": 27761
+    },
+    {
+      "url": "/field/js/screens.js",
+      "bytes": 21345
+    },
+    {
+      "url": "/field/js/screens.js",
+      "bytes": 21345
+    },
+    {
+      "url": "/field/js/sync-engine.js",
+      "bytes": 16523
+    },
+    {
+      "url": "/field/js/sync-engine.js",
+      "bytes": 16523
+    }
+  ]
+}

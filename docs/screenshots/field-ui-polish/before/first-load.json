@@ -1,0 +1,39 @@
+{
+  "total_bytes": 381457,
+  "total_kb": 373,
+  "requests": 55,
+  "largest": [
+    {
+      "url": "/field/js/forms.js",
+      "bytes": 24987
+    },
+    {
+      "url": "/field/js/forms.js",
+      "bytes": 24987
+    },
+    {
+      "url": "/field/js/screens.js",
+      "bytes": 21345
+    },
+    {
+      "url": "/field/js/screens.js",
+      "bytes": 21345
+    },
+    {
+      "url": "/field/js/sync-engine.js",
+      "bytes": 16523
+    },
+    {
+      "url": "/field/js/sync-engine.js",
+      "bytes": 16523
+    },
+    {
+      "url": "/field/vendor/idb.js",
+      "bytes": 12712
+    },
+    {
+      "url": "/field/vendor/idb.js",
+      "bytes": 12712
+    }
+  ]
+}

@@ -6,6 +6,7 @@ import { validateEntry, validateConsent, needsRevenueConfirm, localToday } from 
 import { hashPin, verifyPin, isValidPin } from '../public/field/js/pin.js';
 import { backoffDelay, BATCH_SIZE, applyServerRow } from '../public/field/js/sync-engine.js';
 import { statusOf, STATUS } from '../public/field/js/screens.js';
+import { placeMatches, filterPlaces, queryWords } from '../public/field/js/place-filter.js';
 
 const base = { entry_type: 'visit', project_id: 1, entry_date: '2026-11-28' };
 const opts = { today: '2026-12-01' };
@@ -138,5 +139,48 @@ describe('applyServerRow', () => {
     const e = applyServerRow(local, { entry_id: 'e1', version: 3, review_status: 'pending', has_open_conflict: false,
       server_copy: { note: 'Reviewer fix', people_served: 10 } });
     expect(e).toMatchObject({ sync_state: 'local', base_version: 1, note: 'Phone edit', people_served: 15 });
+  });
+});
+
+describe('"Find a place" matching (place-filter.js)', () => {
+  const GROUPS = [
+    { label: 'Projects', options: [
+      { value: 'p:1', text: 'Auki Water Tanks' },
+      { value: 'p:2', text: 'Honiara School Literacy' },
+    ] },
+    { label: 'Businesses', options: [
+      { value: 'b:1', text: 'Auki Sewing Co-op (Auki Water Tanks)' },
+      { value: 'b:2', text: 'Tausinga Bakery (Honiara Market)' },
+    ] },
+  ];
+
+  it('matches every typed word anywhere in the name, in any order, ignoring case', () => {
+    expect(placeMatches('Auki Water Tanks', 'auki water')).toBe(true);
+    expect(placeMatches('Auki Water Tanks', 'water auki')).toBe(true);
+    expect(placeMatches('Auki Water Tanks', 'WATER')).toBe(true);
+    expect(placeMatches('Auki Water Tanks', 'tank')).toBe(true);          // part of a word
+    expect(placeMatches('Auki Water Tanks', 'auki bakery')).toBe(false);  // every word must match
+    expect(placeMatches('Auki Water Tanks', '  auki   water  ')).toBe(true);
+    expect(placeMatches('Café Lola', 'cafe')).toBe(true);                 // accents ignored
+    expect(placeMatches('Auki Water Tanks', '')).toBe(true);              // empty search shows all
+    expect(queryWords('  Water  AUKI ')).toEqual(['water', 'auki']);
+  });
+
+  it('counts matches, hides a group with no matches, and names the single match', () => {
+    const r = filterPlaces(GROUPS, 'water tanks auki');
+    expect([...r.visible].sort()).toEqual(['b:1', 'p:1']);  // the business shows its project's name
+    expect(r.count).toBe(2);
+    expect(r.only).toBeNull();
+
+    const bakery = filterPlaces(GROUPS, 'bakery');
+    expect(bakery).toMatchObject({ count: 1, only: 'b:2' });
+    expect([...bakery.groupsShown]).toEqual(['Businesses']);  // Projects group hidden
+
+    const none = filterPlaces(GROUPS, 'zzz');
+    expect(none).toMatchObject({ count: 0, only: null });
+    expect(none.groupsShown.size).toBe(0);
+
+    expect(filterPlaces(GROUPS, '').count).toBe(4);
+    expect(filterPlaces([], 'water').count).toBe(0);  // no places at all
   });
 });
