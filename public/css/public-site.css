@@ -185,7 +185,7 @@ body {
   gap: var(--nav-gap);
 }
 
-.site-nav > a,
+.site-nav > a:not(.site-nav-login),
 .focus-nav > summary {
   position: relative;
   display: inline-grid;
@@ -198,7 +198,7 @@ body {
   text-decoration: none;
 }
 
-.site-nav > * + *::before {
+.site-nav > * + *:not(.site-nav-login)::before {
   position: absolute;
   inset-block-start: 50%;
   inset-inline-start: calc(var(--nav-gap) / -2);
