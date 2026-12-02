@@ -25,7 +25,7 @@ existing `RDS_HOSTNAME`, `RDS_PORT`, `RDS_DB_NAME`, `RDS_USERNAME`, and
 bundle and omit URL SSL options that would override it. A private database
 must be reached from the VPC or an existing secure tunnel.
 
-Page requests use read-only access. The donor site reads employment figures
+Impact page requests use read-only access. The donor site reads employment figures
 from `v_public_results` and totals approved project field entries on the
 Education and Basic Needs pages. The existing reported figures are kept
 where the schema does not store that exact measure, including completed
@@ -35,3 +35,30 @@ The map reads published projects and businesses from their existing tables.
 Public projects and businesses with coordinates get their own pins on page
 refresh. Businesses with a saved province can also appear on the map. Public
 records without a mapped location remain in the location list.
+
+## Contact inquiries
+
+Set `INQUIRY_DATABASE_URL` to a write-enabled PostgreSQL login. The donor app
+and staff app must use the same inquiry database. For an entirely local setup,
+`DATABASE_URL` can serve both purposes if it points to a write-enabled local
+database initialized with the existing schema. Local previews record simulated
+receipts in `email_log`. They send no external email.
+
+In Beanstalk, set `INQUIRY_DATABASE_URL` from Secrets Manager and configure
+`INQUIRY_PROXY_HOPS` for the actual proxy chain, so the submission limit counts
+visitors by IP. The inquiry login needs access to the existing `contact`,
+`organization`, `inquiry`, junction and `email_log` tables and their sequences.
+It also needs read access to `pillar` and `support_type`, and insert and
+sequence access for the contact history trigger.
+
+For real receipts, configure `AWS_REGION`, `INQUIRY_FROM_EMAIL` and optionally
+`INQUIRY_REPLY_TO_EMAIL`. The Beanstalk instance role needs `ses:SendEmail`
+permission for the verified sender. SES must have production access in that
+region to send receipts to visitors. If sending fails, the inquiry remains in
+the staff inbox and the email failure is recorded.
+
+In the team's staff app, open **Contact inquiries** from the dashboard. New
+submissions appear under **New**. Staff with edit access can record a response
+after sending it. This uses the staff app's existing login and permissions.
+
+See [DESIGN-GUIDE.md](DESIGN-GUIDE.md) for shared website design rules.

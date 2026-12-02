@@ -57,6 +57,11 @@
   --radius-field: 0.375rem;
   --radius-panel: 1.25rem;
   --content-width: 72rem;
+  --site-max-width: 89rem;
+  --site-gutter: clamp(1.3rem, 5vw, 5.25rem);
+  --section-spacing: clamp(2.5rem, 5vw, 4.25rem);
+  --photo-text-gap: clamp(var(--space-4), 3vw, var(--space-6));
+  --card-image-ratio: 4 / 3;
   --space-7: 3rem;
   --space-8: 4rem;
   --control-height: 2.75rem;

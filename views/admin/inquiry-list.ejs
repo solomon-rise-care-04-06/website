@@ -1,0 +1,33 @@
+<%- include('field/head') %>
+<main id="main" class="review-shell">
+  <h1>Contact inquiries</h1>
+  <nav class="srca-nav" aria-label="Inquiry status">
+    <a href="/admin/inquiries"<% if (filter === 'new') { %> aria-current="page"<% } %>>New</a>
+    <a href="/admin/inquiries?status=responded"<% if (filter === 'responded') { %> aria-current="page"<% } %>>Responded</a>
+  </nav>
+  <% if (inquiries.length) { %>
+    <div class="srca-table-wrap">
+      <table class="srca-table">
+        <thead><tr><th scope="col">Contact</th><th scope="col">Inquiry type</th><th scope="col">Received (Honiara time)</th></tr></thead>
+        <tbody>
+          <% for (const inquiry of inquiries) { %>
+            <tr>
+              <td><a class="srca-link" href="/admin/inquiries/<%= inquiry.inquiry_id %>"><%= contactName(inquiry) %></a></td>
+              <td><%= labels[inquiry.inquiry_type] %></td>
+              <td><%= displayDate(inquiry.submitted_at) %></td>
+            </tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+  <% } else { %>
+    <p class="srca-empty"><%= filter === 'new' ? 'No new inquiries.' : 'No inquiries have a recorded response yet.' %></p>
+  <% } %>
+  <% if (page > 1 || hasNext) { %>
+    <nav class="srca-nav" aria-label="Pages">
+      <% if (page > 1) { %><a href="/admin/inquiries?status=<%= filter %>&amp;page=<%= page - 1 %>">Previous page</a><% } %>
+      <% if (hasNext) { %><a href="/admin/inquiries?status=<%= filter %>&amp;page=<%= page + 1 %>">Next page</a><% } %>
+    </nav>
+  <% } %>
+</main>
+<%- include('field/foot') %>

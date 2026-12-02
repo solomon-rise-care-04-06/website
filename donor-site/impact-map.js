@@ -32,20 +32,23 @@ export function renderImpactMap({ locations, unavailable }, renderDate) {
   if (unavailable) return '<p class="srca-empty">Impact locations are currently unavailable.</p>';
   if (!locations.length) return '<p class="srca-empty">No impact locations have been added yet.</p>';
 
-  const filters = ['all', ...Object.keys(categories)].map(category => {
-    const label = category === 'all' ? 'All' : categories[category];
-    return `<button class="srca-button" type="button" data-map-filter="${category}" aria-pressed="${category === 'all'}" aria-controls="impact-location-list impact-map">${label}</button>`;
-  });
+  const filterOptions = Object.entries(categories).map(([category, label]) =>
+    `<option value="${category}">${label}</option>`
+  ).join('');
   const mapPoints = locations.map(mapPointFor);
+  let pinNumber = 0;
   const list = locations.map(({ name, province, description, category, startDate }, index) => {
     const point = mapPoints[index];
+    const pin = point ? ++pinNumber : null;
+    const title = escapeHtml(name);
+    const categoryLabel = category === 'businesses' ? 'Business' : categories[category];
+    const metadata = [categoryLabel, province].filter(Boolean).map(escapeHtml).join(' · ');
     return `
-    <li data-map-location data-category="${escapeHtml(category)}"${point ? ` data-latitude="${point[0]}" data-longitude="${point[1]}"` : ''}>
-      <h3>${escapeHtml(name)}</h3>
-      <p class="impact-map-meta">
-        ${categories[category] ? `<span>${escapeHtml(categories[category])}</span>` : ''}
-        ${province ? `<span>${escapeHtml(province)}</span>` : ''}
-      </p>
+    <li data-map-location data-category="${escapeHtml(category)}"${point ? ` data-map-pin="${pin}" data-latitude="${point[0]}" data-longitude="${point[1]}"` : ''}>
+      <h3>${point ? `<button type="button" class="impact-map-result" data-map-result aria-controls="impact-map" disabled>
+        <span class="impact-map-number">${pin}.</span> <span data-map-result-name>${title}</span>
+      </button>` : title}</h3>
+      ${metadata ? `<p class="impact-map-meta">${metadata}</p>` : ''}
       ${description ? `<p data-location-description>${escapeHtml(description)}</p>` : ''}
       ${startDate ? `<p data-location-start>Started ${renderDate(startDate)}</p>` : ''}
     </li>`;
@@ -54,19 +57,24 @@ export function renderImpactMap({ locations, unavailable }, renderDate) {
 
   return `
     <section class="impact-locations" aria-labelledby="impact-locations-title" data-impact-map>
-      <div class="impact-map-tools">
-        <div class="impact-map-filters" role="group" aria-label="Filter locations" hidden>${filters.join('')}</div>
-      </div>
       <div class="impact-map-layout">
-        <div class="impact-map-list srca-card">
-          <h2 class="srca-heading--hunter" id="impact-locations-title">Locations</h2>
-          <ul id="impact-location-list">${list}</ul>
-          <p data-location-empty role="status" hidden>No locations in this category yet.</p>
+        <div class="impact-map-sidebar">
+          <div class="srca-field impact-map-filter" hidden>
+            <label class="srca-label" for="impact-map-category-filter">Filter by category</label>
+            <select class="srca-control" id="impact-map-category-filter" aria-controls="impact-location-list impact-map">
+              <option value="all" selected>All categories</option>${filterOptions}
+            </select>
+          </div>
+          <div class="impact-map-list">
+            <h2 class="impact-map-heading" id="impact-locations-title">Locations</h2>
+            <ul id="impact-location-list" tabindex="0" aria-labelledby="impact-locations-title">${list}</ul>
+            <p data-location-empty role="status" hidden>No locations in this category yet.</p>
+          </div>
         </div>
         <div class="impact-map-panel" ${hasMap ? 'data-map-ready' : 'hidden'}>
           <button class="srca-button" type="button" data-map-load hidden>Load interactive map</button>
           <p data-map-status role="status" hidden></p>
-          <div id="impact-map" role="region" aria-label="Map of project and business locations" hidden></div>
+          <div id="impact-map" role="region" aria-label="Map of project and business locations" tabindex="-1" hidden></div>
         </div>
       </div>
     </section>

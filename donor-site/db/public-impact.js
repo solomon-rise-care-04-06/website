@@ -1,35 +1,9 @@
 import { readFileSync } from 'node:fs';
-import pg from 'pg';
+import { createPool, impactConnection } from './connection.js';
 
 const snapshot = JSON.parse(readFileSync(new URL('../data/impact-snapshot.json', import.meta.url), 'utf8'));
 
-const { DATABASE_URL, RDS_HOSTNAME, RDS_PORT, RDS_DB_NAME, RDS_USERNAME, RDS_PASSWORD, RDS_CA_FILE } = process.env;
-const regionalCA = RDS_HOSTNAME?.endsWith('.ap-southeast-2.rds.amazonaws.com')
-  ? new URL('./ap-southeast-2-bundle.pem', import.meta.url)
-  : null;
-const caFile = RDS_CA_FILE || regionalCA;
-const connection = DATABASE_URL ? { connectionString: DATABASE_URL } : RDS_HOSTNAME ? {
-  host: RDS_HOSTNAME,
-  port: Number(RDS_PORT || 5432),
-  database: RDS_DB_NAME,
-  user: RDS_USERNAME,
-  password: RDS_PASSWORD,
-} : null;
-
-const impactDatabaseConfig = connection && {
-  ...connection,
-  connectionTimeoutMillis: 3000,
-  ...(caFile ? { ssl: { ca: readFileSync(caFile, 'utf8'), rejectUnauthorized: true } }
-    : RDS_HOSTNAME && !DATABASE_URL ? { ssl: true } : {}),
-};
-
-const pool = impactDatabaseConfig && new pg.Pool({
-  ...impactDatabaseConfig,
-  statement_timeout: 4000,
-  options: '-c default_transaction_read_only=on',
-});
-
-pool?.on('error', error => console.error('Idle impact database connection failed:', error.code || error.name));
+const pool = createPool(impactConnection, 'impact', { options: '-c default_transaction_read_only=on' });
 
 const employmentLabels = new Map([
   ['people_employed', 'Employees at reporting businesses'],

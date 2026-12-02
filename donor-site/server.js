@@ -1,11 +1,16 @@
 import 'dotenv/config';
 import express from 'express';
+import { rateLimit } from 'express-rate-limit';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { loadImpactMeasures, loadMapLocations } from './db/public-impact.js';
 import { escapeHtml, renderImpactMap } from './impact-map.js';
+import { renderContact, validateInquiry } from './inquiry-form.js';
+import { inquiriesAvailable, saveInquiry, sendInquiryReceipt } from './db/inquiries.js';
 
 const app = express();
+const proxyHops = Number(process.env.INQUIRY_PROXY_HOPS);
+if (Number.isSafeInteger(proxyHops) && proxyHops > 0) app.set('trust proxy', proxyHops);
 const port = Number(process.env.PORT ?? 3000);
 const publicDirectory = fileURLToPath(new URL('./public/', import.meta.url));
 const pagesDirectory = new URL('./pages/', import.meta.url);
@@ -18,16 +23,6 @@ const pillarPages = {
   'basic-needs': 'Basic needs',
   'job-creation': 'Job creation',
 };
-const inquiryTypes = {
-  donor: 'Giving',
-  funder: 'Funding',
-  university: 'University partnership',
-  business: 'Business partnership',
-  volunteer_mentor: 'Volunteer or mentor',
-  other: 'Other',
-};
-
-
 // Local-only page checklist from the project brief. Never show it to visitors.
 const pageReminders = {
   'about.html': ['Add current board and leadership roles when confirmed; the founders are already listed.', 'Add current partners when their information is available.'],
@@ -36,7 +31,7 @@ const pageReminders = {
   'our-work/basic-needs.html': ['Add goals, project details, and consented success stories for water, shelter, and other basic-needs work.', 'Connect results to approved field entries.'],
   'our-work/job-creation.html': ['Add goals, project details, and consented success stories.', 'Connect results to approved field entries and business profiles.'],
   'accountability.html': ['Add a verified explanation of where money goes, annual reports, and governance documents when SRCA supplies them.'],
-  'contact.html': ['Add a named contact when SRCA confirms one.', 'Complete and connect the inquiry form, including required and conditional fields, privacy policy, and consent.', 'Ensure donor, university, and business paths prefill the inquiry type.'],
+  'contact.html': ['Add a named contact and link the full privacy policy when SRCA provides them.'],
 };
 
 function renderLocalReminders(request, file) {
@@ -96,20 +91,13 @@ function publicPage(title, file, { impact, map = false, inquiry = false } = {}) 
       body = body.replace('{{impactMap}}', () => renderImpactMap(locations, renderImpactDate));
     }
     if (inquiry) {
-      const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
-      const countries = [];
-      for (let a = 65; a <= 90; a++) for (let b = 65; b <= 90; b++) {
-        const code = String.fromCharCode(a, b);
-        const name = regionNames.of(code);
-        if (name && name !== code) countries.push({ code, name });
-      }
-      countries.sort((a, b) => a.name.localeCompare(b.name));
-      body = body.replace('{{countries}}', () => countries.map(({ code, name }) => `<option value="${code}">${escapeHtml(name)}</option>`).join('\n'));
-      const options = Object.entries(inquiryTypes).map(([value, label]) => {
-        const selected = request.query.type === value ? ' selected' : '';
-        return `<option value="${value}"${selected}>${label}</option>`;
+      response.set('Cache-Control', 'no-store');
+      body = renderContact(body, {
+        available: inquiriesAvailable,
+        sent: request.query.sent === '1',
+        values: { inquiryType: request.query.type },
+        ...response.locals.inquiry,
       });
-      body = body.replace('{{inquiryOptions}}', () => options.join('\n'));
     }
     body += renderLocalReminders(request, file);
     response.send(layout
@@ -135,7 +123,39 @@ app.get('/api/impact-map', async (_request, response) => {
   response.set('Cache-Control', 'no-store').status(result.unavailable ? 503 : 200).json(result);
 });
 app.get('/accountability', publicPage('Accountability', 'accountability.html'));
-app.get('/contact', publicPage('Contact', 'contact.html', { inquiry: true }));
+const contactPage = publicPage('Contact', 'contact.html', { inquiry: true });
+app.get('/contact', contactPage);
+const inquiryLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  handler: (_request, response) => response.status(429).send('Please wait an hour before trying to submit another inquiry.'),
+});
+app.post('/inquiries', inquiryLimiter, express.urlencoded({ extended: false, limit: '32kb', parameterLimit: 40 }),
+  async (request, response) => {
+    if (request.get('Sec-Fetch-Site') === 'cross-site') {
+      return response.status(403).send('Open the contact page directly to send an inquiry.');
+    }
+    if (!inquiriesAvailable) return contactPage(request, response.status(503));
+    if (request.body?.website) return response.redirect(303, '/contact?sent=1#inquiry');
+
+    const { errors, values } = validateInquiry(request.body || {});
+    response.locals.inquiry = { values, errors, sent: false };
+    if (errors.length) return contactPage(request, response.status(422));
+    let saved;
+    try {
+      saved = await saveInquiry(values);
+    } catch (error) {
+      console.error('Inquiry save failed:', error.code || error.name);
+      errors.push('Please try again, or email the Honiara office.');
+      return contactPage(request, response.status(503));
+    }
+    try {
+      await sendInquiryReceipt(saved);
+    } catch (error) {
+      console.error('Inquiry receipt status could not be recorded:', error.code || error.name);
+    }
+    return response.redirect(303, '/contact?sent=1#inquiry');
+  });
 
 app.listen(port, '127.0.0.1', () => {
   console.log(`Local preview: http://localhost:${port}`);

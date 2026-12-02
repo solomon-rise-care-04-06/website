@@ -1,0 +1,32 @@
+<%- include('field/head') %>
+<main id="main" class="review-shell">
+  <p><a class="srca-link" href="/admin/inquiries">Back to inquiries</a></p>
+  <h1><%= contactName(inquiry) %></h1>
+  <p><%= labels[inquiry.inquiry_type] %> · <%= inquiry.first_response_at ? 'Responded' : 'New' %></p>
+  <section class="srca-card" aria-labelledby="inquiry-message">
+    <h2 id="inquiry-message">Message</h2>
+    <% for (const line of inquiry.message.split(/\r?\n/)) { %><div><%= line %></div><% } %>
+    <h2>Details</h2>
+    <dl>
+      <dt>Email</dt><dd><a href="mailto:<%= encodeURIComponent(inquiry.email) %>"><%= inquiry.email %></a></dd>
+      <% if (inquiry.phone) { %><dt>Phone</dt><dd><%= inquiry.phone %></dd><% } %>
+      <% if (inquiry.organization) { %><dt>Organization</dt><dd><%= inquiry.organization %><% if (inquiry.role_title) { %> · <%= inquiry.role_title %><% } %></dd><% } %>
+      <% if (inquiry.country_code) { %><dt>Region</dt><dd><%= [inquiry.state_region, inquiry.country_code.trim()].filter(Boolean).join(', ') %></dd><% } %>
+      <% if (inquiry.giving_range) { %><dt>Giving range</dt><dd><%= inquiry.giving_range.replaceAll('_', ' ') %></dd><% } %>
+      <% if (inquiry.university_program) { %><dt>University and program</dt><dd><%= inquiry.university_program %></dd><% } %>
+      <% if (inquiry.pillars.length) { %><dt>Pillars</dt><dd><%= inquiry.pillars.join(', ') %></dd><% } %>
+      <% if (inquiry.support.length) { %><dt>Support</dt><dd><%= inquiry.support.map(value => value.replaceAll('_', ' ')).join(', ') %></dd><% } %>
+      <dt>Source page</dt><dd><%= inquiry.source_page %></dd>
+      <dt>Received (Honiara time)</dt><dd><%= displayDate(inquiry.submitted_at) %></dd>
+      <dt>Receipt email</dt><dd><% if (inquiry.receipt_id?.startsWith('preview-')) { %>Recorded in local preview<% } else if (inquiry.auto_reply_sent_at) { %>Sent <%= displayDate(inquiry.auto_reply_sent_at) %><% } else if (inquiry.receipt_status === 'failed') { %>Sending failed<% } else { %>Awaiting confirmation<% } %></dd>
+      <% if (inquiry.first_response_at) { %><dt>First response (Honiara time)</dt><dd><%= displayDate(inquiry.first_response_at) %></dd><% } %>
+    </dl>
+  </section>
+  <% if (mayRespond && !inquiry.first_response_at) { %>
+    <form method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/responded">
+      <p>After replying to the sender, record your response here.</p>
+      <button type="submit" class="srca-button">Mark as responded</button>
+    </form>
+  <% } %>
+</main>
+<%- include('field/foot') %>

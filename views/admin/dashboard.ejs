@@ -2,6 +2,7 @@
 <main id="main">
   <h1>Dashboard</h1>
   <p>Signed in as <%= user.role %>.</p>
+  <p><a class="srca-link" href="/admin/inquiries">Contact inquiries</a></p>
   <!-- TODO (IS 403: at least one meaningful metric): field activation + retention,
        % of inquiries past the 5-day flag, supporter pipeline by status, results freshness -->
   <form method="post" action="/admin/logout"><button type="submit">Log out</button></form>

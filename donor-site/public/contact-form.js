@@ -31,4 +31,10 @@ if (form) {
     const previous = new URL(document.referrer);
     if (previous.origin === location.origin) form.elements.source_page.value = previous.pathname.slice(0, 200);
   } catch { /* Direct visits use /contact. */ }
+
+  const sendButton = form.querySelector('button[type="submit"]');
+  if (!sendButton.disabled) {
+    form.addEventListener('submit', () => { sendButton.disabled = true; });
+    window.addEventListener('pageshow', () => { sendButton.disabled = false; });
+  }
 }
