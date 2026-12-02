@@ -1,0 +1,92 @@
+{
+  "generated_at": "2026-12-02T21:52:04.906Z",
+  "tags": [
+    "wcag2a",
+    "wcag2aa",
+    "wcag21a",
+    "wcag21aa",
+    "wcag22aa"
+  ],
+  "pages": [
+    {
+      "page": "field: sign in",
+      "passes": 25,
+      "violations": []
+    },
+    {
+      "page": "field: home",
+      "passes": 21,
+      "violations": []
+    },
+    {
+      "page": "field: new entry",
+      "passes": 26,
+      "violations": []
+    },
+    {
+      "page": "field: Coach",
+      "passes": 28,
+      "violations": []
+    },
+    {
+      "page": "field: sync status",
+      "passes": 23,
+      "violations": []
+    },
+    {
+      "page": "field: PIN unlock",
+      "passes": 25,
+      "violations": []
+    },
+    {
+      "page": "admin: review list",
+      "passes": 21,
+      "violations": []
+    },
+    {
+      "page": "admin: review detail",
+      "passes": 24,
+      "violations": []
+    },
+    {
+      "page": "admin: conflicts list",
+      "passes": 20,
+      "violations": []
+    },
+    {
+      "page": "admin: conflict detail",
+      "passes": 24,
+      "violations": []
+    },
+    {
+      "page": "admin: review detail with consent",
+      "passes": 24,
+      "violations": []
+    },
+    {
+      "page": "admin: withdraw consent confirm",
+      "passes": 22,
+      "violations": []
+    },
+    {
+      "page": "admin: remove photo confirm",
+      "passes": 17,
+      "violations": []
+    },
+    {
+      "page": "admin: field phones",
+      "passes": 19,
+      "violations": []
+    },
+    {
+      "page": "admin: playbook",
+      "passes": 21,
+      "violations": []
+    }
+  ],
+  "summary": {
+    "pages": 15,
+    "violations_ours": 0,
+    "violations_teammates": 0
+  }
+}

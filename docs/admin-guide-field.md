@@ -42,22 +42,38 @@ Open a conflict from the list. For each line that differs, choose **keep the lef
 
 Saving makes a new version and puts the entry back in Pending. It doesn't approve anything: review it as usual afterwards. For a "same business and month" conflict, the entry you don't keep is sent back to its agent with a note saying why.
 
-## 4. Checking consent, and withdrawing a photo
+## 4. Checking consent, withdrawing consent, removing a photo
 
-On an entry page, each photo shows whether there are people in it and, for each person, their name, whether they agreed to the **Website** and the **Newsletter**, and the guardian's name for a child.
+On an entry page, each photo shows whether there are people in it and, for each person, their name, whether they agreed to the **Website** and the **Newsletter**, and the guardian's name for a child. Below the photos, **People and consent** lists everyone named in the entry's photos or story.
 
 - A photo with people but no consent is marked "No consent: will stay hidden from the public site". It never appears publicly.
-- A photo or person marked **(withdrawn)** has been taken back. It no longer appears anywhere public.
+- A photo marked **(removed)** or a person marked **Consent withdrawn** has been taken back. It no longer appears anywhere public.
 
-**If someone asks for their photo to be taken down:** there's no button for this yet. Contact the technical contact the same day with the entry link, the photo number, and the person's name, and say "withdraw this consent" (removes every photo of that person) or "withdraw this photo" (removes just one). Once it's done, the photo stops appearing on the public site straight away, and any link to it that was already shared stops working within an hour.
+**If someone no longer agrees to appear** (act the same day):
+
+1. Open the entry and find the person under **People and consent**.
+2. Choose **Withdraw consent**. The next page says exactly what will happen: how many photos of them will be removed, and which stories will be withdrawn.
+3. Optionally write a short reason (for example, "asked by phone on 2 December"). Only staff see it.
+4. Choose **Withdraw consent** again to confirm, or **Cancel**.
+
+Every photo showing that person disappears from the public site at once and its files are deleted; stories naming them are withdrawn. This can't be undone. Your name and the time are recorded.
+
+**To take down just one photo** (for example, it's blurry or shows something it shouldn't): choose **Remove photo** under it, check the photo on the next page, and choose **Remove photo** to confirm. It disappears from the public site at once and its files are deleted.
+
+Only Admins and Editors see these buttons. If the page says the files "couldn't be deleted from storage yet", the photo is already hidden from the public; tell the technical contact so they can finish the clean-up.
 
 ## 5. Approving a Pijin playbook card
 
 The Coach on the agents' phones shows short business tips, called cards. Every Pijin card starts as a draft. Agents see a "DRAFT, needs SRCA review." label on it.
 
-To approve one, a staff member who reads Pijin well checks the card's text. If it's right, the "(DRAFT, needs SRCA review.)" marker is removed from the end of its Pijin title. That removal is the approval: phones show the card without the label after their next sync.
+To approve one, a staff member who reads Pijin well:
 
-There's no card editor page yet, so send the card's code (for example `PB-PRC-01`) and any corrections to the technical contact, and they'll update it.
+1. Opens **Playbook Pijin text** (the link under the top bar, or `/admin/playbook`). Cards still waiting are listed first, each with its Pijin text and the English title beside it.
+2. Reads the card. If it's right, chooses **Approve Pijin text**.
+
+That removes the DRAFT label. Phones show the card without it after their next sync. Your name and the time are recorded.
+
+If the text needs changing, there's no card editor yet: send the card's code (for example `PB-PRC-01`) and the corrections to the technical contact, then approve it once it's fixed.
 
 Staff can't yet see the questions agents ask the Coach, or how agents rated the answers.
 
@@ -66,9 +82,11 @@ Staff can't yet see the questions agents ask the Coach, or how agents rated the 
 Act the same day.
 
 1. Ask the agent which phone it was, and whether it might have entries that hadn't synced yet. Those entries are lost with the phone.
-2. Ask the technical contact to **sign out that phone**. Its next attempt to connect is refused, and anyone who picks it up can't send or download anything with it. (The phone also asks for a 4-number PIN after 15 minutes without use. After 5 wrong PINs it signs the agent out, so it then needs their password and authenticator code.)
-3. If the phone might be in the wrong hands for good, also ask for the agent's account to be paused. That signs out every phone they use.
-4. When the agent has a new phone, they sign in again with signal. Their entries already sent are safe on the server.
+2. Open **Field phones** (the link under the top bar, or `/admin/field-devices`). It lists every phone that's signed in: the agent, the phone's name, when it signed in, and when it was last seen.
+3. Find the lost phone and choose **Sign out this phone**. Its next attempt to sync is sent to the sign-in screen, and anyone who picks it up can't send or download anything with it. The agent's other phones keep working. (The phone also asks for a 4-number PIN after 15 minutes without use. After 5 wrong PINs it signs the agent out.)
+4. If you can't tell which phone it is, sign out all of that agent's phones; they sign in again on the one they still have.
+5. If the phone might be in the wrong hands for good, also pause the agent's account on the staff page. That signs out every phone they use.
+6. When the agent has a new phone, they sign in again with signal. Their entries already sent are safe on the server.
 
 ## 7. Adding a new field agent
 

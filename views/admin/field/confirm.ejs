@@ -1,0 +1,50 @@
+<%# Confirmation step for Withdraw consent and Remove photo (Phase 6b).
+    A real page, not a JavaScript confirm(): works with the strict CSP, a
+    keyboard and a screen reader, and says exactly what will happen. %>
+<%- include('head') %>
+<main id="main" class="review-main">
+  <p><a class="srca-link" href="/admin/review/<%= entryId %>">Back to the entry</a></p>
+  <h1><%= title %></h1>
+
+  <% if (kind === 'consent') { %>
+    <% if (consent.withdrawn_at) { %>
+    <p class="srca-notice" role="status">
+      <%= consent.person_name %>’s consent was already withdrawn <%= fmtTime(consent.withdrawn_at) %><% if (consent.withdrawn_by_name) { %> by <%= consent.withdrawn_by_name %><% } %>. There’s nothing more to do.
+    </p>
+    <% } else { %>
+    <p>You’re about to withdraw <strong><%= consent.person_name %></strong>’s consent<% if (consent.is_minor) { %> (a minor; guardian: <%= consent.guardian_name || 'not recorded' %>)<% } %>.</p>
+    <ul class="srca-list">
+      <li><%= consent.photo_count %> photo<%= consent.photo_count === 1 ? '' : 's' %> showing them will be removed from the website at once, and the photo files deleted. This can’t be undone.</li>
+      <% if (consent.story_count) { %><li><%= consent.story_count %> stor<%= consent.story_count === 1 ? 'y' : 'ies' %> naming them will be withdrawn.</li><% } %>
+      <li>Your name and the time are recorded.</li>
+    </ul>
+    <form method="post" action="/admin/review/<%= entryId %>/consents/<%= consent.consent_id %>/withdraw" class="review-confirm">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="srca-field">
+        <label class="srca-label" for="reason">Reason (optional)</label>
+        <p id="reason-help" class="srca-help">For example: “asked by phone on 2 December”. Up to 200 characters. Only staff see it.</p>
+        <input class="srca-control" id="reason" name="reason" maxlength="200" aria-describedby="reason-help">
+      </div>
+      <div class="review-confirm-actions">
+        <button class="srca-button" type="submit">Withdraw consent</button>
+        <a class="srca-link" href="/admin/review/<%= entryId %>">Cancel</a>
+      </div>
+    </form>
+    <% } %>
+  <% } else { %>
+    <% if (photo.is_withdrawn) { %>
+    <p class="srca-notice" role="status">This photo was already removed <%= fmtTime(photo.withdrawn_at) %>. There’s nothing more to do.</p>
+    <% } else { %>
+    <% if (photo.url) { %><img class="review-confirm-thumb" src="<%= photo.url %>" alt="<%= photo.alt_text || 'The photo to remove (the agent gave no description)' %>"><% } %>
+    <p>You’re about to remove this photo<% if (photo.alt_text) { %> (“<%= photo.alt_text %>”)<% } %>. It disappears from the website at once and its files are deleted. This can’t be undone. Your name and the time are recorded.</p>
+    <form method="post" action="/admin/review/<%= entryId %>/photos/<%= photo.photo_id %>/remove" class="review-confirm">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="review-confirm-actions">
+        <button class="srca-button" type="submit">Remove photo</button>
+        <a class="srca-link" href="/admin/review/<%= entryId %>">Cancel</a>
+      </div>
+    </form>
+    <% } %>
+  <% } %>
+</main>
+<%- include('foot') %>

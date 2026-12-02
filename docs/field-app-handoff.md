@@ -6,7 +6,7 @@ Owner: Michael (backup: Ash). The design and the reasons behind it are in [field
 
 | Threat | What protects against it | What's left (be honest) |
 |---|---|---|
-| **Stolen or lost phone** | The app needs a 4-number PIN after 15 minutes idle; 5 wrong PINs sign the agent out on that phone. The PIN is stored only as a PBKDF2 hash (100,000 rounds), never sent anywhere. The sign-in token lasts **30 days**; the server stores only its SHA-256 hash. An admin can **revoke** the phone's session (or pause the user); its next request gets 401 and the app says it was signed out. | Entries not yet synced stay on the phone **unencrypted** in IndexedDB. The PIN gates the screens; it doesn't encrypt the data. Revoking can't wipe the phone. Revoking is SQL for now (runbook), not a button. |
+| **Stolen or lost phone** | The app needs a 4-number PIN after 15 minutes idle; 5 wrong PINs sign the agent out on that phone. The PIN is stored only as a PBKDF2 hash (100,000 rounds), never sent anywhere. The sign-in token lasts **30 days**; the server stores only its SHA-256 hash. An admin can **revoke** the phone's session (or pause the user); its next request gets 401 and the app says it was signed out. | Entries not yet synced stay on the phone **unencrypted** in IndexedDB. The PIN gates the screens; it doesn't encrypt the data. Revoking can't wipe the phone. Staff revoke from **Field phones** (`/admin/field-devices`), audited. |
 | **Shared phone** (two agents, one phone) | Each agent has their own token and PIN. Switching user shows only that agent's data. An **unsaved entry form is never shown to another agent**: if a different agent unlocks, the half-typed form is dropped, and leaving a form with changes asks first ("Leave without saving?"). Background Sync sends only the last agent's queue. | Both agents' unsynced entries sit in the same browser storage until they sync. |
 | **Stolen token** | 30-day expiry, revocable, hashed on the server, sent only over HTTPS in an `Authorization` header (not a cookie, so no CSRF on the field API). Strict CSP (`script-src 'self'`, no inline scripts) makes it hard for injected script to read it. | A token copied off an unlocked phone works until it expires or is revoked. |
 | **CSRF on staff pages** (`/admin/review`, `/admin/conflicts`) | Every POST needs **both** Heidi's CSRF token (hidden `_csrf` field, `requireCsrf`, compared in constant time) **and** an `Origin` (or `Referer`) on our own host (`lib/same-origin.js`). Session cookie is `SameSite=Lax`. These pages send `Referrer-Policy: same-origin` so real browsers send a usable `Origin`. Tests: forged, tokenless and wrong-token POSTs are refused (vitest and a real-browser test). | None known. |
@@ -37,7 +37,7 @@ Owner: Michael (backup: Ash). The design and the reasons behind it are in [field
 - **7-digit amounts typed without commas are scrubbed as phone numbers** (e.g. "1500000" in a question). The AI still gets the business's real numbers from the database, so only the question text loses it.
 - **Pijin cards are drafts** until an SRCA staff member checks each one and the DRAFT marker is removed (runbook).
 - **Admins can't yet see Coach questions or ratings.** They're in the database (`coach_question`, `helpful`), with no staff page yet.
-- **No buttons yet for:** signing out a phone, withdrawing a consent or photo, and editing playbook cards. Each is a short SQL step in the runbook. They belong on Heidi's admin pages.
+- **Playbook card text can't be edited in the app.** Staff can approve a card's Pijin text (`/admin/playbook`), but corrections are still SQL (runbook). Signing out a phone, withdrawing consent and removing a photo now have buttons (Phase 6b).
 - **Field agent accounts can't be created on `/admin/staff`.** That page offers only Admin, Editor and Viewer, and a field agent can't enrol an authenticator there, so in production there's no supported way yet to give a new agent a working sign-in. Needs a change to Heidi's staff page.
 - **First load on DevTools "Slow 3G" shows the sign-in screen at about 9 s**, over the 5 s target (see below). On Lighthouse's standard mobile profile it's 1.8 s. After the first visit the app opens from the phone's cache.
 - **Unsynced data on a lost phone isn't encrypted** (threat model above).
@@ -52,15 +52,18 @@ Lighthouse 12.8, headless Chromium, run against the app on the test database. Re
 |---|---|---|---|---|---|---|
 | DevTools **Slow 3G** (2 s latency, 400 kbps, 4x CPU slowdown), as in plan §6 | 61 | 100 | 100 | **9.0 s** | 4.6 s | 101 KiB |
 | Lighthouse default mobile (simulated Slow 4G, 4x CPU) | 99 | 100 | 100 | 1.8 s | 1.7 s | 103 KiB |
+| **Repeat visit**, DevTools Slow 3G, service worker installed (Phase 6b) | 100 | 100 | 100 | **0.2 s** | 0.2 s | 0 KiB over the network |
 
 Slow 3G, step by step (Phase 6): 15.0 s and 238 KiB at the start; gzip for `/field` and `/css` plus `modulepreload` brought it to 11.1 s and 129 KiB; loading the entry form and Coach code only when opened, and not preloading the font, brought it to 9.0 s and 101 KiB. The rest is round trips: on this profile every request waits 2 s, so even the HTML plus one parallel round of code takes about 4-5 s before anything is drawn. Getting under 5 s would mean putting the first screen in the HTML itself, which would flash the wrong screen at agents who are already signed in; not done.
+
+**Repeat visit:** the first visit above installs the service worker; the second Lighthouse run uses the same browser profile with storage kept (`--disable-storage-reset`). To be sure it was the worker and not the browser's HTTP cache (static files have a 1-day cache), the profile's HTTP cache was deleted before that run, keeping only the worker's storage: all 20 requests were answered without touching the network, and the main content showed at 0.2 s. Report: `docs/quality/lighthouse-field-slow3g-repeat.json`. So an agent waits about 9 s on Slow 3G once, the first time; every later open is instant, with or without signal.
 
 **First load under 1 MB:** yes, 238 KB (54 requests) measured by `test/e2e/screenshots.spec.js`, which also counts everything the service worker downloads for offline use.
 
 ### axe (WCAG 2.0/2.1/2.2 A and AA)
 
-`test/e2e/a11y.spec.js` scans 10 pages: the field app's sign in, home, new entry, Coach, sync status and PIN screens at 360x740, and `/admin/review` (list and an entry), `/admin/conflicts` (list and a conflict) at desktop size. The run writes every finding to `test-results/axe.json`.
+`test/e2e/a11y.spec.js` scans 15 pages: the field app's sign in, home, new entry, Coach, sync status and PIN screens at 360x740, and, at desktop size, `/admin/review` (list, an entry, an entry with people and consent), `/admin/conflicts` (list and a conflict), and the Phase 6b pages: the Withdraw consent and Remove photo confirmation pages, `/admin/field-devices` and `/admin/playbook`. The latest report is `docs/quality/axe.json` (a run writes `test-results/axe.json` unless `A11Y_OUT` says otherwise).
 
 - Field screens: **0 violations** on all 6.
-- Admin pages: 1 serious violation on all 4, in our shared header: the logo link's accessible name ("Solomon Rise and Care staff dashboard") didn't contain its visible text ("Solomon Rise & Care Staff workspace") (WCAG 2.5.3, Label in Name). Fixed in `views/admin/field/head.ejs`; now **0**.
+- Admin pages: 1 serious violation on the first 4 (Phase 6), in our shared header: the logo link's accessible name ("Solomon Rise and Care staff dashboard") didn't contain its visible text ("Solomon Rise & Care Staff workspace") (WCAG 2.5.3, Label in Name). Fixed in `views/admin/field/head.ejs`; now **0** on all 9 admin pages.
 - Teammates' files: nothing found.
