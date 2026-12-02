@@ -31,7 +31,6 @@
   /* Field-only sizes, built from the spacing scale. */
   --tap: calc(var(--space-6) + var(--space-4));          /* 48px: every target (plan §4; WCAG 2.5.8 needs 24) */
   --tabs-h: calc(var(--space-6) * 2);                    /* 64px bottom tab bar */
-  --save-bar-h: calc(var(--tap) + var(--space-4));       /* 64px sticky Save bar: 48px button + 8px above/below */
   /* Ash's functional tokens (tokens.css) for borders and errors; only the
      dialog backdrop is mixed here, from navy, so no new hex value appears. */
   --backdrop: color-mix(in srgb, var(--navy) 60%, transparent);
@@ -45,10 +44,10 @@
 
 * { box-sizing: border-box; }
 
-/* Keeps a focused field from scrolling under the fixed bottom tab bar, the
-   sticky Save bar or the sticky top bar (WCAG 2.2 "Focus Not Obscured", 2.4.11). */
+/* Keeps a focused field from scrolling under the fixed bottom tab bar or
+   the sticky top bar (WCAG 2.2 "Focus Not Obscured", 2.4.11). */
 html {
-  scroll-padding-bottom: calc(var(--tabs-h) + var(--save-bar-h) + var(--space-4));
+  scroll-padding-bottom: calc(var(--tabs-h) + var(--space-5));
   scroll-padding-top: calc(var(--tap) + var(--space-4));
 }
 
@@ -156,9 +155,8 @@ fieldset { border: 2px solid var(--border-control); border-radius: var(--radius)
 .types label:has(input:focus-visible) { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 
 /* ---------- entry form cards + sticky Save bar ---------- */
-/* Spacing inside cards is a step tighter than the page default, so on a
-   360x740 phone the first view ends cleanly above the Save bar
-   (checked by test/e2e/screenshots.spec.js). */
+/* Spacing inside cards is a step tighter than the page default, so more
+   of the form fits on a 360x740 phone. */
 .form-card {
   margin: var(--space-3) 0; padding: var(--space-2) var(--space-4) var(--space-3);
   background: var(--white); border: 1px solid var(--border-subtle); border-radius: var(--radius-card);
@@ -169,14 +167,9 @@ fieldset { border: 2px solid var(--border-control); border-radius: var(--radius)
 .form-card .srca-field:last-child { margin-block-end: var(--space-2); }
 .filter-status:empty { display: none; }
 .filter-status { display: grid; gap: var(--space-2); justify-items: start; margin-block-end: var(--space-3); }
-/* Stays just above the fixed tab bar while the form scrolls. */
-.save-bar {
-  position: sticky; bottom: var(--tabs-h); z-index: 5;
-  margin: var(--space-4) calc(var(--space-4) * -1) 0; padding: var(--space-2) var(--space-4);
-  background: var(--cream); border-block-start: 1px solid var(--border-subtle);
-}
-/* Slim: a normal 48px button, not the 64px .big one. */
-.save-bar .big { min-block-size: var(--tap); font-size: var(--text-button); }
+/* Save: a normal full-width button at the end of the form, not sticky. */
+.save-row { margin-block-start: var(--space-4); }
+.save-row .big { min-block-size: var(--tap); font-size: var(--text-button); }
 .place-summary { margin: 0; font-weight: 600; }
 
 /* ---------- cards, banners, pills ---------- */

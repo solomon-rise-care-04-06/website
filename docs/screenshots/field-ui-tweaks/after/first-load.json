@@ -1,6 +1,6 @@
 {
-  "total_bytes": 486261,
-  "total_kb": 475,
+  "total_bytes": 492615,
+  "total_kb": 481,
   "requests": 61,
   "largest": [
     {
@@ -13,11 +13,11 @@
     },
     {
       "url": "/field/js/forms.js",
-      "bytes": 28024
+      "bytes": 29172
     },
     {
       "url": "/field/js/forms.js",
-      "bytes": 28024
+      "bytes": 29172
     },
     {
       "url": "/field/js/screens.js",

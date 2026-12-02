@@ -8,6 +8,7 @@
 // Nothing here needs a connection. Save writes to IndexedDB and that's it;
 // the sync engine sends it later.
 import { filterPlaces } from './place-filter.js';
+import { setLeaveGuard } from './router.js';
 import { h, render, field, showErrors, announce, formatDate, confirmDialog } from './ui.js';
 import * as store from './db.js';
 import { startGps } from './gps.js';
@@ -234,6 +235,7 @@ export async function entryForm({ user, entryId = null, keep = null }) {
         onclick: async () => {
           const res = await pickConsents({ title: 'Who is named in this story?', visitConsents: allVisitConsents(), selectedIds: state.storyConsentIds, userId: user.user_id });
           if (!res) return;
+          dirty = true;
           res.newConsents.forEach(addNewConsent);
           state.storyConsentIds = res.consentIds;
           drawStoryPeople();
@@ -323,6 +325,7 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   async function choosePeople(p) {
     const res = await pickConsents({ title: 'Who is in this photo?', visitConsents: allVisitConsents(), selectedIds: p.consent_ids, userId: user.user_id });
     if (!res) return;
+    dirty = true;
     res.newConsents.forEach(addNewConsent);
     p.consent_ids = res.consentIds;
     drawPhotos();
@@ -378,8 +381,9 @@ export async function entryForm({ user, entryId = null, keep = null }) {
       photoList,
       h('p', { class: 'srca-error', id: 'f-photos-error' })),
     card('fc-note', 'Note', {}, noteField),
-    // Sticky above the tab bar, so Save is always one tap away.
-    h('div', { class: 'save-bar' }, saveBtn));
+    // At the end of the form, in the normal flow (not sticky), so it never
+    // covers anything. Leaving with unsaved changes asks first (app.js).
+    h('div', { class: 'save-row' }, saveBtn));
 
   async function save() {
     const type = form.querySelector('input[name=entry_type]:checked')?.value;
@@ -460,6 +464,7 @@ export async function entryForm({ user, entryId = null, keep = null }) {
     }
     gps?.cancel();
     cleanup();
+    setLeaveGuard(null); // saved: nothing left to lose
     // app.js listens: asks for a Background Sync and, with signal, syncs now.
     window.dispatchEvent(new CustomEvent('field:saved', { detail: { entry_id: entry.entry_id } }));
     const visit = [...allVisitConsents()].filter((c) => !state.newConsents.has(c.consent_id) || usedIds.has(c.consent_id));
@@ -471,8 +476,21 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   function cleanup() {
     state.photos.forEach((x) => x.previewUrl && URL.revokeObjectURL(x.previewUrl));
     state.photos = [];
+    window.removeEventListener('beforeunload', warnOnClose);
   }
-  window.addEventListener('hashchange', cleanup, { once: true });
+
+  // Unsaved changes: anything the agent typed, chose or photographed. The
+  // "Find a place" search box alone doesn't count; it only filters.
+  let dirty = false;
+  form.addEventListener('input', (e) => { if (e.target !== filterInput) dirty = true; });
+  form.addEventListener('change', (e) => { if (e.target !== filterInput) dirty = true; });
+  const isDirty = () => dirty || state.photos.some((x) => x.isNew) || state.removedPhotoIds.length > 0;
+  // app.js asks this before routing away (tab, link, Back) and calls leave()
+  // only when the agent really leaves. Closing or reloading the tab gets the
+  // browser's own "Leave site?" prompt.
+  function warnOnClose(e) { if (isDirty()) { e.preventDefault(); e.returnValue = ''; } }
+  window.addEventListener('beforeunload', warnOnClose);
+  setLeaveGuard({ userId: user.user_id, isDirty, isOnScreen: () => form.isConnected, leave: () => { gps?.cancel(); cleanup(); } });
 
   render(
     h('h1', {}, existing ? 'Edit entry' : 'New entry'),

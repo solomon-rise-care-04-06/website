@@ -20,3 +20,11 @@ export function markTab(name) {
     else a.removeAttribute('aria-current');
   });
 }
+
+// Unsaved-changes guard (one screen at a time: the entry form). The form
+// registers { userId, isDirty(), isOnScreen(), leave() }; app.js asks it
+// before routing away, and calls leave() once the agent really leaves, so
+// photo previews are freed only then.
+let leaveGuard = null;
+export function setLeaveGuard(guard) { leaveGuard = guard; }
+export function getLeaveGuard() { return leaveGuard; }
