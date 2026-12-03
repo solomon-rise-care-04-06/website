@@ -152,7 +152,7 @@ Staff with `playbook:edit` (Admin, Editor) do this on **Playbook Pijin text** (`
 Admins do this themselves on `/admin/staff` (since #26); steps for staff are in `docs/admin-guide-field.md` §7. In short:
 
 1. **Create:** `/admin/staff` → Create staff account → Role **Field agent**, temporary password (12+ characters).
-2. **Enrol once at `/admin/login`:** email + temporary password → **Set up your authenticator** (setup key typed into the app by hand) → code → "You’re set up." Field agents get no admin session: `completeLogin` shows `admin/field-ready` instead, and any `/admin` page sends them back to the login page.
+2. **First sign-in at `/admin/login`:** email + temporary password → **Set up an authenticator (recommended)** (setup key typed into the app by hand) → code, or **Skip for now** (field agents only; audited as `mfa_skip`) → "You’re set up." An agent who skipped signs in to `/field` with the password alone; one who enrolled always needs the code. A field account locked after 10 failed sign-ins in 15 minutes unlocks by itself after the window (`field_lockout` in `audit_log`). Field agents get no admin session: `completeLogin` shows `admin/field-ready` instead, and any `/admin` page sends them back to the login page.
 3. **Sign in at `/field`:** same email and password, and the **next** code. `mfa_last_used_step` blocks reusing the enrolment code, so `/field/api/login` answers 401 for it.
 
 Audit rows: `mfa_enroll` at setup, `mfa_verify` on each later staff-site sign-in by a field agent.

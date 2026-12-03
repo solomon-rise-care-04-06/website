@@ -40,7 +40,11 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^"?Nunito Sans"?,/);
   await page.getByLabel('Email').fill('agent@example.org');
   await page.getByLabel('Password').fill('test-only-password');
-  await page.getByLabel('6-digit code').fill('000000');
+  // Field agents without an authenticator leave the code empty (MFA is
+  // recommended, not required, for them; admins always need it).
+  const code = page.getByLabel('Authenticator code (only if you set one up)');
+  await expect(code).toBeVisible();
+  await expect(code).not.toHaveAttribute('required', /.*/);
   await page.getByRole('button', { name: 'Sign in' }).click();
 
   await page.getByLabel('Choose a 4-number PIN').fill('2580');

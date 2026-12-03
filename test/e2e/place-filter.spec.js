@@ -30,7 +30,6 @@ test('Find a place narrows the native list, selects a single match, and recovers
   await page.goto('/field/');
   await page.getByLabel('Email').fill('agent@example.org');
   await page.getByLabel('Password').fill('test-only-password');
-  await page.getByLabel('6-digit code').fill('000000');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByLabel('Choose a 4-number PIN').fill('2580');
   await page.getByLabel('Type the PIN again').fill('2580');

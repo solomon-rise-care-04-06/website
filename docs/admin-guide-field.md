@@ -98,9 +98,9 @@ Act the same day.
 2. Open **Field phones** (the link under the top bar, or `/admin/field-devices`). It lists every phone that's signed in: the agent, the phone's name, when it signed in, and when it was last seen.
 3. Find the lost phone and choose **Sign out this phone**. Its next attempt to sync is sent to the sign-in screen, and anyone who picks it up can't send or download anything with it. The agent's other phones keep working. (The phone also asks for a 4-number PIN after 15 minutes without use. After 5 wrong PINs it signs the agent out.)
 4. If you can't tell which phone it is, sign out all of that agent's phones; they sign in again on the one they still have.
-5. If the agent's authenticator app was on the lost phone, an Admin chooses **Reset MFA** next to the agent on **Staff and roles** (`/admin/staff`). Their old codes stop working. (Reset MFA doesn't sign out a phone by itself, so always do step 3 too.)
+5. If the agent had an authenticator app on the lost phone, an Admin chooses **Reset MFA** next to the agent on **Staff and roles** (`/admin/staff`). Their old codes stop working. (Reset MFA doesn't sign out a phone by itself, so always do step 3 too.)
 6. If the phone might be in the wrong hands for good, an Admin can also choose **Disable** next to the agent on **Staff and roles**. That signs out every phone they use; **Reactivate** undoes it.
-7. When the agent has a new phone: if you reset their MFA, they first set up the authenticator again (steps 3 to 5 of section 7 below), then sign in to the field app. Otherwise they just sign in again with signal. Their entries already sent are safe on the server.
+7. When the agent has a new phone: if you reset their MFA, they can sign in with their password alone and should set up the authenticator again (steps 3 to 5 of section 7 below). Otherwise they just sign in again with signal. Their entries already sent are safe on the server.
 
 The same goes for a phone that's simply **replaced** (broken, upgraded): sign out the old phone, and if the authenticator app moves to the new phone, use **Reset MFA** so the agent can set it up again.
 
@@ -109,12 +109,21 @@ The same goes for a phone that's simply **replaced** (broken, upgraded): sign ou
 Only an **Admin** can do this. Each agent gets their own account; never share one.
 
 1. Open **Staff and roles** (`/admin/staff`) and fill in **Create staff account**: the agent's full name, their email (in **Staff email**), **Role: Field agent**, and a temporary password of at least 12 characters (typed twice). Choose **Create account**. The agent appears in the list as **Field agent**.
-2. Give the agent their email and temporary password privately (in person or by phone, not in a group chat). They need an authenticator app on their phone, such as Google Authenticator or Microsoft Authenticator.
-3. **The agent sets up their authenticator once, with signal.** On their phone's browser they open `/admin/login`, enter their email and the temporary password, and choose **Continue**. The page **Set up your authenticator** shows a setup key (there's no QR code): in their authenticator app they add an account named *Solomon Rise & Care* and type the key in by hand. Then they type the 6-digit code the app shows and choose **Confirm setup and sign in**. Help them with this the first time; typing a long key on a phone is fiddly.
+2. Give the agent their email and temporary password privately (in person or by phone, not in a group chat). An authenticator app on their phone (Google Authenticator, Microsoft Authenticator) is **recommended, not required**, for field agents. Admins, editors and viewers must always have one.
+3. **The agent signs in once at `/admin/login`, with signal.** On their phone's browser they open `/admin/login`, enter their email and the temporary password, and choose **Continue**. The page **Set up an authenticator (recommended)** shows a setup key (there's no QR code). They choose one of two things:
+   - **Set it up (recommended):** in their authenticator app they add an account named *Solomon Rise & Care*, type the key in by hand, then type the 6-digit code the app shows and choose **Confirm setup and sign in**. Help them the first time; typing a long key on a phone is fiddly.
+   - **Skip for now:** they go straight on. They can set one up later by signing in at `/admin/login` again; the same page comes back each time until they do.
 4. They see **"You’re set up."** with a button **Open the field app**. That's all the staff site does for them: field agents can't open any admin page (trying sends them back to the sign-in page).
-5. **They sign in to the field app** (`/field`, or the button) with the **same email and password** and the **next** code from their authenticator. The code they just used for setup can't be used again, so they wait until the app shows a new one (codes change every 30 seconds). Then they choose a 4-number PIN for everyday use.
+5. **They sign in to the field app** (`/field`, or the button) with the **same email and password**. The field **Authenticator code (only if you set one up)**:
+   - With an authenticator: they type the **next** code it shows. The code they used for setup can't be used again, so they wait for a new one (codes change every 30 seconds). Once set up, the code is **always** needed; there's no going back to password only, except through **Reset MFA**.
+   - Without one: they leave it empty.
+   Then they choose a 4-number PIN for everyday use. Agents without an authenticator see a short note on the **Me** tab recommending one, with how to set it up. They can dismiss it; it doesn't appear anywhere else.
 
-If the agent gets stuck at step 3 or 5 (for example, they deleted the authenticator entry), an Admin chooses **Reset MFA** next to them on **Staff and roles**, and they start again from step 3.
+**Who has an authenticator.** The **MFA** column on **Staff and roles** shows **On**, **Not set up**, or, for field agents, **Not set up (optional)**. Encourage agents who handle many entries to turn it on.
+
+**Locked out after wrong passwords.** After **10 failed sign-ins in 15 minutes**, a field agent's account is locked for the rest of those 15 minutes, even with the right password; they see the usual "not right" message. It unlocks by itself. Each failure and the lockout are in the audit log (`field_login_fail`, `field_lockout`). If it happens and the agent didn't do it, someone may be guessing their password: sign out their phones, and choose **Disable** until they have a new password.
+
+If the agent gets stuck (for example, they deleted the authenticator entry), an Admin chooses **Reset MFA** next to them on **Staff and roles**. They can then sign in to the field app with their password alone and set up an authenticator again from step 3.
 
 **When someone leaves:** choose **Disable** next to them on **Staff and roles**. All their phones are signed out at once.
 

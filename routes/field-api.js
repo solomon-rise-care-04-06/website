@@ -31,9 +31,13 @@ router.use((req, res, next) => {
 // Brute-force protection: 10 attempts per IP per 15 minutes. Generous enough
 // for a training day where several agents sign in from one office Wi-Fi
 // (one public IP), strict enough to make guessing a 6-digit code hopeless.
+// FIELD_LOGIN_RATE_LIMIT raises it for the browser test server only (one
+// IP signs in more than 10 times in a full run); production always uses 10.
+const loginLimit = process.env.NODE_ENV !== 'production' && Number(process.env.FIELD_LOGIN_RATE_LIMIT) > 0
+  ? Number(process.env.FIELD_LOGIN_RATE_LIMIT) : 10;
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 10,
+  limit: loginLimit,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { error: 'Too many sign-in attempts. Wait 15 minutes and try again.', code: 'rate_limited' },
@@ -45,7 +49,10 @@ const loginLimiter = rateLimit({
 const LoginBody = z.object({
   email: z.string().trim().email().max(255),
   password: z.string().min(1).max(200),
-  code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code from your authenticator app'),
+  // Optional: field agents without an authenticator sign in with their
+  // password alone (lib/auth.js, MFA policy). Everyone else needs it, and
+  // lib/auth.js refuses them without it.
+  code: z.union([z.literal(''), z.string().regex(/^\d{6}$/, 'Enter the 6-digit code from your authenticator app')]).optional(),
   device_id: z.string().uuid(),
   device_label: z.string().max(60).optional(),
 });
@@ -56,9 +63,10 @@ router.post('/login', loginLimiter, async (req, res, next) => {
     if (!parsed.success) return res.status(400).json(validationError(parsed.error));
     const { email, password, code, device_id, device_label } = parsed.data;
 
-    const user = await verifyPasswordAndTotp(email, password, code);
-    // One message for every failure, so the response can't be used to find
-    // out which emails have accounts.
+    const user = await verifyPasswordAndTotp(email, password, code || '', { ip: req.ip });
+    // One message for every failure (wrong password, missing or wrong code,
+    // locked account), so the response can't be used to find out which
+    // emails have accounts or which have an authenticator.
     if (!user) return res.status(401).json({ error: 'Email, password or code is not right.', code: 'bad_credentials' });
     if (!FIELD_ROLES.includes(user.role)) {
       return res.status(403).json({ error: 'This account cannot use the field app.', code: 'role' });
@@ -72,7 +80,8 @@ router.post('/login', loginLimiter, async (req, res, next) => {
       token: session.token,
       session_id: session.sessionId,
       expires_at: session.expiresAt,
-      user: { user_id: user.user_id, full_name: user.full_name, role: user.role },
+      // mfa_enabled: the Me tab recommends an authenticator when it's false.
+      user: { user_id: user.user_id, full_name: user.full_name, role: user.role, mfa_enabled: user.mfa_enabled },
     });
   } catch (err) {
     next(err);
