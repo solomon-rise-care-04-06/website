@@ -59,7 +59,7 @@ app.use('/field', require('./routes/field').securityHeaders);
 // text responses only (compression's default filter).
 app.use(['/field', '/css'], require('compression')());
 
-// Static files are cached for a day: field staff pay for every byte they download.
+// Static files are cached for a day unless a route has set its own cache policy.
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1d' }));
 
 // Sessions live in Postgres (connect-pg-simple) so a logged-in user stays logged

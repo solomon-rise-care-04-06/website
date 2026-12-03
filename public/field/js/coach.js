@@ -58,51 +58,28 @@ async function loadCards() {
     .sort((a, b) => topicRank(a.topic) - topicRank(b.topic) || (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.card_id - b.card_id);
 }
 
-async function currentLang() {
-  return (await store.getSettings()).playbook_lang === 'pis' ? 'pis' : 'en';
-}
-
-// The card's text in the chosen language, or the other one if it has none.
-function textFor(card, lang) {
-  const useLang = card.texts?.[lang] ? lang : (card.texts?.en ? 'en' : 'pis');
+// Prefer the English text while keeping cards with only Pijin text readable.
+function textFor(card) {
+  const useLang = card.texts?.en ? 'en' : 'pis';
   const t = card.texts?.[useLang];
   return t ? { t, useLang, ...splitDraft(t.title) } : null;
 }
 
 const htmlLang = (l) => (l === 'pis' ? 'pis' : 'en');
 const draftBadge = () => h('span', { class: 'srca-badge coach-draft', lang: 'en' }, DRAFT_MARKER);
-const fallbackNote = (lang, useLang) => (useLang !== lang
-  ? h('span', { class: 'srca-help', lang: 'en' }, lang === 'pis' ? '(no Pijin text yet)' : '(Pijin only)') : null);
-
-// English / Pijin buttons. onChange(lang) redraws what's on screen.
-function langToggle(lang, onChange) {
-  const group = h('div', { class: 'row', role: 'group', 'aria-label': 'Playbook language' });
-  const btn = (value, label) => h('button', {
-    type: 'button', class: 'srca-button srca-button--secondary', 'aria-pressed': String(lang === value), dataset: { lang: value },
-    onclick: async () => {
-      await store.saveSettings({ playbook_lang: value });
-      group.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === value)));
-      announce(value === 'pis' ? 'Pijin. These texts are drafts.' : 'English.');
-      onChange(value);
-    },
-  }, label);
-  group.append(btn('en', 'English'), btn('pis', 'Pijin'));
-  return group;
-}
 
 // One card as a row in a list: title, code, draft badge. Opens the card.
-function cardLink(card, lang) {
-  const x = textFor(card, lang);
+function cardLink(card) {
+  const x = textFor(card);
   if (!x) return null;
   return h('li', {},
     h('a', { href: `#/coach/card/${encodeURIComponent(card.card_code)}`, class: 'coach-card-link', lang: htmlLang(x.useLang) },
       h('span', { class: 'coach-card-name' },
         h('span', { class: 'coach-card-title' }, x.title),
-        x.isDraft ? draftBadge() : null,
-        fallbackNote(lang, x.useLang)),
+        x.isDraft ? draftBadge() : null),
       h('span', { class: 'meta', lang: 'en' }, card.card_code)));
 }
-const cardList = (cards, lang) => h('ul', { class: 'entry-list coach-cards' }, cards.map((c) => cardLink(c, lang)));
+const cardList = (cards) => h('ul', { class: 'entry-list coach-cards' }, cards.map(cardLink));
 
 // "No signal" bar. It follows the connection while it's on screen.
 function offlineBar(count) {
@@ -118,13 +95,12 @@ function offlineBar(count) {
   return bar;
 }
 
-const backToCoach = () => h('p', {}, h('a', { href: '#/coach', class: 'coach-back' }, h('span', { 'aria-hidden': 'true' }, '← '), 'Coach'));
+const backToCoach = () => h('p', {}, h('a', { href: '#/coach', class: 'coach-back' }, 'Coach'));
 
 // ---------------------------------------------------------------------------
 // Coach home
 // ---------------------------------------------------------------------------
 export async function coachScreen({ user }) {
-  let lang = await currentLang();
   const cards = await loadCards();
   const byId = new Map(cards.map((c) => [c.card_id, c]));
   const byCode = new Map(cards.map((c) => [c.card_code, c]));
@@ -140,10 +116,8 @@ export async function coachScreen({ user }) {
   // ---------- playbook: search, Find the right card, quick wins, all cards ----------
   const search = h('input', { type: 'search', autocomplete: 'off' });
   const list = h('div', { id: 'coach-playbook' });
-  const draftNote = h('p', { class: 'srca-notice', lang: 'en' }, `The Pijin texts are drafts. ${DRAFT_MARKER}`);
 
   function drawPlaybook() {
-    draftNote.hidden = lang !== 'pis';
     if (!cards.length) {
       list.replaceChildren(h('p', {}, 'The business playbook will appear here after the next sync.'));
       return;
@@ -153,7 +127,7 @@ export async function coachScreen({ user }) {
       const found = searchCards(query, cards);
       fill(list,
         h('p', { class: 'srca-help', role: 'status' }, `${found.length} ${found.length === 1 ? 'card' : 'cards'}`),
-        found.length ? cardList(found, lang) : h('p', {}, 'No cards match that search.'));
+        found.length ? cardList(found) : h('p', {}, 'No cards match that search.'));
       return;
     }
     const quick = QUICK_WINS.map((code) => byCode.get(code)).filter(Boolean);
@@ -166,12 +140,12 @@ export async function coachScreen({ user }) {
         h('a', { class: 'srca-button big', href: '#/coach/find/1' }, 'Start the questions')),
       quick.length ? h('section', { 'aria-labelledby': 'quick-h' },
         h('h2', { id: 'quick-h' }, 'First visit: quick wins'),
-        cardList(quick, lang)) : null,
+        cardList(quick)) : null,
       h('section', { 'aria-labelledby': 'all-h' },
         h('h2', { id: 'all-h' }, 'All cards by topic'),
         topics.map((t) => {
           const inTopic = cards.filter((c) => c.topic === t);
-          return [h('h3', {}, `${topicName(t)} (${inTopic.length})`), cardList(inTopic, lang)];
+          return [h('h3', {}, `${topicName(t)} (${inTopic.length})`), cardList(inTopic)];
         })));
   }
   search.addEventListener('input', drawPlaybook);
@@ -189,16 +163,16 @@ export async function coachScreen({ user }) {
       const value = text.value.trim();
       if (!showErrors(askForm, value ? {} : { 'coach-q': 'Type your question.' })) return;
       const q = {
-        question_id: crypto.randomUUID(), user_id: user.user_id, question_text: value, lang,
+        question_id: crypto.randomUUID(), user_id: user.user_id, question_text: value, lang: 'en',
         business_id: biz.value ? Number(biz.value) : null, asked_at: new Date().toISOString(),
         synced: false, answer: null, seen: false, helpful: null,
       };
       await putQuestion(q);
       text.value = '';
-      const matches = matchCards(value, cards, { lang, n: 3 });
+      const matches = matchCards(value, cards);
       fill(askResult,
         h('p', { class: 'srca-notice' }, 'Question saved, you’ll get an answer after the next sync.'),
-        matches.length ? [h('h3', {}, 'Cards that may help now'), cardList(matches, lang)]
+        matches.length ? [h('h3', {}, 'Cards that may help now'), cardList(matches)]
           : h('p', {}, 'No playbook card matched. The answer will still come after the next sync.'));
       announce('Question saved.');
       drawQuestions();
@@ -217,7 +191,7 @@ export async function coachScreen({ user }) {
     qList.replaceChildren(h('ul', { class: 'entry-list coach-qs' }, qs.map((q) => questionItem(q))));
   }
   function questionItem(q) {
-    const thumb = (value, label, icon) => h('button', {
+    const feedbackButton = (value, label) => h('button', {
       type: 'button', class: 'srca-button srca-button--secondary', 'aria-pressed': String(q.helpful === value),
       onclick: async () => {
         const next = q.helpful === value ? null : value; // pressing again clears it
@@ -227,7 +201,7 @@ export async function coachScreen({ user }) {
         drawQuestions();
         requestSync();
       },
-    }, h('span', { 'aria-hidden': 'true' }, `${icon} `), label);
+    }, label);
     const used = (q.card_ids || []).map((id) => byId.get(id)).filter(Boolean);
     return h('li', { class: 'srca-card' },
       h('p', { class: 'coach-q-text', lang: htmlLang(q.lang) }, q.question_text),
@@ -235,18 +209,18 @@ export async function coachScreen({ user }) {
         ? [
           h('p', { class: 'coach-answer', lang: htmlLang(q.lang) }, q.answer),
           h('p', { class: 'srca-help' }, 'Answer written by Claude (Anthropic, United States) from the SRCA playbook. Check it makes sense before you use it.'),
-          used.length ? [h('p', { class: 'srca-label' }, 'Cards used'), cardList(used, lang)] : null,
+          used.length ? [h('p', { class: 'srca-label' }, 'Cards used'), cardList(used)] : null,
           h('div', { class: 'row', role: 'group', 'aria-label': 'Was this answer helpful?' },
-            thumb(true, 'Helpful', '👍'), thumb(false, 'Not helpful', '👎')),
+            feedbackButton(true, 'Helpful'), feedbackButton(false, 'Not helpful')),
         ]
         : h('p', { class: 'srca-badge pill local' }, q.synced ? 'Waiting for an answer (next sync)' : 'Saved on this phone, not sent yet'));
   }
 
-  const langGroup = langToggle(lang, (value) => { lang = value; drawPlaybook(); drawQuestions(); });
-
   render(
     h('h1', {}, 'Coach'),
-    langGroup, draftNote,
+    h('div', { class: 'coach-intro' },
+      h('p', {}, 'Browse tips on pricing and tracking sales during visits, even without signal.'),
+      h('p', {}, 'Save a question and find the AI answer under ', h('strong', {}, 'Your questions'), ' after syncing.')),
     offlineBar(cards.length),
     h('section', { 'aria-labelledby': 'pb-h' },
       h('h2', { id: 'pb-h', class: 'srca-visually-hidden' }, 'Playbook'),
@@ -262,11 +236,10 @@ export async function coachScreen({ user }) {
 // One card
 // ---------------------------------------------------------------------------
 export async function coachCardScreen({ code }) {
-  const lang = await currentLang();
   const cards = await loadCards();
   const byCode = new Map(cards.map((c) => [c.card_code, c]));
   const card = byCode.get(code);
-  const x = card && textFor(card, lang);
+  const x = card && textFor(card);
   if (!x) {
     render(backToCoach(), h('h1', {}, 'Card not found'),
       h('p', {}, `Card ${code || ''} isn’t on this phone. It may arrive with the next sync.`));
@@ -282,7 +255,7 @@ export async function coachCardScreen({ code }) {
   if (parsed.v2) {
     const { look, say, doIt, close } = parsed;
     const next = close.nextCard && byCode.get(close.nextCard);
-    const nextX = next && textFor(next, lang);
+    const nextX = next && textFor(next);
     body = [
       section(1, 'Look, then ask',
         h('p', { lang: L }, look.see),
@@ -324,13 +297,10 @@ export async function coachCardScreen({ code }) {
   bizSelect.value = businesses.some((b) => String(b.business_id) === visitBusinessId) ? visitBusinessId : '';
 
   const record = () => {
-    // The note is in English (staff read it), from the English text when
-    // the card has one, so it reads the same whichever language is shown.
-    const en = card.texts?.en ? parseCard(card.texts.en) : parsed;
     setEntryPrefill({
       entry_type: 'visit',
       business_id: bizSelect.value ? Number(bizSelect.value) : null,
-      note: commitmentNote(card.card_code, en.v2 ? en : parsed),
+      note: commitmentNote(card.card_code, parsed),
     });
     location.hash = '#/new';
   };
@@ -339,8 +309,7 @@ export async function coachCardScreen({ code }) {
     backToCoach(),
     h('h1', { lang: L }, x.title),
     h('p', { class: 'coach-card-meta' }, h('span', {}, `${card.card_code} · ${topicName(card.topic)}`),
-      x.isDraft ? draftBadge() : null, fallbackNote(lang, x.useLang)),
-    langToggle(lang, () => coachCardScreen({ code })),
+      x.isDraft ? draftBadge() : null),
     // Near the top, not above the pinned button: there, the sticky button
     // would cover it on a short card (axe target-size).
     field({ id: 'coach-visit-biz', label: 'Business you’re visiting (optional)', hint: 'Used as the place when you record the commitment.', input: bizSelect }),
@@ -353,10 +322,9 @@ export async function coachCardScreen({ code }) {
 // Find the right card
 // ---------------------------------------------------------------------------
 export async function diagnoseScreen({ step }) {
-  const lang = await currentLang();
   const cards = await loadCards();
   const byCode = new Map(cards.map((c) => [c.card_code, c]));
-  const s = diagnoseStep(step, lang);
+  const s = diagnoseStep(step);
   const progress = (value) => [
     h('p', { id: 'find-progress-label', class: 'srca-help' }, s.done ? 'All 5 questions answered' : `Question ${value} of ${s.total}`),
     h('progress', { class: 'coach-progress', max: String(s.total), value: String(value), 'aria-labelledby': 'find-progress-label' }),
@@ -373,15 +341,14 @@ export async function diagnoseScreen({ step }) {
   }
 
   const card = byCode.get(s.question.card);
-  const x = card && textFor(card, lang);
+  const x = card && textFor(card);
   const cardHref = `#/coach/card/${encodeURIComponent(s.question.card)}`;
   const no = nextAfter(s.step, 'no');
   render(
     backToCoach(),
     h('h1', {}, 'Find the right card'),
     progress(s.step),
-    h('p', { class: 'coach-question', id: 'find-q', lang: htmlLang(lang) }, s.question.text),
-    lang === 'pis' ? h('p', { class: 'srca-help', lang: 'en' }, `Pijin question: ${DRAFT_MARKER}`) : null,
+    h('p', { class: 'coach-question', id: 'find-q' }, s.question.text),
     h('p', {}, 'If yes, this visit uses: ',
       x ? h('a', { href: cardHref, class: 'coach-link', lang: htmlLang(x.useLang) }, `${x.title}, ${card.card_code}`)
         : h('span', {}, `${s.question.card} (not on this phone yet)`)),

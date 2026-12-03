@@ -43,10 +43,16 @@
   <!-- Same look as the public site's header (.header-logo): the SRCA
        symbol, a sage divider, the name in navy on cream. -->
   <header class="topbar">
-    <span class="brand">
+    <a class="brand" id="field-brand">
       <img src="/brand/03-symbol-only.svg" alt="" width="900" height="810">
       <span>Solomon Rise &amp; Care</span>
-    </span>
+    </a>
+    <nav id="tabs" class="tabs" aria-label="Main" hidden>
+      <a href="#/home" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>Home</a>
+      <a href="#/new" data-tab="new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>New</a>
+      <a href="#/coach" data-tab="coach"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><path d="M12 17.5h.01"/></svg>Coach<span id="coach-badge" class="badge" hidden></span></a>
+      <a href="#/me" data-tab="me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Me</a>
+    </nav>
     <!-- Online/offline shown as words, never colour alone. -->
     <span id="net" class="net" aria-hidden="true"></span>
   </header>
@@ -59,13 +65,6 @@
     <p class="loading">Loading the field app…</p>
     <noscript><p>This app needs JavaScript turned on in Chrome.</p></noscript>
   </main>
-
-  <nav id="tabs" class="tabs" aria-label="Main" hidden>
-    <a href="#/home" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>Home</a>
-    <a href="#/new" data-tab="new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>New</a>
-    <a href="#/coach" data-tab="coach"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><path d="M12 17.5h.01"/></svg>Coach<span id="coach-badge" class="badge" hidden></span></a>
-    <a href="#/me" data-tab="me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Me</a>
-  </nav>
 
   <!-- The lock screen sits ON TOP of the current screen instead of replacing
        it, so a half-filled form survives the 15-minute idle lock (plan §6). -->

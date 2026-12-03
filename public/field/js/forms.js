@@ -167,9 +167,9 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   const chip = h('div', { class: 'row', id: 'f-location' }, h('span', { class: 'chip' }, chipText), retryBtn);
   function updateLocationChip() {
     const loc = state.location;
-    if (!loc || loc.state === 'waiting') chipText.textContent = '⌛ Finding location…';
-    else if (loc.state === 'ok') chipText.textContent = `✓ Location ±${loc.accuracy} m`;
-    else chipText.textContent = `≈ Using ${place().b ? 'business' : 'project'} location (approximate)`;
+    if (!loc || loc.state === 'waiting') chipText.textContent = 'Finding location…';
+    else if (loc.state === 'ok') chipText.textContent = `Location ±${loc.accuracy} m`;
+    else chipText.textContent = `Using ${place().b ? 'business' : 'project'} location (approximate)`;
     retryBtn.hidden = loc?.state === 'ok' || loc?.state === 'waiting' || !loc;
   }
   let gps;
@@ -252,7 +252,7 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   const photoList = h('div', { class: 'photos', id: 'f-photos', tabindex: '-1' });
   const cameraInput = h('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'file-input', tabindex: '-1', 'aria-hidden': 'true', onchange: (e) => addPhoto(e.target) });
   const galleryInput = h('input', { type: 'file', accept: 'image/*', class: 'file-input', tabindex: '-1', 'aria-hidden': 'true', onchange: (e) => addPhoto(e.target) });
-  const takeBtn = h('button', { type: 'button', class: 'srca-button', onclick: () => cameraInput.click() }, '📷 Take photo');
+  const takeBtn = h('button', { type: 'button', class: 'srca-button', onclick: () => cameraInput.click() }, 'Take photo');
   const galleryBtn = h('button', { type: 'button', class: 'srca-button srca-button--secondary', onclick: () => galleryInput.click() }, 'Choose from gallery');
   const photoCount = h('p', { class: 'srca-help' });
 
@@ -362,7 +362,7 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   placeSelect.after(placeSummary);
   placeSelect.setAttribute('aria-describedby', `${placeSelect.getAttribute('aria-describedby')} f-place-summary`);
   filterInput.setAttribute('aria-describedby', `${filterInput.getAttribute('aria-describedby')} f-filter-status`);
-  const form = h('form', { novalidate: true, onsubmit: (e) => { e.preventDefault(); save(); } },
+  const form = h('form', { class: 'field-entry-form', novalidate: true, onsubmit: (e) => { e.preventDefault(); save(); } },
     card('fc-place', 'Place', {},
       filterField,
       filterStatus,
@@ -507,7 +507,7 @@ export async function entryForm({ user, entryId = null, keep = null }) {
 
   function savedScreen({ entry, keep: next }) {
     render(
-      h('h1', {}, '✓ Saved on this phone'),
+      h('h1', {}, 'Saved on this phone'),
       h('p', {}, `${ENTRY_TYPES[entry.entry_type]} for ${formatDate(entry.entry_date)}. It will be sent when the phone has signal.`),
       h('div', { class: 'stack' },
         h('button', { type: 'button', class: 'srca-button big', onclick: () => entryForm({ user, keep: next }) }, 'Add another here'),
