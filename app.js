@@ -30,13 +30,13 @@ app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
 // helmet sets safe default security headers (part of our threat model).
-// The CSP is relaxed for the Leaflet map tiles; tighten it as pages are built.
+// Allow the two Impact Map tile providers.
 app.use(
   helmet({
     contentSecurityPolicy: {
       directives: {
         ...helmet.contentSecurityPolicy.getDefaultDirectives(),
-        'img-src': ["'self'", 'data:', 'https://tile.openstreetmap.org', 'https://*.tile.openstreetmap.org'],
+        'img-src': ["'self'", 'data:', 'https://tile.openstreetmap.org', 'https://*.tile.openstreetmap.org', 'https://tiles.maps.eox.at'],
         // Local HTTP previews have no TLS endpoint for upgraded asset requests.
         ...(process.env.NODE_ENV === 'production' ? {} : { 'upgrade-insecure-requests': null }),
       },
