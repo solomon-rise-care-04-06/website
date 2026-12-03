@@ -28,7 +28,7 @@ test('tapping a tab with unsaved changes asks before anything is lost', async ({
   // ---------- no changes: leaves without asking ----------
   await tab('new').click();
   await expect(page.getByRole('heading', { name: 'New entry' })).toBeVisible();
-  await page.getByLabel('Find a place').fill('test'); // searching isn't a change
+  await page.getByLabel('Search projects and businesses').fill('test'); // searching isn't a change
   await tab('coach').click();
   await expect(page.getByRole('heading', { name: 'Coach', level: 1 })).toBeVisible();
   await expect(dialog).toHaveCount(0);
