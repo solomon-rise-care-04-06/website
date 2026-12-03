@@ -124,6 +124,8 @@ const canExport = requireLogin('admin');
 async function renderSubscribers(req, res, { status = 200, error = null, values = null } = {}) {
   const search = String(req.query.q || '').slice(0, 100);
   const { rows, counts } = await subscribers.listForAdmin({ search });
+  // Grouped staff nav (#67): mark Newsletter -> Subscribers as the current page.
+  res.locals.navCurrent = 'newsletter-subscribers';
   res.status(status).render('admin/newsletter-subscribers', {
     title: 'Newsletter subscribers', subscribers: rows, counts, search, error,
     values: values || { email: '', first_name: '' }, flash: takeFlash(req),
