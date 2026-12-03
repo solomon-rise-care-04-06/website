@@ -135,7 +135,8 @@ function totpProvisioningUri(email, secret) {
     digits: '6',
     period: '30',
   });
-  return `otpauth://totp/${label}?${params.toString()}`;
+  // Authenticator URI readers may treat "+" as a literal plus in the issuer.
+  return `otpauth://totp/${label}?${params.toString().replaceAll('+', '%20')}`;
 }
 
 async function renderEnrollment(req, res, { email, secret = '', error = '', status = 200, optional = false }) {

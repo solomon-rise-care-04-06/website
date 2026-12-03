@@ -93,10 +93,13 @@ describeDb('Field agent provisioning', () => {
       await agent.get('/admin').expect(302).expect('Location', '/admin/login?next=%2Fadmin');
       await agent.get('/admin/enroll-mfa').expect(401);
     }
-    const enrollment = await passwordStep('/admin/enroll-mfa');
-    secret = enrollment.text.match(/<code>([A-Z2-7]+)<\/code>/)[1];
+    let enrollment;
     const renderQr = vi.spyOn(QRCode, 'toDataURL');
     try {
+      enrollment = await passwordStep('/admin/enroll-mfa');
+      secret = enrollment.text.match(/<code>([A-Z2-7]+)<\/code>/)[1];
+      const [[setupUri]] = renderQr.mock.calls;
+      expect(setupUri.match(/[?&]issuer=([^&]+)/)?.[1]).toBe('Solomon%20Rise%20%26%20Care');
       renderQr.mockRejectedValueOnce(new Error('QR rendering failed'));
       const fallback = await agent.get('/admin/enroll-mfa').expect(200);
       expect(fallback.text).toContain('The QR code is unavailable.');
