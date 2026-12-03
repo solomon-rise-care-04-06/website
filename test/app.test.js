@@ -49,9 +49,13 @@ describe('smoke', () => {
       ['honiara-business-incubator', 'Honiara Business Incubator', 'job-creation', 'impact-map-job-creation.webp'],
     ];
     const locations = projects.map(([id, name, category]) => ({ id, name, category }));
+    locations.push({ id: 'business-1', name: 'Auki Sewing Co-op', category: 'businesses' });
     const reports = new Map(projects.map(([slug]) => [slug, { slug }]));
-    const html = renderImpactMap({ locations }, String, { reports });
+    const businesses = new Map([['business-1', '<article>Business profile</article>']]);
+    const html = renderImpactMap({ locations }, String, { reports, businesses });
     expect(html).toContain('Find a business or project');
+    expect(html.indexOf('data-map-search hidden')).toBeLessThan(html.indexOf('class="impact-map-layout"'));
+    expect(html).toContain('data-map-search-text="Auki Sewing Co-op Business" data-map-id="business-1"');
     expect(html).toContain('data-map-search-text="Auki Water Tanks Water and shelter"');
     for (const [slug, , , file] of projects) {
       const src = `/donor-assets/photos/${file}`;
