@@ -467,7 +467,7 @@ One transaction: a failure changes nothing. Running it twice is harmless. **Neve
 
 Run this **before** deploying the version with **Goals** in the staff menu: the Goals page and the Overview's Goals strip read the new views. (If they're missing, the Overview just hides its Goals strip; the Goals page shows "Could not load".)
 
-**004, 005 and 006 (Frankie's schema migration) must already have run.** 007 only adds three read-only views, `v_okr_activation`, `v_okr_retention` and `v_okr_freshness`, and gives `srca_app` `SELECT` on them if the role exists. Nothing in any table changes. One transaction; running it twice is harmless. **Never run `npm run db:init` on RDS.**
+**004 and 005 must already have run** (sections above). **007 and Frankie's 006 are independent**: 007 reads only `app_user`, `field_entry`, `project` and `business`, tables from the first schema, so the two can run in either order. (If Frankie's 006 renames or drops a column of those four tables, rerun 007 after it.) 007 only adds three read-only views, `v_okr_activation`, `v_okr_retention` and `v_okr_freshness`, and gives `srca_app` `SELECT` on them if the role exists. Nothing in any table changes. One transaction; running it twice is harmless. **Never run `npm run db:init` on RDS.**
 
 Steps 2 and 3 load **demo data** and make a **draft** newsletter from it, for the hand-off demo. Skip them on a database with real field data you don't want mixed with demo rows. The demo rows are easy to find: staff emails end in `@demo.srca.invalid`, entry IDs start with `de300000-`, and every note starts with "Demo".
 
