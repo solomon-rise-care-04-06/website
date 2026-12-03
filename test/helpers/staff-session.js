@@ -11,10 +11,10 @@
 // plus her CSRF token (middleware/csrf.js keeps it in req.session.csrfToken),
 // returned as `csrf` so tests can send it as _csrf.
 //
-// requireLogin re-reads app_user on every request and signs out anyone
-// inactive or without a recognized role. Admin, editor and viewer test
-// sessions are marked as MFA-enrolled; Field agents can use the app's
-// optional-MFA policy.
+// Her requireLogin re-reads app_user on every request and signs out anyone
+// inactive, without an enrolled authenticator (mfa_enabled), or without a
+// staff role. So for a staff role this also marks the user's authenticator
+// as enrolled, as it would be after /admin/enroll-mfa.
 //
 // CommonJS so both vitest and Playwright can require it.
 // (Python equivalent: Django's client.force_login().)

@@ -146,7 +146,7 @@ describeDb('MFA optional for field agents', () => {
     }
   });
 
-  it('a field agent sees "(recommended)" and Skip for now; skipping is audited and grants content-only access', async () => {
+  it('a field agent sees "(recommended)" and Skip for now; skipping is audited and lands on "You’re set up"', async () => {
     const agent = request.agent(app);
     const page = await passwordStep(agent, EMAILS.fieldSkip);
     expect(page.text).toContain('Set up an authenticator (recommended)');
@@ -154,12 +154,13 @@ describeDb('MFA optional for field agents', () => {
     expect(page.text).toContain('Skip for now');
     // CSRF is still required.
     await agent.post('/admin/enroll-mfa/skip').type('form').send({}).expect(403);
-    await agent.post('/admin/enroll-mfa/skip').type('form').send({ _csrf: csrf(page) })
-      .expect(302).expect('Location', '/admin/content');
-    expect((await agent.get('/admin/content').expect(200)).text).toContain('Site content');
+    const done = await agent.post('/admin/enroll-mfa/skip').type('form').send({ _csrf: csrf(page) }).expect(200);
+    expect(done.text).toContain('You’re set up.');
+    expect(done.text).toContain('href="/field"');
+    expect(done.text).toContain('sign in with the same email and password');
     expect(await audits(ids.fieldSkip, 'mfa_skip')).toBe(1);
-    // Field sessions can access site content, but not the staff dashboard.
-    await agent.get('/admin').expect(403);
+    // The skip doesn't open the staff workspace or turn anything on.
+    await agent.get('/admin').expect(302);
     expect((await query('SELECT mfa_enabled FROM app_user WHERE user_id = $1', [ids.fieldSkip])).rows[0].mfa_enabled).toBe(false);
   });
 

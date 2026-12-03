@@ -66,9 +66,6 @@ describeDb('Field agent provisioning', () => {
     const page = await request(app).get('/admin/staff').set('Cookie', admin.cookie).expect(200);
     expect(page.text).toContain('Field agent');
     expect(permissions.hasPermission('field', 'dashboard:view')).toBe(false);
-    expect(permissions.hasPermission('field', 'content:read')).toBe(true);
-    expect(permissions.hasPermission('field', 'content:edit')).toBe(true);
-    expect(permissions.hasPermission('field', 'content:publish')).toBe(false);
 
     await staffPost('/admin/staff', {
       email: invalidEmail, full_name: 'Invalid Role', role: 'owner', password, password_confirm: password,
@@ -90,11 +87,10 @@ describeDb('Field agent provisioning', () => {
         .expect(302).expect('Location', destination);
       return agent.get(destination).expect(200);
     }
-    async function assertFieldContent(response) {
-      expect(response.status).toBe(302);
-      expect(response.headers.location).toBe('/admin/content');
-      expect((await agent.get('/admin/content').expect(200)).text).toContain('Site content');
-      await agent.get('/admin').expect(403);
+    async function assertFieldOnly(page) {
+      expect(page.text).toContain('You’re set up.');
+      expect(page.text).toContain('href="/field"');
+      await agent.get('/admin').expect(302).expect('Location', '/admin/login?next=%2Fadmin');
       await agent.get('/admin/enroll-mfa').expect(401);
     }
     let enrollment;
@@ -113,13 +109,13 @@ describeDb('Field agent provisioning', () => {
       renderQr.mockRestore();
     }
     enrollmentStep = Math.floor(Date.now() / 30_000);
-    await assertFieldContent(await agent.post('/admin/enroll-mfa').type('form')
-      .send({ code: totpCode(secret, enrollmentStep), _csrf: csrf(enrollment) }).expect(302));
+    await assertFieldOnly(await agent.post('/admin/enroll-mfa').type('form')
+      .send({ code: totpCode(secret, enrollmentStep), _csrf: csrf(enrollment) }).expect(200));
 
     const verify = await passwordStep('/admin/mfa');
     const nextStep = Math.max(enrollmentStep + 1, Math.floor(Date.now() / 30_000));
-    await assertFieldContent(await agent.post('/admin/mfa').type('form')
-      .send({ code: totpCode(secret, nextStep), _csrf: csrf(verify) }).expect(302));
+    await assertFieldOnly(await agent.post('/admin/mfa').type('form')
+      .send({ code: totpCode(secret, nextStep), _csrf: csrf(verify) }).expect(200));
 
     await staffPost('/admin/staff/' + agentId + '/mfa-reset', {}, '/admin/staff?notice=mfaReset');
     const { rows } = await query('SELECT mfa_enabled, mfa_secret_enc, mfa_last_used_step FROM app_user WHERE user_id = $1', [agentId]);

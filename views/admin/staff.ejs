@@ -70,9 +70,9 @@
       <div class="srca-table-wrap">
         <table class="srca-table admin-permissions-table">
           <caption>Permission policy for current and planned admin workflows</caption>
-          <thead><tr><th scope="col">Capability</th><th scope="col">Admin</th><th scope="col">Editor</th><th scope="col">Viewer</th><th scope="col">Field</th></tr></thead>
+          <thead><tr><th scope="col">Capability</th><th scope="col">Admin</th><th scope="col">Editor</th><th scope="col">Viewer</th></tr></thead>
           <tbody>
-            <% permissionRows.forEach((row) => { %><tr><th scope="row"><%= row.label %></th><% ['admin', 'editor', 'viewer', 'field'].forEach((role) => { %><td><%= row.roles.includes(role) ? 'Allowed' : 'No access' %></td><% }); %></tr><% }); %>
+            <% permissionRows.forEach((row) => { %><tr><th scope="row"><%= row.label %></th><% ['admin', 'editor', 'viewer'].forEach((role) => { %><td><%= row.roles.includes(role) ? 'Allowed' : 'No access' %></td><% }); %></tr><% }); %>
           </tbody>
         </table>
       </div>

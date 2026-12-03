@@ -48,12 +48,12 @@ describeDb('site content: drafts, publishing, history', () => {
     [action, table, versionIds.map(String)])).rows[0].n;
 
   beforeAll(async () => {
-    for (const role of ['admin', 'viewer', 'field']) {
+    for (const role of ['admin', 'viewer']) {
       ids[role] = (await query(`INSERT INTO app_user (email, full_name, role) VALUES ($1, $2, $3) RETURNING user_id`,
         [`content-${role}-${STAMP}@example.org`, `Content ${role}`, role])).rows[0].user_id;
     }
     ids.editor = (await query(`SELECT user_id FROM app_user WHERE email = 'editor@example.org'`)).rows[0].user_id;
-    for (const role of ['admin', 'editor', 'viewer', 'field']) {
+    for (const role of ['admin', 'editor', 'viewer']) {
       const made = await createStaffSession(pool, { id: ids[role], role }, SECRET);
       s[role] = { cookie: made.cookie, csrf: made.csrf };
     }
@@ -71,7 +71,7 @@ describeDb('site content: drafts, publishing, history', () => {
     await query(`DELETE FROM audit_log WHERE details->>'id' IN ($1, $2) AND details->>'kind' IS NOT NULL`, [String(ids.business), String(ids.block)]);
     await query('DELETE FROM business WHERE business_id = $1', [ids.business]);
     await query('DELETE FROM content_block WHERE block_id = $1', [ids.block]);
-    await query('DELETE FROM app_user WHERE user_id = ANY($1)', [[ids.admin, ids.viewer, ids.field]]);
+    await query('DELETE FROM app_user WHERE user_id = ANY($1)', [[ids.admin, ids.viewer]]);
   });
 
   it('a business: draft leaves the live text alone; publish swaps it in one step and archives the old one', async () => {
@@ -152,19 +152,6 @@ describeDb('site content: drafts, publishing, history', () => {
     expect(await rows('business_version', 'business_id', ids.business)).toEqual(before);
     await get('/admin/businesses/abc').expect(404);
     await get('/admin/pages/999999999').expect(404);
-  });
-
-  it('Field agents can save drafts and view history, but cannot publish', async () => {
-    const list = await get('/admin/content', 'field').expect(200);
-    expect(list.text).toContain('Content Test Bakery');
-    const item = await get(`/admin/businesses/${ids.business}`, 'field').expect(200);
-    expect(item.text).toContain('Save draft');
-    expect(item.text).toContain('History');
-    expect(item.text).not.toContain('Publish draft');
-
-    await post(`/admin/businesses/${ids.business}/draft`, { text: 'Prepared by a field agent.' }, 'field').expect(303);
-    await post(`/admin/businesses/${ids.business}/publish`, {}, 'field').expect(403);
-    await post(`/admin/businesses/${ids.business}/draft`, { text: 'Viewer cannot create this.' }, 'viewer').expect(403);
   });
 
   it('only one draft and one published version per item, enforced by the database', async () => {

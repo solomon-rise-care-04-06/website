@@ -99,9 +99,16 @@ async function loadPendingUser(req) {
   return user && user.is_active && STAFF_ROLES.includes(user.role) ? user : null;
 }
 
-async function completeLogin(req, res, user) {
+async function completeLogin(req, res, user, { withAuthenticator = true } = {}) {
   const next = safeNext(req.session.pendingNext);
   await sessionRegenerate(req);
+  if (user.role === 'field') {
+    return res.set('Cache-Control', 'no-store').render('admin/field-ready', {
+      title: 'Field app setup complete',
+      withAuthenticator,
+      stylesheets: AUTH_STYLESHEETS,
+    });
+  }
   req.session.user = {
     id: user.user_id,
     user_id: user.user_id,
@@ -111,7 +118,7 @@ async function completeLogin(req, res, user) {
     mfaPassed: true,
   };
   req.session.csrfToken = csrfToken(req);
-  res.redirect(user.role === 'field' ? '/admin/content' : next);
+  res.redirect(next);
 }
 
 function renderMfa(req, res, { error = '', status = 200 } = {}) {
@@ -168,8 +175,8 @@ function renderStaff(res, req, staff, { notice = '', error = '', status = 200 } 
     { label: 'Edit playbook and supporter drafts', roles: ['admin', 'editor'] },
     { label: 'Manage staff accounts and roles', roles: ['admin'] },
     { label: 'Export CRM data and view audit records', roles: ['admin'] },
-    { label: 'Read site content and version history', roles: ['admin', 'editor', 'viewer', 'field'] },
-    { label: 'Save and restore site content drafts', roles: ['admin', 'editor', 'field'] },
+    { label: 'Read site content and version history', roles: ['admin', 'editor', 'viewer'] },
+    { label: 'Save and restore site content drafts', roles: ['admin', 'editor'] },
     { label: 'Publish site content', roles: ['admin', 'editor'] },
   ];
   res.set('Cache-Control', 'no-store');
@@ -202,9 +209,7 @@ router.get('/preview', (req, res) => {
 });
 
 router.get('/login', (req, res) => {
-  if (req.session?.user?.mfaPassed) {
-    return res.redirect(req.session.user.role === 'field' ? '/admin/content' : '/admin');
-  }
+  if (req.session?.user?.mfaPassed) return res.redirect('/admin');
   renderLogin(req, res, { next: req.query.next });
 });
 
@@ -387,7 +392,7 @@ router.post('/enroll-mfa/skip', mfaLimiter, requireCsrf, async (req, res) => {
     );
     if (!result.rowCount) return renderLogin(req, res, { error: 'Your sign-in session expired. Please start again.', status: 401 });
     delete req.session.pendingTotpSecret;
-    return await completeLogin(req, res, account);
+    return await completeLogin(req, res, account, { withAuthenticator: false });
   } catch {
     renderLogin(req, res, { error: 'Staff sign-in is unavailable until the database is ready.', status: 503 });
   }
@@ -397,8 +402,7 @@ router.post('/logout', requireCsrf, (req, res) => {
   req.session.destroy(() => res.redirect('/'));
 });
 
-// Routes below require an authenticated session and then check each role's
-// permission. Field sessions are limited to site-content permissions.
+// All routes below require a fresh password + MFA session.
 router.use(requireLogin());
 
 router.get('/', requirePermission('dashboard:view'), async (req, res) => {

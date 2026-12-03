@@ -11,8 +11,7 @@
 // these rows are what field entries are about:
 //   field:read    viewer, editor, admin   read
 //   field:review  editor, admin           create, edit, archive
-// Not content:edit: field agents hold that one (for their own text), and
-// they must not change the place list. Every POST: role, then same-origin,
+// Not content:edit, which is about public-site text, not the place list. Every POST: role, then same-origin,
 // then the CSRF token. Each create, edit and archive writes an audit_log row.
 const express = require('express');
 const requireLogin = require('../middleware/requireLogin');

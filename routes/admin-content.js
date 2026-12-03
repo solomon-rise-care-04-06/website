@@ -3,9 +3,9 @@
 // checks access, reads forms, renders and redirects.
 //
 // Access (middleware/permissions.js):
-//   content:read     viewer, field, editor, admin   the list, each item, its history
-//   content:edit     field, editor, admin           save a draft or restore
-//   content:publish  editor, admin                  publish a draft
+//   content:read     viewer, editor, admin   the list, each item, its history
+//   content:edit     editor, admin           save a draft or restore
+//   content:publish  editor, admin           publish a draft
 // requireLogin also sends anyone not signed in (or without MFA) to /admin/login.
 // Every POST: role, then same-origin, then Heidi's CSRF token.
 //
@@ -42,7 +42,7 @@ function privatePage(req, res, next) {
     canReadAudit: !user.localPreview && hasPermission(user.role, 'audit:read'),
     canEditContent: hasPermission(user.role, 'content:edit'),
     canPublishContent: hasPermission(user.role, 'content:publish'),
-    // Team, partners and documents (routes/admin-public-site.js): not the field role.
+    // Team, partners and documents (routes/admin-public-site.js).
     canListSite: ['admin', 'editor', 'viewer'].includes(user.role),
     csrfToken: csrfToken(req),
     account: { email: user.email, roleLabel: ROLE_LABELS[user.role] || user.role || 'Staff' },

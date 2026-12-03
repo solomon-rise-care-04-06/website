@@ -21,8 +21,7 @@ function expireSession(req, res) {
 }
 
 // Real sessions re-read role and active/MFA state on every request so a staff
-// change takes effect immediately. Field MFA is optional by policy. The
-// isolated local preview has no DB user.
+// change takes effect immediately. The isolated local preview has no DB user.
 module.exports = function requireLogin(...roles) {
   return async (req, res, next) => {
     const user = req.session && req.session.user;
@@ -43,8 +42,7 @@ module.exports = function requireLogin(...roles) {
         [user.user_id]
       );
       const current = result.rows[0];
-      const fieldMaySkipMfa = current?.role === 'field';
-      if (!current || !current.is_active || (!current.mfa_enabled && !fieldMaySkipMfa) || !ROLE_PERMISSIONS[current.role]) {
+      if (!current || !current.is_active || !current.mfa_enabled || !ROLE_PERMISSIONS[current.role]) {
         return expireSession(req, res);
       }
 

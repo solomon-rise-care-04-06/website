@@ -3,8 +3,7 @@
 How to change what the public website says about each business, and short pieces of text on the public pages. Everything you change is a **draft** until you choose **Publish**, and every version that was ever live is kept, so you can always go back.
 
 **Who can do what**
-- **Field agents, Editors, and Admins** save drafts and restore older versions as drafts.
-- **Editors and Admins** can publish drafts.
+- **Editors and Admins** save drafts, publish, and restore older versions as drafts.
 - **Viewers** can see the content and its history, but cannot change it.
 
 ## Edit and publish a business profile or page text

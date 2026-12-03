@@ -2,8 +2,8 @@
 // public About, Contact and Accountability pages list. Owner: Michael.
 // Rules and storage: lib/public-site.js; files: lib/site-uploads.js.
 //
-// Access (middleware/permissions.js), with roles named as well because the
-// field role also holds content:read and content:edit:
+// Access (middleware/permissions.js); roles are named as well, so the field
+// role stays out even if it's ever given content permissions:
 //   read    viewer, editor, admin   (content:read)
 //   change  editor, admin           (content:publish: changes go live, so
 //                                    only people who may publish may make them)

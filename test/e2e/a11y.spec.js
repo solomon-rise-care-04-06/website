@@ -306,7 +306,9 @@ test.describe('admin pages (desktop)', () => {
     await page.goto(`/admin/newsletters/${draft.newsletter_id}/delete`);
     await check('admin: newsletter delete confirm');
     await page.goto('/news');
-    await expect(page.getByRole('link', { name: 'Late May update' })).toBeVisible();
+    // Since #87 /news shows the latest issue in full (a heading) and older
+    // ones as links; other specs publish issues too, so this one may be either.
+    await expect(page.getByRole('main').getByText('Late May update', { exact: true }).first()).toBeVisible();
     await check('public (main only): /news', { include: 'main' });
     await page.goto('/news/2025-05-15-to-2025-05-28');
     await expect(page.getByRole('heading', { level: 1, name: 'Late May update' })).toBeVisible();

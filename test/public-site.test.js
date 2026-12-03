@@ -149,6 +149,11 @@ describeDb('public site content and lists', () => {
   };
   const audits = async (action, recordId) => (await query(
     `SELECT details FROM audit_log WHERE action = $1 AND record_id = $2 ORDER BY audit_id`, [action, String(recordId)])).rows;
+  // A field session on a staff page is signed out and sent to the login page.
+  const signedOut = (res) => {
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toMatch(/^\/admin\/login/);
+  };
   const idFrom = (res) => Number(/\/(\d+)$/.exec(res.headers.location)?.[1]);
 
   beforeAll(async () => {
@@ -240,20 +245,21 @@ describeDb('public site content and lists', () => {
   it('who may do what: viewer reads only, field gets nothing, editor and admin change', async () => {
     for (const kind of ['team', 'partners', 'documents']) {
       expect((await get(`/admin/site/${kind}`, 'viewer')).status).toBe(200);
-      expect((await get(`/admin/site/${kind}`, 'field')).status).toBe(403);
+      signedOut(await get(`/admin/site/${kind}`, 'field'));
       expect((await get(`/admin/site/${kind}/new`, 'viewer')).status).toBe(403);
       expect((await get(`/admin/site/${kind}`, 'editor')).text).toContain(`href="/admin/site/${kind}/new"`);
       expect((await get(`/admin/site/${kind}`, 'viewer')).text).not.toContain(`href="/admin/site/${kind}/new"`);
     }
     expect((await get('/admin/site/nope', 'admin')).status).toBe(404);
     expect((await postMultipart('/admin/site/team/new', { full_name: `${TAG} viewer` }, {}, 'viewer')).status).toBe(403);
-    expect((await postMultipart('/admin/site/team/new', { full_name: `${TAG} field` }, {}, 'field')).status).toBe(403);
+    signedOut(await postMultipart('/admin/site/team/new', { full_name: `${TAG} field` }, {}, 'field'));
     expect((await postMultipart('/admin/site/team/new', { full_name: `${TAG} nocsrf` }, {}, 'editor', { csrf: false })).status).toBe(403);
     expect((await postMultipart('/admin/site/team/new', { full_name: `${TAG} xsite` }, {}, 'editor', { origin: 'https://evil.example' })).status).toBe(403);
     expect((await query(`SELECT count(*)::int AS n FROM team_member WHERE full_name LIKE $1`, [`${TAG}%`])).rows[0].n).toBe(0);
-    // The Site content page links here for viewers but not for field agents.
+    // The Site content page links here for viewers; field agents are signed
+    // out of every staff page, Site content included.
     expect((await get('/admin/content', 'viewer')).text).toContain('href="/admin/site/team"');
-    expect((await get('/admin/content', 'field')).text).not.toContain('href="/admin/site/team"');
+    signedOut(await get('/admin/content', 'field'));
   });
 
   it('team: create (hidden), edit with a photo, show on About and Contact, hide, delete', async () => {
