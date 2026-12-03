@@ -254,6 +254,12 @@ test.describe('admin pages (desktop)', () => {
     await page.goto(`/admin/inquiries/${inq.inquiry_id}`);
     await expect(page.getByRole('heading', { level: 2, name: 'Timeline' })).toBeVisible();
     await check('inquiry record');
+    await page.getByRole('button', { name: 'Run triage' }).click();
+    await expect(page.getByText('AI triage done.')).toBeVisible();
+    await page.locator('.crm-suggestion summary').first().click();
+    await page.getByRole('button', { name: 'Draft a reply' }).click();
+    await expect(page.getByLabel('Reply', { exact: true })).toHaveValue(/^Hello Rita,/);
+    await check('inquiry record with AI triage and a reply draft');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/admin/inquiries');
     await check('inquiry list at phone width');
@@ -269,6 +275,7 @@ test.describe('admin pages (desktop)', () => {
     await expect(page.getByText('You have read-only access.')).toBeVisible();
     await check('inquiry record (viewer)');
 
+    await db.query(`DELETE FROM email_log WHERE contact_id = $1`, [cid]);
     await db.query(`DELETE FROM inquiry WHERE contact_id = $1`, [cid]);
     await db.query(`DELETE FROM contact WHERE contact_id = ANY($1::int[])`, [[cid, other]]);
     await db.query(`DELETE FROM organization WHERE org_id = $1`, [org.org_id]);

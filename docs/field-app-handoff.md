@@ -56,6 +56,31 @@ Owner: Michael (backup: Ash). The design and the reasons behind it are in [field
 | **Cost estimate** | About $0.01-$0.03 per suggestion (under 1,000 input tokens). At 20 suggestions a month, under $1. |
 | **When the API is down** | 10-second limit. If the API is down, slow, refuses, or replies with something unusable, the page says "No suggestion available. Choose manually." and still shows the hints; resolving works as usual. `AI_DRIVER=fake` gives a fixed suggestion with no API call. |
 
+## AI disclosure: inquiry triage (`triage`)
+
+| | |
+|---|---|
+| **Service** | Same as the Coach: Anthropic API through `lib/ai.js` (`AI_DRIVER`, `ANTHROPIC_MODEL`, default `claude-opus-5-5`), US-only inference (`inference_geo: "us"`, 1.1x price). Each call is one `ai_call_log` row with `feature = 'triage'`, tokens and cost; `ai_triage.call_id` points to it. |
+| **When it runs** | Once for every new inquiry, **after** the contact form's response has been sent (it never slows or breaks the form), and again when an Admin or Editor presses **Run triage** on the inquiry's page. Viewers can't (403); every POST needs Heidi's CSRF token and a same-origin request. |
+| **What's sent** | The message after `lib/scrub.js` (the submitter's own first and last name, email addresses and phone numbers replaced with `[name]`, `[email]`, `[phone]`); the inquiry type chosen on the form; the organization name, the person's role, and their region (state and country). Also the three pillars, and each active staff member as `Staff <id>: role <role>; pillar focus: <pillars>`. `buildTriagePrompt()` in `lib/crm-ai.js` is a pure function; `test/crm-ai.test.js` checks its output. |
+| **Never sent** | The submitter's name, email address or phone number; staff names or emails; giving range, consent, newsletter or any other contact details; notes; anything about the people SRCA serves. |
+| **What comes back** | JSON: type, pillars, likely value (low, medium, high), spam yes or no, a suggested owner (one of the staff ids, or none), confidence and a one-line reason. Anything that isn't valid JSON with allowed values is treated as no answer. Nothing changes on the inquiry until staff press **Accept** or **Change** for a field; each change is an `ai_override` row (field, AI value, staff value, who, when). |
+| **Accuracy** | `docs/ai-accuracy.md`, from `node scripts/triage-accuracy.js --real` over 34 labelled test inquiries (`test/fixtures/inquiries-30.json`). The list page shows the live override rate (how often staff change a suggestion, last 90 days). |
+| **Monthly cost estimate** | About 700 tokens in and 150 out per inquiry. On `claude-opus-5-5` with US-only pricing that's under **$0.01 an inquiry**: about **$0.50 a month** at 50 inquiries, plus a little for reruns. Actual cost per call is in `ai_call_log.cost_usd`. |
+| **When the API is down or slow** | 15-second limit. If the API is down, slow, refuses, or replies with something unusable, the inquiry is saved as normal and stays **untriaged**; its page says "Untriaged: the AI was unavailable", and **Run triage** tries again. A rerun that fails keeps the earlier suggestions. `AI_DRIVER=fake` turns the AI off (a keyword-rule stand-in). |
+
+## AI disclosure: inquiry reply draft (`draft_reply`)
+
+| | |
+|---|---|
+| **Service** | Same as triage: Anthropic API through `lib/ai.js`, US-only inference, one `ai_call_log` row per call (`feature = 'draft_reply'`). |
+| **When it runs** | Only when an Admin or Editor presses **Draft a reply** on an inquiry. One call per press. |
+| **What's sent** | The same as triage, without the staff list: the scrubbed message, inquiry type, organization, role and region, plus a short description of SRCA taken from the public site (its three pillars, who it serves, its values). The instructions forbid inventing facts, figures, amounts, dates, names or promises, and tell it to say "the team will follow up" instead. `buildReplyPrompt()` is a pure function; a test checks it. |
+| **Never sent** | The submitter's name, email or phone; staff names; notes; anything about the people SRCA serves. The "Hello <first name>," line and the sign-off with the staff member's name are added by our code after the AI answers. |
+| **What comes back, and the checks** | Plain text, put into the reply box as a draft (`email_log`, template `reply`, `ai_drafted = true`, status `draft`). **Nothing is ever sent automatically**: it goes out only when staff press **Send** (through the same SES sender as the inquiry receipt), or staff use **Copy** and send it themselves. Numbers in the draft that aren't in the person's message are listed in a warning to check. Sending sets the inquiry's first response time. |
+| **Monthly cost estimate** | About 600 tokens in and 250 out per draft: about **$0.01 a draft**, well **under $1 a month** at 50 drafts. |
+| **When the API is down or slow** | 15-second limit. The page says "The AI is unavailable right now, so no draft was written"; staff can write the reply themselves in the same box and send it. |
+
 ## Known issues
 
 - **Real-phone test pending.** Everything is tested in Chrome's phone emulation (360x740, touch, offline, slow network). It hasn't yet been run on a real low-end Android phone in the Solomon Islands.
@@ -72,7 +97,11 @@ Owner: Michael (backup: Ash). The design and the reasons behind it are in [field
 - **Old conflicts with partial snapshots** show "Not recorded in this copy" for the fields they lack. The seed's two conflicts are now full snapshots.
 - **Newsletter email sending isn't enabled yet.** Issues go on the public `/news` page only. Sending by email needs SES production access (SES starts in a sandbox that can only send to verified addresses); there's no "Send email" control until then, and `newsletter.recipient_count` / `sent_at` stay empty.
 - **A hidden newsletter issue can't be shown again from the admin page** (runbook, "Newsletter issues", has the SQL), and an approved issue can't be edited: hide it and make a new one for a different period.
-- **Heidi's inquiry pages still use the old admin header**, not her shell (see #32).
+- **Triage only knows names it has been told about.** The scrubber removes the submitter's own name, emails and phone numbers. If they name someone else in the message (a child, a colleague), that name still reaches the AI. Same limit as the Coach.
+- **Likely value is the AI's weakest field** (see `docs/ai-accuracy.md`). It has no column of its own: staff decisions on it are kept with the triage, not on the inquiry.
+- **Contacts aren't told when staff use Copy.** A reply sent from someone's own email after **Copy** isn't logged; choose **Mark responded** afterwards.
+- **Owner emails link to `ADMIN_BASE_URL`**, or to the address the page was opened on if it isn't set. Set it in production so links always point at the public domain.
+- **Pillar focus is set on `/admin/inquiries`** (admins), not on Heidi's staff page, which we don't own.
 
 ## Quality checks
 
@@ -98,5 +127,5 @@ Slow 3G, step by step (Phase 6): 15.0 s and 238 KiB at the start; gzip for `/fie
 
 - Field screens: **0 violations** on all 6.
 - Admin pages: 1 serious violation on the first 4 (Phase 6), in our shared header: the logo link's accessible name ("Solomon Rise and Care staff dashboard") didn't contain its visible text ("Solomon Rise & Care Staff workspace") (WCAG 2.5.3, Label in Name). Fixed in `views/admin/field/head.ejs` (since removed: every admin page now uses Heidi's shell); now **0** on all 9 admin pages.
-- Contact inquiries (crm-core): the list (all, filtered, empty), a record as an editor and as a viewer, and the list and record at 390 px: **0**. A full run now scans 31 pages, all at 0.
+- Contact inquiries (crm-core): the list (all, filtered, empty), a record as an editor and as a viewer, and the list and record at 390 px; since crm-ai also a record with AI triage and a reply draft: **0**. A full run now scans 32 pages, all at 0.
 - Teammates' files: nothing found.

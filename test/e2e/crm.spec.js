@@ -37,6 +37,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   const { rows } = await db.query(`SELECT contact_id FROM contact WHERE org_id = $1`, [made.org]);
   const ids = rows.map((r) => r.contact_id);
+  await db.query(`DELETE FROM email_log WHERE contact_id = ANY($1::int[])`, [ids]);
   await db.query(`DELETE FROM inquiry WHERE contact_id = ANY($1::int[])`, [ids]);
   await db.query(`DELETE FROM contact WHERE contact_id = ANY($1::int[])`, [ids]);
   await db.query(`DELETE FROM organization WHERE org_id = $1`, [made.org]);
@@ -62,7 +63,11 @@ test('an admin works an inquiry through the real forms and exports the filtered 
   await page.getByLabel('Status', { exact: true }).selectOption({ label: 'In conversation' });
   await page.getByLabel('Owner', { exact: true }).selectOption({ label: 'Test Editor' });
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByRole('status')).toHaveText('Saved: status and owner changed.');
+  // Someone else is now the owner, so they're emailed (crm-ai: owner notification).
+  await expect(page.getByRole('status')).toHaveText('Saved: status and owner changed. The new owner was emailed.');
+  const { rows: ownerMail } = await db.query(
+    `SELECT to_address, status FROM email_log WHERE inquiry_id = $1 AND template = 'owner_assigned'`, [made.inquiry]);
+  expect(ownerMail).toEqual([{ to_address: 'editor@example.org', status: 'sent' }]);
   await expect(page.getByText(/New to In conversation by E2E CRM Admin/)).toBeVisible();
   const { rows: [c] } = await db.query(`SELECT status, owner_user_id FROM contact WHERE contact_id = $1`, [made.hana]);
   expect(c).toEqual({ status: 'in_conversation', owner_user_id: made.editor });
@@ -96,7 +101,7 @@ test('an admin works an inquiry through the real forms and exports the filtered 
   await page.getByLabel('Name or email').fill('E2ecrm');
   await page.getByLabel('Type').selectOption({ label: 'Funding' });
   await page.getByLabel('Status', { exact: true }).selectOption({ label: 'In conversation' });
-  await page.getByLabel('Pillar').selectOption({ label: 'Basic Needs' });
+  await page.getByLabel('Pillar', { exact: true }).selectOption({ label: 'Basic Needs' });
   await page.getByLabel('Owner').selectOption({ label: 'Test Editor' });
   await page.getByLabel('Needs a reply').check();
   await page.getByRole('button', { name: 'Apply filters' }).click();

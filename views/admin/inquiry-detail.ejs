@@ -5,9 +5,27 @@
   const errs = v.errors || {};
   const yesNo = (b) => (b ? 'Yes' : 'No');
   const words = (s) => String(s).replaceAll('_', ' ');
-  const TEMPLATES = { auto_reply: 'Receipt email', staff_alert: 'Staff alert', newsletter: 'Newsletter' };
+  const TEMPLATES = { auto_reply: 'Receipt email', staff_alert: 'Staff alert', owner_alert: 'Staff alert', owner_assigned: 'Owner email', reply: 'Reply', newsletter: 'Newsletter' };
   // The form being re-shown after an error keeps what was typed.
   const typed = (form, key, fallback) => (v.form === form && v[key] !== undefined ? v[key] : fallback);
+  const VALUE_LABELS = { low: 'Low', medium: 'Medium', high: 'High' };
+  const staffName = (id) => (staff.find((x) => String(x.user_id) === String(id)) || {}).full_name || (id ? 'a former staff member' : 'No owner');
+  const pillarName = (slug) => (pillars.find((p) => p.slug === slug) || {}).name || slug;
+  // How each triage field reads, for the AI value and staff decisions.
+  const show = {
+    type: (x) => TYPES[x] || x,
+    pillars: (x) => (x ? String(x).split(',').map(pillarName).join(', ') : 'None'),
+    value: (x) => VALUE_LABELS[x] || x,
+    spam: (x) => (x === 'yes' ? 'Spam' : 'Not spam'),
+    owner: (x) => staffName(x),
+  };
+  const currentPillars = pillars.filter((p) => i.pillars.includes(p.name)).map((p) => p.slug);
+  const now = { type: i.inquiry_type, pillars: currentPillars.slice().sort().join(','), value: null, spam: i.is_spam ? 'yes' : 'no', owner: i.owner_user_id == null ? '' : String(i.owner_user_id) };
+  const aiOf = triage && triage.status === 'ok' ? {
+    type: triage.suggested_type, pillars: triage.suggested_pillars.slice().sort().join(','), value: triage.suggested_value,
+    spam: triage.spam_flag ? 'yes' : 'no', owner: triage.suggested_owner_id == null ? '' : String(triage.suggested_owner_id),
+  } : null;
+  const FIELD_LABELS = { type: 'Type', pillars: 'Pillars', value: 'Likely value', spam: 'Spam', owner: 'Owner' };
 %>
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
@@ -50,6 +68,35 @@
           <dt>First response</dt><dd><%= i.first_response_at ? displayDate(i.first_response_at) : `Not yet (${waiting(i)})` %></dd>
         </dl>
       </section>
+
+      <% if (canEdit) { %>
+      <section class="admin-card admin-section" aria-labelledby="write-reply-title">
+        <h2 id="write-reply-title" class="crm-card-title">Reply to <%= i.email %></h2>
+        <p class="srca-help">Nothing is sent until you choose <strong>Send</strong>. The AI only writes a first draft: check every sentence before you send it.</p>
+        <form method="post" action="/admin/inquiries/<%= i.inquiry_id %>/reply/draft">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button class="srca-button srca-button--secondary" type="submit"><%= draft ? 'Draft a new reply (replaces the text below)' : 'Draft a reply' %></button>
+        </form>
+        <form method="post" action="/admin/inquiries/<%= i.inquiry_id %>/reply/save" class="crm-reply-form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <% if (draft && draft.ai_drafted) { %><p class="srca-small">Drafted by AI<%= draft.status === 'failed' ? '. The last send failed; nothing reached them.' : '' %></p><% } else if (draft && draft.status === 'failed') { %><p class="srca-small">The last send failed; nothing reached them.</p><% } %>
+          <div class="srca-field">
+            <label class="srca-label" for="reply-subject">Subject</label>
+            <input class="srca-control" id="reply-subject" name="subject" type="text" maxlength="150" value="<%= typed('reply/send', 'subject', typed('reply/save', 'subject', draft ? draft.subject : 'Your inquiry to Solomon Rise and Care')) %>">
+          </div>
+          <div class="srca-field">
+            <label class="srca-label" for="reply-body">Reply</label>
+            <textarea class="srca-control" id="reply-body" name="body" rows="12" maxlength="10000"><%= typed('reply/send', 'body', typed('reply/save', 'body', draft ? draft.body_text : '')) %></textarea>
+          </div>
+          <div class="review-confirm-actions">
+            <button class="srca-button" type="submit" formaction="/admin/inquiries/<%= i.inquiry_id %>/reply/send">Send<span class="srca-visually-hidden"> reply to <%= i.email %></span></button>
+            <button class="srca-button srca-button--secondary" type="submit">Save draft</button>
+            <button class="srca-button srca-button--secondary" type="button" data-copy-target="reply-body" hidden>Copy</button>
+            <span class="srca-small" data-copy-status aria-live="polite"></span>
+          </div>
+        </form>
+      </section>
+      <% } %>
 
       <section class="admin-section" aria-labelledby="timeline-title">
         <h2 id="timeline-title" class="crm-card-title">Timeline</h2>
@@ -103,9 +150,68 @@
           </div>
           <button class="srca-button" type="submit">Save</button>
         </form>
-        <% } else { %>
+        <% } %>
+        <% if (ownerEmail && ownerEmail.status === 'failed') { %>
+        <p class="srca-notice srca-notice--error crm-inline-notice">Couldn’t email the owner (<%= ownerEmail.to_address %>). Let them know yourself.</p>
+        <% } %>
+        <% if (!canEdit) { %>
         <dl class="review-facts"><dt>Status</dt><dd><%= STATUSES[i.status] %></dd><dt>Owner</dt><dd><%= i.owner_name || 'No owner' %></dd></dl>
         <p class="srca-help">You have read-only access.</p>
+        <% } %>
+      </section>
+
+      <section class="admin-card" aria-labelledby="triage-title">
+        <h2 id="triage-title" class="crm-card-title">AI triage</h2>
+        <% if (!triage) { %>
+        <p>Not triaged yet.</p>
+        <% } else if (triage.status === 'failed') { %>
+        <p class="srca-notice srca-notice--error crm-inline-notice">Untriaged: the AI was unavailable when this was checked. Nothing else is affected.</p>
+        <% } else { %>
+        <p class="srca-help">Suggestions from the AI (<%= triage.model_id %>, <%= displayDate(triage.created_at) %>)<%= triage.confidence != null ? `, confidence ${Math.round(triage.confidence * 100)}%` : '' %>. Nothing changes until you accept or change each one.</p>
+        <% if (triage.reason) { %><p class="crm-quote">“<%= triage.reason %>”</p><% } %>
+        <% for (const f of ['type', 'pillars', 'value', 'spam', 'owner']) { const d = triage.decisions[f]; %>
+        <div class="crm-suggestion">
+          <h3 class="crm-subtitle" id="ai-<%= f %>"><%= FIELD_LABELS[f] %></h3>
+          <p>AI: <strong><%= aiOf[f] === '' && f === 'owner' ? 'No suggestion' : show[f](aiOf[f]) %></strong><% if (now[f] !== null && now[f] !== aiOf[f]) { %> · now: <%= show[f](now[f]) %><% } %></p>
+          <% if (d) { %>
+          <p class="srca-small"><%= d.decision === 'changed' ? `Changed to ${show[f](d.staff_value)}` : 'Accepted' %> by <%= staffName(d.by) %>, <%= displayDate(d.at) %></p>
+          <% } else if (canEdit) { %>
+          <form method="post" action="/admin/inquiries/<%= i.inquiry_id %>/triage/<%= f %>" class="crm-suggestion-form">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <% if (!(f === 'owner' && aiOf[f] === '')) { %>
+            <button class="srca-button srca-button--secondary" type="submit" name="decision" value="accept">Accept<span class="srca-visually-hidden"> <%= FIELD_LABELS[f].toLowerCase() %></span></button>
+            <% } %>
+            <details class="crm-change">
+              <summary>Change<span class="srca-visually-hidden"> <%= FIELD_LABELS[f].toLowerCase() %></span></summary>
+              <% if (f === 'pillars') { %>
+              <fieldset class="crm-fieldset">
+                <legend class="srca-visually-hidden">Pillars</legend>
+                <% for (const p of pillars) { %>
+                <div class="review-inline-check">
+                  <input class="srca-checkbox" type="checkbox" id="ai-pillar-<%= p.slug %>" name="value" value="<%= p.slug %>"<%= triage.suggested_pillars.includes(p.slug) ? ' checked' : '' %>>
+                  <label class="srca-label" for="ai-pillar-<%= p.slug %>"><%= p.name %></label>
+                </div>
+                <% } %>
+              </fieldset>
+              <% } else { %>
+              <label class="srca-label" for="ai-value-<%= f %>">New <%= FIELD_LABELS[f].toLowerCase() %></label>
+              <select class="srca-control" id="ai-value-<%= f %>" name="value">
+                <% const opts = f === 'type' ? Object.entries(TYPES) : f === 'value' ? Object.entries(VALUE_LABELS) : f === 'spam' ? [['no', 'Not spam'], ['yes', 'Spam']] : [['', 'No owner'], ...staff.map((x) => [String(x.user_id), x.full_name])]; %>
+                <% for (const [k, label] of opts) { %><option value="<%= k %>"<%= k === aiOf[f] ? ' selected' : '' %>><%= label %></option><% } %>
+              </select>
+              <% } %>
+              <button class="srca-button srca-button--secondary" type="submit" name="decision" value="change">Save change<span class="srca-visually-hidden"> to <%= FIELD_LABELS[f].toLowerCase() %></span></button>
+            </details>
+          </form>
+          <% } %>
+        </div>
+        <% } %>
+        <% } %>
+        <% if (canEdit) { %>
+        <form method="post" action="/admin/inquiries/<%= i.inquiry_id %>/triage">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button class="srca-button srca-button--secondary" type="submit"><%= triage && triage.status === 'ok' ? 'Run triage again' : 'Run triage' %></button>
+        </form>
         <% } %>
       </section>
 
@@ -187,4 +293,5 @@
     </aside>
   </div>
 </main>
+<script src="/js/crm-reply.js" defer></script>
 <%- include('field/shell-foot') %>

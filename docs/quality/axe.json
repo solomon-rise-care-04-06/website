@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-03T00:37:16.392Z",
+  "generated_at": "2026-12-03T01:02:45.008Z",
   "tags": [
     "wcag2a",
     "wcag2aa",
@@ -149,13 +149,18 @@
       "violations": []
     },
     {
+      "page": "admin: inquiry record with AI triage and a reply draft",
+      "passes": 30,
+      "violations": []
+    },
+    {
       "page": "admin: inquiry list at phone width",
       "passes": 26,
       "violations": []
     },
     {
       "page": "admin: inquiry record at phone width",
-      "passes": 26,
+      "passes": 27,
       "violations": []
     },
     {
@@ -165,7 +170,7 @@
     }
   ],
   "summary": {
-    "pages": 31,
+    "pages": 32,
     "violations_ours": 0,
     "violations_teammates": 0
   }
