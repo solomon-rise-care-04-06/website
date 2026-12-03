@@ -199,7 +199,7 @@ router.post('/login', loginLimiter, requireCsrf, async (req, res) => {
     // Always run the hash, locked or not, so timing doesn't reveal a lockout.
     const passwordMatches = await verifyPassword(password, account?.password_hash) && !locked;
     if (attempt && !locked) {
-      if (passwordMatches) await passSignInAttempt(attempt);
+      if (passwordMatches) await passSignInAttempt(attempt, req.ip); // writes 'field_login' (append-only)
       else await failSignInAttempt(account.user_id, req.ip);
     }
     if (!account || locked || !passwordMatches || !account.is_active || !STAFF_ROLES.includes(account.role)) {
