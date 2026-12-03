@@ -109,7 +109,6 @@ describe('navigation.ejs draws buildNav', () => {
     expect(await render('admin', { navClass: 'admin-staff-nav--mobile', navName: 'admin-mobile-navigation' })).not.toContain('admin-nav.js');
   });
 });
-});
 
 describeDb('a hidden link is not the security: viewers still get 403', () => {
   let app;
@@ -158,7 +157,7 @@ describeDb('a hidden link is not the security: viewers still get 403', () => {
   it('the pages in the viewer nav do open, and the nav shows exactly them', async () => {
     const res = await get('/admin/okrs');
     expect(res.status).toBe(200);
-    const nav = res.text.match(/<nav class="admin-nav srca-nav[^"]*" aria-label="Staff navigation">([\s\S]*?)<\/nav>/)[1];
+    const nav = res.text.match(/<nav class="admin-staff-nav admin-staff-nav--desktop" aria-label="Staff navigation">([\s\S]*?)<\/nav>/)[1];
     const links = [...nav.matchAll(/<a class="admin-nav-control" href="([^"]+)"/g)].map((m) => m[1]);
     expect(links.sort()).toEqual([...EXPECTED.viewer].sort());
   });
