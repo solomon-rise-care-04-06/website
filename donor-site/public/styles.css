@@ -1418,3 +1418,17 @@ body {
 .home-office-address { font-style: normal; }
 .home-office-contacts { margin-block: var(--space-3) 0; padding: 0; list-style: none; }
 .home-office-contacts li + li { margin-block-start: var(--space-1); }
+
+/* Inquiry confirmation: replaces the form after a successful submit. */
+.inquiry-success {
+  margin-block: var(--space-4, 1rem) var(--space-6, 2rem);
+  border-radius: var(--radius-card, 0.75rem);
+}
+.inquiry-success h3 {
+  margin: 0 0 0.5rem;
+  color: var(--hunter);
+  font-size: 1.375rem;
+}
+.inquiry-success p { margin: 0 0 0.75rem; }
+.inquiry-success p:last-child { margin-bottom: 0; }
+.inquiry-success:focus { outline: var(--focus-ring); outline-offset: var(--focus-offset); }

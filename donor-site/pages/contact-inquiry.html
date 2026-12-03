@@ -1,7 +1,7 @@
 <section id="inquiry" class="content-section" aria-labelledby="inquiry-title">
   <h2 class="srca-heading--hunter" id="inquiry-title">Send an inquiry</h2>
   {{inquiryStatus}}
-  <form class="inquiry-form" method="post" action="/inquiries#inquiry">
+  <form class="inquiry-form" method="post" action="/inquiries#inquiry" {{formHidden}}>
     <label for="inquiryType">Inquiry type</label>
     <select id="inquiryType" name="inquiryType" required>
       <option value="">Select an inquiry type</option>
