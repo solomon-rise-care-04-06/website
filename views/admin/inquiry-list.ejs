@@ -1,33 +1,131 @@
-<%- include('field/head') %>
-<main id="main" class="review-shell">
-  <h1>Contact inquiries</h1>
-  <nav class="srca-nav" aria-label="Inquiry status">
-    <a href="/admin/inquiries"<% if (filter === 'new') { %> aria-current="page"<% } %>>New</a>
-    <a href="/admin/inquiries?status=responded"<% if (filter === 'responded') { %> aria-current="page"<% } %>>Responded</a>
-  </nav>
-  <% if (inquiries.length) { %>
-    <div class="srca-table-wrap">
-      <table class="srca-table">
-        <thead><tr><th scope="col">Contact</th><th scope="col">Inquiry type</th><th scope="col">Received (Honiara time)</th></tr></thead>
-        <tbody>
-          <% for (const inquiry of inquiries) { %>
-            <tr>
-              <td><a class="srca-link" href="/admin/inquiries/<%= inquiry.inquiry_id %>"><%= contactName(inquiry) %></a></td>
-              <td><%= labels[inquiry.inquiry_type] %></td>
-              <td><%= displayDate(inquiry.submitted_at) %></td>
-            </tr>
-          <% } %>
-        </tbody>
-      </table>
-    </div>
-  <% } else { %>
-    <p class="srca-empty"><%= filter === 'new' ? 'No new inquiries.' : 'No inquiries have a recorded response yet.' %></p>
+<%- include('field/shell-head') %>
+<% const first = (list.page - 1) * list.pageSize + 1; %>
+<main id="main" class="admin-main">
+  <section class="admin-welcome" aria-labelledby="page-title">
+    <p class="admin-eyebrow">Supporters</p>
+    <h1 id="page-title" class="srca-heading--hunter">Contact inquiries</h1>
+    <p class="admin-intro">Everyone who wrote to SRCA through the website. Open a name to see their full history, set a status and owner, and add notes. Times are Honiara time.</p>
+  </section>
+
+  <% if (flash) { %>
+  <p class="srca-notice<%= flash.type === 'error' ? ' srca-notice--error' : '' %>" role="status"><%= flash.text %></p>
   <% } %>
-  <% if (page > 1 || hasNext) { %>
-    <nav class="srca-nav" aria-label="Pages">
-      <% if (page > 1) { %><a href="/admin/inquiries?status=<%= filter %>&amp;page=<%= page - 1 %>">Previous page</a><% } %>
-      <% if (hasNext) { %><a href="/admin/inquiries?status=<%= filter %>&amp;page=<%= page + 1 %>">Next page</a><% } %>
-    </nav>
+
+  <p class="crm-count">
+    <% if (needsReplyCount) { %>
+    <span class="review-chip review-chip--red">Needs a reply</span>
+    <strong><%= needsReplyCount %> <%= needsReplyCount === 1 ? 'inquiry has' : 'inquiries have' %></strong> waited more than 5 business days without a response.
+    <% if (!filters.needs_reply) { %><a class="srca-link" href="/admin/inquiries?needs_reply=1">Show them</a><% } %>
+    <% } else { %>
+    No inquiry has waited more than 5 business days without a response.
+    <% } %>
+  </p>
+
+  <form class="admin-section admin-card crm-filters" method="get" action="/admin/inquiries" role="search" aria-label="Filter inquiries">
+    <div class="crm-filter-grid">
+      <div class="srca-field">
+        <label class="srca-label" for="f-q">Name or email</label>
+        <input class="srca-control" id="f-q" name="q" type="search" maxlength="100" value="<%= filters.q || '' %>">
+      </div>
+      <div class="srca-field">
+        <label class="srca-label" for="f-type">Type</label>
+        <select class="srca-control" id="f-type" name="type">
+          <option value="">All types</option>
+          <% for (const [k, v] of Object.entries(TYPES)) { %><option value="<%= k %>"<%= filters.type === k ? ' selected' : '' %>><%= v %></option><% } %>
+        </select>
+      </div>
+      <div class="srca-field">
+        <label class="srca-label" for="f-status">Status</label>
+        <select class="srca-control" id="f-status" name="status">
+          <option value="">All statuses</option>
+          <% for (const [k, v] of Object.entries(STATUSES)) { %><option value="<%= k %>"<%= filters.status === k ? ' selected' : '' %>><%= v %></option><% } %>
+        </select>
+      </div>
+      <div class="srca-field">
+        <label class="srca-label" for="f-pillar">Pillar</label>
+        <select class="srca-control" id="f-pillar" name="pillar">
+          <option value="">All pillars</option>
+          <% for (const p of pillars) { %><option value="<%= p.slug %>"<%= filters.pillar === p.slug ? ' selected' : '' %>><%= p.name %></option><% } %>
+        </select>
+      </div>
+      <div class="srca-field">
+        <label class="srca-label" for="f-owner">Owner</label>
+        <select class="srca-control" id="f-owner" name="owner">
+          <option value="">Anyone</option>
+          <option value="none"<%= filters.owner === 'none' ? ' selected' : '' %>>No owner</option>
+          <% for (const s of staff) { %><option value="<%= s.user_id %>"<%= filters.owner === String(s.user_id) ? ' selected' : '' %>><%= s.full_name %></option><% } %>
+        </select>
+      </div>
+    </div>
+    <div class="crm-filter-checks">
+      <div class="review-inline-check">
+        <input class="srca-checkbox" type="checkbox" id="f-needs" name="needs_reply" value="1"<%= filters.needs_reply ? ' checked' : '' %>>
+        <label class="srca-label" for="f-needs">Needs a reply</label>
+      </div>
+      <div class="review-inline-check">
+        <input class="srca-checkbox" type="checkbox" id="f-spam" name="spam" value="1"<%= filters.spam ? ' checked' : '' %>>
+        <label class="srca-label" for="f-spam">Show spam</label>
+      </div>
+    </div>
+    <div class="review-confirm-actions">
+      <button class="srca-button" type="submit">Apply filters</button>
+      <% if (Object.keys(filters).length) { %><a class="srca-link" href="/admin/inquiries">Clear filters</a><% } %>
+    </div>
+  </form>
+
+  <div class="admin-section admin-section-heading">
+    <h2 id="results-title"><%= list.total %> <%= list.total === 1 ? 'inquiry' : 'inquiries' %><%= filtered ? ' match' : '' %></h2>
+    <% if (canExport) { %>
+    <form method="post" action="/admin/inquiries/export">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <% for (const [k, v] of Object.entries(filters)) { %><input type="hidden" name="<%= k %>" value="<%= v %>"><% } %>
+      <button class="srca-button srca-button--secondary" type="submit">Export CSV<span class="srca-visually-hidden"> of these <%= list.total %> inquiries</span></button>
+    </form>
+    <% } %>
+  </div>
+
+  <% if (list.rows.length) { %>
+  <div class="srca-table-wrap">
+    <table class="srca-table crm-table" aria-describedby="results-title">
+      <caption class="srca-visually-hidden">Inquiries, newest first<%= list.pages > 1 ? `, page ${list.page} of ${list.pages}` : '' %></caption>
+      <thead>
+        <tr>
+          <th scope="col">Name</th><th scope="col">Organization</th><th scope="col">Type</th><th scope="col">Pillars</th>
+          <th scope="col">Status</th><th scope="col">Owner</th><th scope="col">Received</th><th scope="col">Waiting</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% for (const r of list.rows) { %>
+        <tr>
+          <th scope="row">
+            <a class="srca-link" href="/admin/inquiries/<%= r.inquiry_id %>"><%= contactName(r) %></a>
+            <% if (r.is_spam) { %> <span class="review-chip review-chip--yellow">Spam</span><% } %>
+          </th>
+          <td data-label="Organization"><%= r.organization || '' %></td>
+          <td data-label="Type"><%= TYPES[r.inquiry_type] %></td>
+          <td data-label="Pillars"><%= r.pillars.join(', ') %></td>
+          <td data-label="Status"><%= STATUSES[r.status] %></td>
+          <td data-label="Owner"><%= r.owner_name || 'No owner' %></td>
+          <td data-label="Received"><%= displayDate(r.submitted_at) %></td>
+          <td data-label="Waiting">
+            <%= waiting(r) %>
+            <% if (r.needs_reply) { %><br><span class="review-chip review-chip--red">Needs a reply</span><% } %>
+          </td>
+        </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+  <% } else { %>
+  <p class="srca-empty"><%= filtered ? 'No inquiries match these filters.' : 'No inquiries yet.' %></p>
+  <% } %>
+
+  <% if (list.pages > 1) { %>
+  <nav class="review-pager" aria-label="Pages">
+    <span>Showing <%= first %>–<%= first + list.rows.length - 1 %> of <%= list.total %></span>
+    <% if (list.page > 1) { %><a class="srca-link" href="/admin/inquiries<%= listQuery(filters, list.page - 1) %>">Previous page</a><% } %>
+    <% if (list.page < list.pages) { %><a class="srca-link" href="/admin/inquiries<%= listQuery(filters, list.page + 1) %>">Next page</a><% } %>
+  </nav>
   <% } %>
 </main>
-<%- include('field/foot') %>
+<%- include('field/shell-foot') %>

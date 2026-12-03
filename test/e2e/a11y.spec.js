@@ -225,4 +225,53 @@ test.describe('admin pages (desktop)', () => {
     await db.query(`DELETE FROM newsletter WHERE newsletter_id = ANY($1::int[])`, [[draft.newsletter_id, issue.newsletter_id]]);
     expect(ours).toEqual([]);
   });
+
+  test('/admin/inquiries (list, filtered, record as editor and viewer, phone width)', async ({ page, context }) => {
+    const ours = [];
+    const check = async (name) => ours.push(...(await scan(page, `admin: ${name}`)).filter((v) => v.owner === 'ours'));
+    const stamp = Date.now();
+    const { rows: [org] } = await db.query(`INSERT INTO organization (name) VALUES ($1) RETURNING org_id`, [`A11y Org ${stamp}`]);
+    const mk = async (email, first) => (await db.query(
+      `INSERT INTO contact (email, first_name, last_name, org_id, role_title) VALUES ($1, $2, 'Axe', $3, 'Director') RETURNING contact_id`,
+      [email, first, org.org_id])).rows[0].contact_id;
+    const cid = await mk(`a11y-${stamp}@example.org`, 'Rita');
+    const other = await mk(`a11y-other-${stamp}@example.org`, 'Ola');
+    const { rows: [inq] } = await db.query(
+      `INSERT INTO inquiry (contact_id, inquiry_type, message, source_page, submitted_at) VALUES ($1, 'funder', 'Line one\nLine two', '/get-involved', now() - interval '12 days') RETURNING inquiry_id`, [cid]);
+    await db.query(`INSERT INTO inquiry (contact_id, inquiry_type, message, source_page, submitted_at, first_response_at) VALUES ($1, 'donor', 'Earlier', '/give', now() - interval '40 days', now() - interval '39 days')`, [cid]);
+    const { rows: [editor] } = await db.query(`SELECT user_id FROM app_user WHERE email = 'editor@example.org'`);
+    await db.query(`INSERT INTO contact_note (contact_id, author_id, body) VALUES ($1, $2, 'Called Rita.')`, [cid, editor.user_id]);
+    const staff = await createStaffSession(db, { id: editor.user_id, role: 'editor' }, 'e2e-only-secret');
+    await context.addCookies([{ name: staff.name, value: encodeURIComponent(staff.value), domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax' }]);
+
+    await page.goto('/admin/inquiries');
+    await expect(page.getByRole('heading', { level: 1, name: 'Contact inquiries' })).toBeVisible();
+    await check('inquiry list');
+    await page.goto('/admin/inquiries?needs_reply=1&type=funder&q=Axe');
+    await check('inquiry list, filtered');
+    await page.goto('/admin/inquiries?q=nobody-matches-this');
+    await check('inquiry list, empty');
+    await page.goto(`/admin/inquiries/${inq.inquiry_id}`);
+    await expect(page.getByRole('heading', { level: 2, name: 'Timeline' })).toBeVisible();
+    await check('inquiry record');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/admin/inquiries');
+    await check('inquiry list at phone width');
+    await page.goto(`/admin/inquiries/${inq.inquiry_id}`);
+    await check('inquiry record at phone width');
+
+    const { rows: [viewerUser] } = await db.query(
+      `INSERT INTO app_user (email, full_name, role) VALUES ($1, 'A11y Viewer', 'viewer') RETURNING user_id`, [`a11y-viewer-${stamp}@example.org`]);
+    const viewer = await createStaffSession(db, { id: viewerUser.user_id, role: 'viewer' }, 'e2e-only-secret');
+    await context.addCookies([{ name: viewer.name, value: encodeURIComponent(viewer.value), domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax' }]);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/admin/inquiries/${inq.inquiry_id}`);
+    await expect(page.getByText('You have read-only access.')).toBeVisible();
+    await check('inquiry record (viewer)');
+
+    await db.query(`DELETE FROM inquiry WHERE contact_id = $1`, [cid]);
+    await db.query(`DELETE FROM contact WHERE contact_id = ANY($1::int[])`, [[cid, other]]);
+    await db.query(`DELETE FROM organization WHERE org_id = $1`, [org.org_id]);
+    expect(ours).toEqual([]);
+  });
 });

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-02T21:52:04.906Z",
+  "generated_at": "2026-12-03T00:37:16.392Z",
   "tags": [
     "wcag2a",
     "wcag2aa",
@@ -40,7 +40,7 @@
     },
     {
       "page": "admin: review list",
-      "passes": 21,
+      "passes": 22,
       "violations": []
     },
     {
@@ -55,7 +55,22 @@
     },
     {
       "page": "admin: conflict detail",
-      "passes": 24,
+      "passes": 27,
+      "violations": []
+    },
+    {
+      "page": "admin: conflict detail with a suggestion",
+      "passes": 27,
+      "violations": []
+    },
+    {
+      "page": "admin: conflict detail, pre-filled",
+      "passes": 30,
+      "violations": []
+    },
+    {
+      "page": "admin: conflict detail at phone width",
+      "passes": 30,
       "violations": []
     },
     {
@@ -70,22 +85,87 @@
     },
     {
       "page": "admin: remove photo confirm",
-      "passes": 17,
+      "passes": 18,
       "violations": []
     },
     {
       "page": "admin: field phones",
-      "passes": 19,
+      "passes": 20,
       "violations": []
     },
     {
       "page": "admin: playbook",
       "passes": 21,
       "violations": []
+    },
+    {
+      "page": "admin: newsletter list",
+      "passes": 22,
+      "violations": []
+    },
+    {
+      "page": "admin: newsletter draft",
+      "passes": 26,
+      "violations": []
+    },
+    {
+      "page": "admin: newsletter published",
+      "passes": 26,
+      "violations": []
+    },
+    {
+      "page": "admin: newsletter delete confirm",
+      "passes": 18,
+      "violations": []
+    },
+    {
+      "page": "public (main only): /news",
+      "passes": 9,
+      "violations": []
+    },
+    {
+      "page": "public (main only): /news/<slug>",
+      "passes": 10,
+      "violations": []
+    },
+    {
+      "page": "admin: inquiry list",
+      "passes": 26,
+      "violations": []
+    },
+    {
+      "page": "admin: inquiry list, filtered",
+      "passes": 26,
+      "violations": []
+    },
+    {
+      "page": "admin: inquiry list, empty",
+      "passes": 24,
+      "violations": []
+    },
+    {
+      "page": "admin: inquiry record",
+      "passes": 26,
+      "violations": []
+    },
+    {
+      "page": "admin: inquiry list at phone width",
+      "passes": 26,
+      "violations": []
+    },
+    {
+      "page": "admin: inquiry record at phone width",
+      "passes": 26,
+      "violations": []
+    },
+    {
+      "page": "admin: inquiry record (viewer)",
+      "passes": 23,
+      "violations": []
     }
   ],
   "summary": {
-    "pages": 15,
+    "pages": 31,
     "violations_ours": 0,
     "violations_teammates": 0
   }

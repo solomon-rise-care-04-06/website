@@ -1,5 +1,5 @@
 /* Michael's admin pages (/admin/review, /admin/conflicts, /admin/field-devices,
-   /admin/playbook and the confirm pages). They render inside Heidi's shell
+   /admin/playbook, /admin/inquiries and the confirm pages). They render inside Heidi's shell
    (views/admin/field/shell-head.ejs) with her admin.css: header, page heading
    (.admin-welcome), sections (.admin-section, .admin-section-heading) and
    cards (.admin-card) are hers. This file only adds what she has no class
@@ -65,6 +65,33 @@
 .conflict-choice .review-inline-check { margin-block-end: 0; }
 .conflict-matching .review-facts { margin-block-start: var(--space-4); }
 
+/* Contact inquiries (CRM): filters, list, and the two-column record page. */
+.crm-count { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-block: var(--space-5) 0; }
+.crm-filters { padding-block-end: var(--space-4); }
+.crm-filter-grid { display: grid; gap: 0 var(--space-4); grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
+.crm-filter-checks { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); }
+.crm-table th[scope="row"] { font-weight: var(--font-weight-body); }
+.crm-table .review-chip, .crm-count .review-chip { white-space: nowrap; }
+.crm-record { display: grid; gap: var(--space-5); grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr); align-items: start; margin-block-start: var(--space-5); }
+.crm-side { display: grid; gap: var(--space-4); }
+.crm-card-title { margin-block: 0 var(--space-3); font-size: var(--text-h3); font-weight: var(--font-weight-heading); }
+.crm-subtitle { margin-block: var(--space-4) var(--space-2); padding: 0; font-size: var(--text-body); font-weight: var(--font-weight-heading); }
+.crm-message, .crm-quote { white-space: pre-wrap; overflow-wrap: anywhere; }
+.crm-quote { margin-block: var(--space-1); }
+.crm-timeline { margin: 0; padding: 0; list-style: none; border-inline-start: 2px solid var(--border-subtle); }
+.crm-event { position: relative; margin-block-end: var(--space-4); padding-inline-start: var(--space-5); }
+.crm-event::before { content: ""; position: absolute; inset-inline-start: calc(-1 * var(--space-2) + -1px); inset-block-start: var(--space-2); inline-size: var(--space-3); block-size: var(--space-3); border-radius: var(--radius-pill); background: var(--sage); }
+.crm-event p { margin-block: 0 var(--space-1); }
+.crm-event-head { display: flex; flex-wrap: wrap; gap: var(--space-3); font-size: var(--text-small); }
+.crm-event-kind { font-weight: var(--font-weight-heading); color: var(--hunter); }
+.crm-notes { margin: 0; padding: 0; list-style: none; }
+.crm-notes li { padding-block: var(--space-2); border-block-end: 1px solid var(--border-subtle); }
+.crm-notes li p { margin-block: 0; }
+.crm-fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+@media (max-width: 60rem) {
+  .crm-record { grid-template-columns: 1fr; }
+}
+
 @media (max-width: 40rem) {
   .review-facts { grid-template-columns: 1fr; gap: var(--space-1); }
   .review-facts dd { margin-block-end: var(--space-3); }
@@ -78,6 +105,14 @@
   .conflict-table td { border-bottom: 0; }
   .conflict-table tr { border-bottom: 1px solid var(--border-subtle); }
   .conflict-table td[data-label]::before { content: attr(data-label); display: block; font-size: var(--text-small); color: var(--disabled-text); }
+  /* Inquiry list on a phone: one card per inquiry, each value labelled. */
+  .crm-table { min-width: 0; }
+  .crm-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .crm-table :is(tr, th, td) { display: block; }
+  .crm-table tbody th, .crm-table td { border-bottom: 0; padding-block: var(--space-1); }
+  .crm-table tr { padding-block: var(--space-2); border-bottom: 1px solid var(--border-subtle); }
+  .crm-table td:empty { display: none; }
+  .crm-table td[data-label]::before { content: attr(data-label) ": "; font-size: var(--text-small); color: var(--disabled-text); }
 }
 
 /* Newsletter preview (/admin/newsletters/:id): the issue's own headings sit

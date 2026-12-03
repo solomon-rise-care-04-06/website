@@ -97,5 +97,6 @@ Slow 3G, step by step (Phase 6): 15.0 s and 238 KiB at the start; gzip for `/fie
 `test/e2e/a11y.spec.js` scans 15 pages: the field app's sign in, home, new entry, Coach, sync status and PIN screens at 360x740, and, at desktop size, `/admin/review` (list, an entry, an entry with people and consent), `/admin/conflicts` (list and a conflict), and the Phase 6b pages: the Withdraw consent and Remove photo confirmation pages, `/admin/field-devices` and `/admin/playbook`. The latest report is `docs/quality/axe.json` (a run writes `test-results/axe.json` unless `A11Y_OUT` says otherwise).
 
 - Field screens: **0 violations** on all 6.
-- Admin pages: 1 serious violation on the first 4 (Phase 6), in our shared header: the logo link's accessible name ("Solomon Rise and Care staff dashboard") didn't contain its visible text ("Solomon Rise & Care Staff workspace") (WCAG 2.5.3, Label in Name). Fixed in `views/admin/field/head.ejs`; now **0** on all 9 admin pages.
+- Admin pages: 1 serious violation on the first 4 (Phase 6), in our shared header: the logo link's accessible name ("Solomon Rise and Care staff dashboard") didn't contain its visible text ("Solomon Rise & Care Staff workspace") (WCAG 2.5.3, Label in Name). Fixed in `views/admin/field/head.ejs` (since removed: every admin page now uses Heidi's shell); now **0** on all 9 admin pages.
+- Contact inquiries (crm-core): the list (all, filtered, empty), a record as an editor and as a viewer, and the list and record at 390 px: **0**. A full run now scans 31 pages, all at 0.
 - Teammates' files: nothing found.
