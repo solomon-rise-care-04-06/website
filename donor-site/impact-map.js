@@ -5,7 +5,7 @@ const categories = {
   businesses: 'Businesses',
 };
 const numberFormat = new Intl.NumberFormat('en-US');
-const projectPreviewPhotos = new Map([
+const projectPhotos = new Map([
   ['auki-water-tanks', { file: 'impact-map-water-tank.webp', alt: 'A rainwater tank on a raised concrete stand' }],
   ['tanagai-school-library', { file: 'impact-map-education.webp', alt: 'Children gathered on a village road' }],
   ['honiara-business-incubator', { file: 'impact-map-job-creation.webp', alt: 'A local crew mixes concrete at a worksite' }],
@@ -54,7 +54,7 @@ function renderProjectProfile({ name, province, description, startDate }, report
 }
 
 export function renderImpactMap(
-  { locations, unavailable }, renderDate, { businesses = new Map(), reports = new Map(), showPreviewPhotos = false } = {},
+  { locations, unavailable }, renderDate, { businesses = new Map(), reports = new Map() } = {},
 ) {
   if (unavailable) return '<p class="srca-empty">Impact locations are currently unavailable.</p>';
   if (!locations.length) return '<p class="srca-empty">No impact locations have been added yet.</p>';
@@ -66,7 +66,7 @@ export function renderImpactMap(
   const profiles = locations.map(location => {
     if (location.category === 'businesses') return businesses.get(location.id);
     const report = reports.get(location.id);
-    const photo = showPreviewPhotos ? projectPreviewPhotos.get(report?.slug) : undefined;
+    const photo = projectPhotos.get(report?.slug);
     return renderProjectProfile(location, report, renderDate, photo);
   });
   let pinNumber = 0;

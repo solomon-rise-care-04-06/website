@@ -1394,6 +1394,33 @@ body {
   padding: var(--space-4);
 }
 
+.impact-location-details :is(.business-profile, .impact-project-profile):not(:has(> .impact-project-photo)) {
+  max-inline-size: 42rem;
+}
+
+.impact-location-details :is(.business-profile, .impact-project-profile):not(:has(> .impact-project-photo)) dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin-block: var(--space-3);
+}
+
+.impact-location-details .business-progress-pending {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+.impact-location-details .business-progress-pending p {
+  margin: 0;
+}
+
+.impact-location-details .business-progress-pending p + p {
+  color: var(--placeholder-text);
+  font-size: var(--text-small);
+}
+
 @media (min-width: 52rem) {
   .impact-project-profile:has(.impact-project-photo) {
     display: grid;

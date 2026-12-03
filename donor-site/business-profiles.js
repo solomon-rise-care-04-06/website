@@ -5,7 +5,9 @@ const numberFormat = new Intl.NumberFormat('en-US');
 
 function renderProgress(progress) {
   const label = 'Progress toward self-sustaining';
-  if (!Number.isFinite(progress)) return `<p>${label}</p><p>Awaiting progress figures</p>`;
+  if (!Number.isFinite(progress)) {
+    return `<div class="business-progress-pending"><p>${label}</p><p>Awaiting progress figures</p></div>`;
+  }
   const value = Math.min(progress, 100);
   const percent = numberFormat.format(value);
   const targetMet = progress >= 100;

@@ -155,9 +155,7 @@ function publicPage(title, file, { impact, map = false, inquiry = false, account
       const businesses = new Map(businessProfiles.map(profile =>
         [profile.id, renderBusinessProfile(profile, renderImpactDate)]));
       const reports = new Map(projectReports.map(report => [report.id, report]));
-      body = body.replace('{{impactMap}}', () => renderImpactMap(impactMap, renderImpactDate, {
-        businesses, reports, showPreviewPhotos: isLocalPreview(request),
-      }));
+      body = body.replace('{{impactMap}}', () => renderImpactMap(impactMap, renderImpactDate, { businesses, reports }));
     }
     if (accountability) {
       let chart = '';
