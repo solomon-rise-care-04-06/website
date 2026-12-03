@@ -100,30 +100,35 @@ const SITE_NAME = 'Solomon Rise &amp; Care Association';
 const HOME_TITLE = `${SITE_NAME} | Solomon Islands non-profit`;
 const pageTitle = title => (title === 'Home' ? HOME_TITLE : `${escapeHtml(title)} | ${SITE_NAME}`);
 
-// The signup box on /news. The same thank-you shows whether the email was
-// new or already on the list, so nobody can use it to check who's signed up.
-function renderSignup({ subscribed = false, error = null, email = '', firstName = '' } = {}) {
-  const status = subscribed
-    ? '<p class="srca-notice" role="status">Thanks! You’re signed up. The next update will arrive by email.</p>'
-    : error ? `<p class="srca-notice srca-notice--error" role="alert">${escapeHtml(error)}</p>` : '';
-  return `<section class="content-section news-signup" id="newsletter-signup" aria-labelledby="newsletter-signup-title">
-  <h2 class="srca-h3 srca-heading--sage-large" id="newsletter-signup-title">Get updates by email</h2>
-  <p>About twice a month: what SR&amp;C’s field teams reported, with figures from approved field entries. Unsubscribe any time with one click.</p>
-  ${status}
-  <form method="post" action="/news/subscribe" class="srca-form news-signup-form">
-    <div class="srca-field">
-      <label class="srca-label" for="signupEmail">Email</label>
-      <input class="srca-control" type="email" id="signupEmail" name="email" autocomplete="email" maxlength="254" required value="${escapeHtml(email)}">
-    </div>
-    <div class="srca-field">
-      <label class="srca-label" for="signupName">First name (optional)</label>
-      <input class="srca-control" id="signupName" name="first_name" autocomplete="given-name" maxlength="60" value="${escapeHtml(firstName)}">
-    </div>
-    <div hidden><label for="signupWebsite">Leave this blank</label><input id="signupWebsite" name="website" tabindex="-1" autocomplete="off"></div>
-    <label><input type="checkbox" name="consent" value="yes" required> I agree to receive Solomon Rise and Care updates by email. See our <a href="/accountability#data-privacy">privacy notice</a>.</label>
-    <button type="submit" class="srca-button">Sign up</button>
-  </form>
-</section>`;
+function renderSignup({ open = false, subscribed = false, error, email = '' } = {}) {
+  const panel = subscribed
+    ? '<p role="status">Thanks for signing up. We’ll send you the next update.</p>'
+    : `<p>We’d love to keep in touch. About twice a month, we’ll share stories and updates from our team in the Solomon Islands.</p>
+      ${error ? `<p class="srca-notice srca-notice--error" role="alert">${escapeHtml(error)}</p>` : ''}
+      <form class="newsletter-subscribe-form" method="post" action="/news/subscribe#newsletter-signup" aria-label="Newsletter signup">
+        <div class="srca-field">
+          <label class="srca-label" for="newsletter-email">Email</label>
+          <input class="srca-control" id="newsletter-email" type="email" name="email" autocomplete="email" maxlength="254" value="${escapeHtml(email)}" required>
+        </div>
+        <div hidden><label for="newsletter-website">Leave this blank</label><input id="newsletter-website" name="website" tabindex="-1" autocomplete="off"></div>
+        <div class="newsletter-subscribe-consent">
+          <input id="newsletter-consent" type="checkbox" name="consent" value="yes" required>
+          <div><label for="newsletter-consent">I agree to receive newsletter emails.</label> <a href="/accountability#data-privacy">Privacy notice</a></div>
+        </div>
+        <button class="srca-button" type="submit">Sign up</button>
+      </form>`;
+
+  return `<details class="newsletter-subscribe" id="newsletter-signup"${open || subscribed || error ? ' open' : ''}>
+    <summary class="srca-button srca-button--secondary">Subscribe to Newsletter</summary>
+    <div class="newsletter-subscribe-panel srca-card">${panel}</div>
+  </details>`;
+}
+
+function allowNewsletterPhotos(response) {
+  if (process.env.STORAGE_DRIVER !== 's3' || !process.env.S3_BUCKET) return;
+  const source = `https://${process.env.S3_BUCKET}.s3.${process.env.AWS_REGION || 'us-west-2'}.amazonaws.com`;
+  const csp = response.get('Content-Security-Policy');
+  if (csp) response.set('Content-Security-Policy', csp.replace(/img-src ([^;]*)/, `img-src $1 ${source}`));
 }
 
 // A plain page in the site layout (unsubscribe pages).
@@ -185,19 +190,20 @@ function publicPage(title, file, { impact, map = false, inquiry = false, account
     if (news) {
       // Newsletter issues (Michael's lib/newsletter.js, from v_public_newsletters).
       response.set('Cache-Control', 'no-store');
+      const signup = renderSignup({
+        ...response.locals.signup,
+        open: request.query.subscribe === '1',
+        subscribed: request.method === 'GET' && request.query.subscribed === '1',
+      });
       let issues;
       try {
-        issues = newsletter().renderNewsList(await newsletter().listPublished());
+        issues = newsletter().renderNewsList(await newsletter().listPublished(), { afterLatest: signup });
+        allowNewsletterPhotos(response);
       } catch (error) {
         console.error('Newsletter list query failed:', error.code || error.name);
-        issues = '<p>Newsletter issues are temporarily unavailable.</p>';
+        issues = '<p>Newsletter issues are temporarily unavailable.</p>' + signup;
       }
-      body = body
-        .replace('{{newsIssues}}', () => issues)
-        .replace('{{newsletterSignup}}', () => renderSignup({
-          ...response.locals.signup,
-          subscribed: request.method === 'GET' && request.query.subscribed === '1',
-        }));
+      body = body.replace('{{newsIssues}}', () => issues);
     }
     if (giving) {
       body = body
@@ -241,9 +247,6 @@ router.get('/give', publicPage('Donate', 'give.html', { giving: true }));
 const newsPage = publicPage('News', 'news.html', { news: true });
 router.get('/news', newsPage);
 
-// Newsletter signup (the box on /news and the footer form). Same protections
-// as the inquiry form: rate limit, no cross-site posts, a honeypot field, and
-// a required consent tick. Always the same thank-you, new or not.
 const signupLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   limit: 10,
@@ -257,20 +260,19 @@ router.post('/news/subscribe', signupLimiter, express.urlencoded({ extended: fal
     const thanks = () => response.redirect(303, '/news?subscribed=1#newsletter-signup');
     if (request.body?.website) return thanks();
     const email = String(request.body?.email || '').slice(0, 254);
-    const firstName = String(request.body?.first_name || '').slice(0, 60);
     const retry = (status, error) => {
-      response.locals.signup = { error, email, firstName };
+      response.locals.signup = { error, email };
       return newsPage(request, response.status(status));
     };
     if (request.body?.consent !== 'yes') return retry(422, 'Tick the box to agree to receive updates by email.');
-    let out;
+    let result;
     try {
-      out = await subscribers().subscribe({ email, firstName, source: 'signup' });
+      result = await subscribers().subscribe({ email, source: 'signup' });
     } catch (error) {
       console.error('Newsletter signup failed:', error.code || error.name);
       return retry(503, 'Sign-up is temporarily unavailable. Please try again later.');
     }
-    if (out.result === 'invalid') return retry(422, out.error);
+    if (result.result === 'invalid') return retry(422, result.error);
     return thanks();
   });
 
@@ -322,14 +324,13 @@ router.post('/news/unsubscribe/:token', unsubscribeLimiter, express.urlencoded({
     return sendLayoutPage(request, response, 'Unsubscribed', `${unsubscribeHead}
 <section class="content-section">
   <p role="status">Done. ${escapeHtml(out.email)} won’t get any more newsletter emails.</p>
-  <p>Changed your mind? You can sign up again on our <a href="/news#newsletter-signup">News page</a>.</p>
+  <p>You can still read every update on our <a href="/news">News page</a>.</p>
 </section>`);
   });
 // One newsletter issue (Michael's lib/newsletter.js). Only approved,
 // published, not-hidden issues (v_public_newsletters); anything else is a
 // 404. Stories and photos are filled only while their consent still allows
-// the newsletter. Photos are short-lived signed links, so never cached; with
-// S3 their bucket is added to img-src on this page only.
+// the newsletter. Inline and standalone issues can show short-lived signed photos.
 router.get('/news/:slug', async (request, response, next) => {
   let issue;
   try {
@@ -340,11 +341,7 @@ router.get('/news/:slug', async (request, response, next) => {
   }
   if (!issue) return next();
   response.set('Cache-Control', 'no-store');
-  if (process.env.STORAGE_DRIVER === 's3' && process.env.S3_BUCKET) {
-    const s3 = `https://${process.env.S3_BUCKET}.s3.${process.env.AWS_REGION || 'us-west-2'}.amazonaws.com`;
-    const csp = response.get('Content-Security-Policy');
-    if (csp) response.set('Content-Security-Policy', csp.replace(/img-src ([^;]*)/, `img-src $1 ${s3}`));
-  }
+  allowNewsletterPhotos(response);
   const layout = await readFile(layoutFile, 'utf8');
   response.send(layout
     .replace('{{pageClass}}', () => '')

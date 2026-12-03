@@ -6,8 +6,8 @@
 // get a recipient row; approving twice gives one row and one email per
 // person; a story whose consent is withdrawn after approval is missing from
 // the sent email; a template draft (AI down) gets the same layout; the
-// unsubscribe link works and that person gets nothing next time; signup
-// needs the consent tick and is rate-limited; hiding an issue mid-send stops
+// unsubscribe link works and that person gets nothing next time;
+// hiding an issue mid-send stops
 // the rest. Plus: retry failed, admin access, CSV export audit, migration 006.
 import crypto from 'crypto';
 import fs from 'fs';
@@ -431,7 +431,7 @@ describeDb('newsletter email', () => {
     const page = await pub('/news');
     expect(page.status).toBe(200);
     expect(page.text).toContain('id="newsletter-signup"');
-    expect(page.text).toContain('action="/news/subscribe"');
+    expect(page.text).toContain('action="/news/subscribe#newsletter-signup"');
 
     const noTick = await pubPost('/news/subscribe', { email: 'new@subs.test' });
     expect(noTick.status).toBe(422);
@@ -441,16 +441,16 @@ describeDb('newsletter email', () => {
     const bad = await pubPost('/news/subscribe', { email: 'not-an-email', consent: 'yes' });
     expect(bad.status).toBe(422);
 
-    const ok = await pubPost('/news/subscribe', { email: 'New@Subs.test', first_name: 'Gary', consent: 'yes' });
+    const ok = await pubPost('/news/subscribe', { email: 'New@Subs.test', consent: 'yes' });
     expect(ok.status).toBe(303);
     expect(ok.headers.location).toBe('/news?subscribed=1#newsletter-signup');
     const { rows: [c] } = await query(`SELECT newsletter_opt_in, newsletter_source, first_name, consent_at FROM contact WHERE email = 'new@subs.test'`);
-    expect(c).toMatchObject({ newsletter_opt_in: true, newsletter_source: 'signup', first_name: 'Gary' });
+    expect(c).toMatchObject({ newsletter_opt_in: true, newsletter_source: 'signup', first_name: null });
     expect(c.consent_at).toBeTruthy();
     // Signing up again: same answer, nothing revealed.
     const again = await pubPost('/news/subscribe', { email: 'new@subs.test', consent: 'yes' });
     expect([again.status, again.headers.location]).toEqual([ok.status, ok.headers.location]);
-    expect((await pub('/news?subscribed=1')).text).toContain('You’re signed up');
+    expect((await pub('/news?subscribed=1')).text).toContain('Thanks for signing up.');
 
     // Someone who unsubscribed can sign themselves up again.
     await query(`UPDATE contact SET unsubscribed_at = now() WHERE email = 'new@subs.test'`);
@@ -470,13 +470,6 @@ describeDb('newsletter email', () => {
     const from = '198.51.100.77';
     for (let i = 0; i < 10; i += 1) expect((await pubPost('/news/subscribe', { email: `rl${i}@subs.test`, consent: 'yes' }, from)).status).toBe(303);
     expect((await pubPost('/news/subscribe', { email: 'rl10@subs.test', consent: 'yes' }, from)).status).toBe(429);
-  });
-
-  it('the footer of every public page has the signup form', async () => {
-    const res = await pub('/about');
-    expect(res.status).toBe(200);
-    expect(res.text).toMatch(/<form class="site-footer-signup" method="post" action="\/news\/subscribe"/);
-    expect(res.text).toContain('name="consent" value="yes" required');
   });
 
   it('admin subscribers: viewer reads only; editor adds (tick required) and unsubscribes; staff cannot re-add an unsubscribed person; all audited', async () => {
@@ -521,15 +514,20 @@ describeDb('newsletter email', () => {
     expect((await get('/admin/newsletters/subscribers', 'admin')).text).toContain('subscribers.csv');
   });
 
-  it('the inquiry form newsletter checkbox records where the person joined', async () => {
+  it('a public inquiry preserves an active subscription without creating a new one', async () => {
     const { saveInquiry } = await import('../donor-site/db/inquiries.js');
-    const saved = await saveInquiry({
-      email: 'asker@subs.test', first_name: 'Asha', inquiryType: 'donor', contact_kind: 'individual', country: 'US',
-      newsletter_opt_in: true, pillar: [], support: [], message: 'Hello', source_page: '/contact',
-    });
-    expect(saved.inquiryId).toBeTruthy();
-    expect((await query(`SELECT newsletter_source, newsletter_opt_in FROM contact WHERE email = 'asker@subs.test'`)).rows[0])
-      .toEqual({ newsletter_source: 'inquiry', newsletter_opt_in: true });
+    const { validateInquiry } = await import('../donor-site/inquiry-form.js');
+    await addContact('existing@subs.test');
+    for (const [email, optedIn] of [['asker@subs.test', false], ['existing@subs.test', true]]) {
+      const { errors, values } = validateInquiry({
+        email, first_name: 'Asha', inquiryType: 'business', contact_kind: 'individual', country: 'US',
+        consent: 'on', newsletter_opt_in: 'on', message: 'Hello', source_page: '/contact',
+      });
+      expect(errors).toEqual([]);
+      expect((await saveInquiry(values)).inquiryId).toBeTruthy();
+      const { rows: [contact] } = await query('SELECT newsletter_opt_in FROM contact WHERE email = $1', [email]);
+      expect(contact.newsletter_opt_in).toBe(optedIn);
+    }
   });
 
   it('migration 006 is safe to run twice and leaves what srca-website-schema.sql has', async () => {

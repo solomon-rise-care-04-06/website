@@ -158,6 +158,35 @@ it('sanitizeBody keeps only the allowlist: no script, no img, no event handlers,
     '<h2>Hi</h2><p><a>a</a><a>b</a><a>c</a><a href="https://srca.org/x">d</a><a href="/news">e</a>f</p>');
 });
 
+it('renders the full latest issue inline and links to past issues', () => {
+  const latest = {
+    slug: '2025-03-15-to-2025-03-28',
+    subject: 'Latest & greatest',
+    summary: 'A short summary.',
+    periodLabel: '15–28 March 2025',
+    web_published_at: '2025-03-28T01:00:00Z',
+    cover: { url: '/photo.webp', alt: 'Students in a library', width: 640, height: 480 },
+    html: '<h2>Education</h2><p>A new shelf of books.</p>',
+  };
+  const older = { ...latest, slug: SLUG, subject: 'Past issue', html: '<p>Archived text.</p>' };
+  const signup = '<details id="newsletter-signup"></details>';
+  const html = newsletter.renderNewsList([latest, older], { afterLatest: signup });
+  expect(html).toContain('>Latest &amp; greatest</h3>');
+  expect(html).toContain('<h4>Education</h4><p>A new shelf of books.</p>');
+  expect(html).toContain('src="/photo.webp" alt="Students in a library"');
+  expect(html).toMatch(/<figure class="news-photo news-issue-cover">[\s\S]*?<\/figure>\s*<div class="news-issue-copy">/);
+  expect(html).not.toContain(`href="/news/${latest.slug}"`);
+  expect(html).toContain(`href="/news/${SLUG}">Past issue</a>`);
+  expect(html.indexOf('A new shelf of books.')).toBeLessThan(html.indexOf(signup));
+  expect(html).toMatch(/A new shelf of books\.<\/p>\s*<\/section>\s*<details id="newsletter-signup">/);
+  expect(html.indexOf(signup)).toBeLessThan(html.indexOf('Past issues'));
+  expect(html).not.toContain('Archived text.');
+  expect(newsletter.renderNewsList([])).toContain('Newsletter issues will appear here');
+  const withoutCover = newsletter.renderNewsIssue({ ...latest, cover: null });
+  expect(withoutCover).toContain('>Latest &amp; greatest</h1>');
+  expect(withoutCover).not.toContain('news-issue-cover');
+});
+
 // ---------------------------------------------------------------------------
 // With the database
 // ---------------------------------------------------------------------------
@@ -530,11 +559,14 @@ describeDb('newsletter', () => {
     await post(`/admin/newsletters/${id}/delete`);
     expect((await query(`SELECT 1 FROM newsletter WHERE newsletter_id = $1`, [id])).rowCount).toBe(1);
 
-    // /news lists it and shows it, figures as plain numbers, no admin links.
+    // /news displays the latest issue in full and the issue also has a stable URL.
     const news = await pub('/news');
     expect(news.status).toBe(200);
-    expect(news.text).toContain(`href="/news/${SLUG}"`);
+    expect(news.text).toContain('class="news-issue-page news-issue-inline"');
+    expect(news.text).not.toContain(`href="/news/${SLUG}"`);
     expect(news.text).toContain(row.subject);
+    expect(news.text).toContain('Mere’s reading corner');
+    expect(news.text).not.toMatch(/\{(fig|story|photo):/);
     const issue = await pub(`/news/${SLUG}`);
     expect(issue.status).toBe(200);
     expect(issue.text).toContain(`class="news-issue-summary">${row.summary}</p>`);
@@ -551,7 +583,7 @@ describeDb('newsletter', () => {
       .toEqual({ web_hidden_by: ids.editor, web_hidden_reason: 'Wrong business named' });
     expect(await audits('newsletter_hide', id)).toMatchObject([{ user_id: ids.editor, details: { reason: 'Wrong business named' } }]);
     expect((await pub(`/news/${SLUG}`)).status).toBe(404);
-    expect((await pub('/news')).text).not.toContain(`/news/${SLUG}`);
+    expect((await pub('/news')).text).not.toContain(row.subject);
     await query(`DELETE FROM newsletter WHERE newsletter_id = $1`, [id]);
 
     // Delete: drafts only, through the confirm page, audited.
