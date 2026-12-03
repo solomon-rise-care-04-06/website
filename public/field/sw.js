@@ -17,14 +17,14 @@
 import { syncNow } from './js/sync-engine.js';
 import * as store from './js/db.js';
 
-const CACHE_VERSION = 'srca-field-v43';
+const CACHE_VERSION = 'srca-field-v45';
 
 const SHELL = [
   '/field/',
   // Shared stylesheets (Ash's). Outside /field/ but needed offline, so they
   // are precached too. A change to either needs a CACHE_VERSION bump.
   '/css/tokens.css',
-  '/css/components.css',
+  '/css/components.css?v=2',
   '/field/field.css',
   // The ONE web font (31 KB woff2, weights 300-350) and the brand symbol,
   // both outside /field/. Precached so they download once, on install.
