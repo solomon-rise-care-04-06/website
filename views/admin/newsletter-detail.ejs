@@ -22,7 +22,10 @@
     <dl class="review-facts admin-card">
       <dt>Status</dt><dd><% if (state.chip) { %><span class="review-chip <%= state.chip %>"><%= state.text %></span><% } else { %><%= state.text %><% } %></dd>
       <dt>Period</dt><dd><%= n.periodLabel %></dd>
-      <dt>First draft</dt><dd><%= n.ai_generated ? 'Written by the AI from the figures below' : 'Built-in template (no AI)' %>, <%= fmtTime(n.created_at) %></dd>
+      <%# How the current text was drafted: the latest newsletter_create or
+          newsletter_redraft audit row (lib/newsletter.js draftOrigin). %>
+      <dt>Drafted</dt>
+      <dd><% if (!origin) { %><%= n.ai_generated ? 'Drafted by AI' : 'Drafted from the template' %><% } else if (origin.ai && !origin.reason) { %>Drafted by AI<% } else if (origin.ai) { %>Drafted by AI. Some parts are from the template because: <%= origin.reason %><% } else { %>Drafted from the template because: <%= origin.reason || 'the AI was not used' %><% } %> (first draft <%= fmtTime(n.created_at) %>)</dd>
       <% if (n.approved_at) { %><dt>Approved</dt><dd><%= fmtTime(n.approved_at) %><% if (n.approved_by_name) { %> by <%= n.approved_by_name %><% } %></dd><% } %>
       <% if (n.web_published_at) { %>
       <dt>Public page</dt>
@@ -32,6 +35,13 @@
       <dt>Email</dt>
       <dd><% if (isDraft) { %>Goes to every subscriber when this issue is approved and published.<% } else if (!email.total) { %>No subscribers when it was approved, so no emails went out.<% } else { %><a class="srca-link" href="#email-title"><%= email.sent %> of <%= email.total %> sent</a><% } %></dd>
     </dl>
+    <% if (canWrite && isDraft) { %>
+    <form method="post" action="/admin/newsletters/<%= n.newsletter_id %>/redraft" class="admin-redraft">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button class="srca-button srca-button--secondary" type="submit">Redraft</button>
+      <p class="srca-small">Builds the text again for this period and asks the AI once more (up to 15 seconds). It replaces the subject, summary and text, including any edits.</p>
+    </form>
+    <% } %>
   </section>
 
   <% if (!isDraft && email.total) { %>

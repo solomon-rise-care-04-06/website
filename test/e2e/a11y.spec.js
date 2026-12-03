@@ -276,7 +276,12 @@ test.describe('admin pages (desktop)', () => {
     await db.query(
       `INSERT INTO field_entry (entry_id, project_id, entry_type, entry_date, people_served, recorded_by, recorded_at, review_status)
        VALUES ($1, $2, 'visit', '2025-05-02', 9, $3, now(), 'approved')`, [entryId, school.project_id, editor.user_id]);
-    const body = '<p>Our teams served {fig:1} people at {fig:2} site visits.</p><h2>In numbers</h2><ul><li>People served: Education: {fig:1}</li></ul>';
+    // The structured issue (lib/newsletter.js buildBody): h2 sections, an h3
+    // per business, fact lists with <strong> labels, the fixed closing text.
+    const body = ['<p>Our teams had a busy fortnight.</p>', '<h2>Highlights</h2><ul><li><strong>Test School Literacy</strong> (Education)</li></ul>',
+      '<h2>Education</h2><ul><li><strong>People served:</strong> {fig:1}</li><li><strong>Site visits:</strong> {fig:2}</li></ul><p>Readers came every week.</p>',
+      '<h2>Small businesses</h2><h3>Test Bakery</h3><p>Bakes bread for market stalls.</p><ul><li><strong>Started:</strong> March 2024</li><li><strong>Monthly target to cover its costs:</strong> SBD 5,000</li></ul><p>A steady month.</p>',
+      '<h2>Why this matters</h2><p>SRCA helps people start small businesses that create local jobs.</p>'].join('\n');
     const { rows: [draft] } = await db.query(
       `INSERT INTO newsletter (period_start, period_end, subject, summary, body_html)
        VALUES ('2025-05-01', '2025-05-14', 'May draft', 'A short summary.', $1) RETURNING newsletter_id`, [body]);
