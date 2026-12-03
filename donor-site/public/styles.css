@@ -92,11 +92,11 @@ body {
   background: var(--navy);
 }
 
-.public-screen a:not(.button, .header-logo, .srca-button) {
+.public-screen a:not(.button, .header-logo, .site-footer-brand, .srca-button) {
   color: var(--hunter);
 }
 
-.public-screen a:not(.button, .header-logo, .srca-button):hover {
+.public-screen a:not(.button, .header-logo, .site-footer-brand, .srca-button):hover {
   color: var(--navy);
 }
 
@@ -148,6 +148,83 @@ body {
   inline-size: min(var(--site-max-width), calc(100% - 2 * var(--site-gutter)));
   margin-inline: auto;
 }
+
+.site-footer {
+  --footer-gap: var(--space-4);
+  padding-block: var(--space-4);
+  border-block-start-color: color-mix(in srgb, var(--cream) 28%, var(--navy));
+  background: var(--navy);
+  color: var(--cream);
+}
+
+.site-footer-inner,
+.site-footer-identity,
+.site-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2) var(--footer-gap);
+}
+
+.site-footer-inner {
+  flex-wrap: wrap;
+}
+
+.site-footer-identity {
+  min-inline-size: 0;
+}
+
+.site-footer .site-footer-brand {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 2.75rem;
+  color: inherit;
+  font-size: 1.35rem;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.site-footer-brand img {
+  flex: none;
+  inline-size: 2.25rem;
+  block-size: auto;
+}
+
+.site-footer-slogan {
+  margin: 0;
+  padding-inline-start: var(--footer-gap);
+  border-inline-start: 1px solid var(--sage);
+  color: var(--jasmine);
+  font-size: var(--text-small);
+}
+
+.site-footer .site-footer-actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--footer-gap);
+  min-block-size: 2.75rem;
+  color: var(--cream);
+  font-size: 1rem;
+  font-weight: 350;
+  text-decoration: none;
+}
+
+.site-footer-actions a::before {
+  flex: none;
+  inline-size: 0.22rem;
+  block-size: 0.22rem;
+  border-radius: 50%;
+  background: var(--sage);
+  content: "";
+}
+
+.site-footer .site-footer-brand:hover,
+.site-footer .site-footer-actions a:hover {
+  color: var(--jasmine);
+}
+
+.site-footer a:focus-visible { outline-color: var(--jasmine); }
 
 .site-header {
   position: sticky;
@@ -371,9 +448,24 @@ body {
   margin-block-start: 0;
 }
 
+.giving-layout {
+  align-items: center;
+}
+
+.giving-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-block: var(--space-5) var(--space-3);
+}
+
 @media (min-width: 48rem) {
   .founders-layout {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+
+  .giving-layout {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   }
 }
 
@@ -913,17 +1005,48 @@ body {
   margin-block-start: var(--space-4);
 }
 
-.business-profile dl {
+.business-profile dl,
+.impact-project-profile dl {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
   margin-block: var(--space-4);
 }
 
+.business-profile dl { margin-block: var(--space-3); }
+
+.impact-project-photo {
+  display: block;
+  margin: 0 0 var(--space-3);
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-card);
+}
+
+.impact-project-profile dl {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+.impact-project-profile:has(.impact-project-photo) dl {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .business-profile dt,
+.impact-project-profile dt,
 .business-report-month { color: var(--placeholder-text); font-size: var(--text-small); }
-.business-profile dd { margin: 0; }
+.business-profile dd,
+.impact-project-profile dd { margin: 0; }
 .business-progress { padding-block-start: var(--space-3); border-block-start: 1px solid var(--border-subtle); }
+.business-progress-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+.page-content .business-progress-summary p { margin: 0; }
 .business-progress progress {
   display: block;
   inline-size: 100%;
@@ -1004,7 +1127,7 @@ body {
 .mission-gallery-track { max-block-size: clamp(15rem, 38vw, 31rem); }
 
 /* Homepage pillar cards: photography with the shared brand card treatment. */
-.pillar-card { min-width: 0; border: 1px solid var(--border-subtle); border-radius: var(--radius-card); background: var(--white); overflow: hidden; }
+.pillar-card { min-width: 0; border-radius: var(--radius-card); background: var(--white); overflow: hidden; }
 .pillar-card > a { display: block; height: 100%; color: var(--navy); text-decoration: none; }
 .pillar-card > a:focus-visible { outline: var(--focus-ring); outline-offset: -4px; }
 .pillar-card img { display: block; width: 100%; aspect-ratio: var(--card-image-ratio); object-fit: cover; object-position: center 58%; }
@@ -1019,6 +1142,19 @@ body {
 .home-focus .pillar-card > a { display: flex; flex-direction: column; }
 .home-focus .pillar-card img { width: 100%; height: auto; aspect-ratio: var(--card-image-ratio); object-fit: cover; flex: none; }
 .home-focus .pillar-card-content { padding: var(--space-4); }
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .home-focus .pillar-card {
+    transition: transform 180ms ease, box-shadow 180ms ease;
+  }
+
+  .home-focus .pillar-card:is(:hover, :has(> a:focus-visible)) {
+    z-index: 1;
+    transform: translateY(-0.375rem) scale(1.03);
+    box-shadow: 0 0.75rem 1.5rem color-mix(in srgb, var(--navy) 28%, transparent);
+  }
+}
+
 @media (max-width: 40rem) {
   .home-focus .pillar-grid { grid-template-columns: minmax(0, 20rem); }
   .home-focus .pillar-card { aspect-ratio: auto; }
@@ -1160,6 +1296,29 @@ body {
 .impact-map-layout {
   display: grid;
   gap: var(--space-5);
+}
+
+.impact-location-details {
+  margin-block-start: var(--space-5);
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--border-subtle);
+  scroll-margin-block-start: 7.4rem;
+}
+
+.impact-location-details :is(.business-profile, .impact-project-profile) {
+  max-inline-size: 68rem;
+  padding: var(--space-4);
+}
+
+@media (min-width: 52rem) {
+  .impact-project-profile:has(.impact-project-photo) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    align-items: center;
+    gap: var(--space-5);
+  }
+
+  .impact-project-photo { margin: 0; }
 }
 
 .impact-map-sidebar {
@@ -1326,6 +1485,20 @@ body {
 #impact-map .leaflet-popup-tip {
   background: var(--cream);
   color: var(--navy);
+}
+
+.impact-map-popup-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+.impact-map-popup-footer time {
+  margin-inline-start: auto;
+  color: var(--placeholder-text);
+  font-size: .875em;
+  white-space: nowrap;
 }
 
 #impact-map .leaflet-popup-close-button,

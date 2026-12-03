@@ -1,5 +1,6 @@
 const solomonIslandsBounds = [[-12.5, 155], [-5, 170.5]];
 const locationZoom = 13;
+const shortDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'short', timeZone: 'UTC' });
 const section = document.querySelector('[data-impact-map]');
 
 if (section) {
@@ -11,6 +12,10 @@ if (section) {
   const loadButton = section.querySelector('[data-map-load]');
   const status = section.querySelector('[data-map-status]');
   const mapElement = section.querySelector('#impact-map');
+  const detailPanel = section.querySelector('#impact-location-details');
+  const detailTitle = section.querySelector('#impact-location-details-title');
+  const detailsById = new Map(Array.from(section.querySelectorAll('[data-map-detail]'),
+    detail => [detail.dataset.mapDetail, detail]));
   const markers = new Map();
   let map;
   let layer;
@@ -24,12 +29,20 @@ if (section) {
     previous?.setZIndexOffset(0);
     previous?.getElement()?.classList.remove('is-selected');
     selectedLocation?.querySelector('[data-map-result]')?.removeAttribute('aria-current');
+    const previousDetails = detailsById.get(selectedLocation?.dataset.mapId);
+    if (previousDetails) previousDetails.hidden = true;
 
     selectedLocation = item;
     const marker = markers.get(item);
     marker?.setZIndexOffset(10000);
     marker?.getElement()?.classList.add('is-selected');
     item?.querySelector('[data-map-result]')?.setAttribute('aria-current', 'true');
+    const details = detailsById.get(item?.dataset.mapId);
+    if (details) {
+      detailTitle.textContent = item.dataset.category === 'businesses' ? 'Business details' : 'Project details';
+      details.hidden = false;
+    }
+    if (detailPanel) detailPanel.hidden = !details;
   }
 
   function showOverview() {
@@ -42,7 +55,7 @@ if (section) {
 
   function clearSelection() {
     selectLocation(undefined);
-    showOverview();
+    if (map) showOverview();
   }
 
   function updateMap() {
@@ -123,9 +136,25 @@ if (section) {
         heading.textContent = name;
         const popup = document.createElement('div');
         popup.append(heading);
-        for (const detail of item.querySelectorAll('p')) {
+        for (const detail of item.querySelectorAll('p:not([data-location-start])')) {
           popup.append(detail.cloneNode(true));
         }
+        const footer = document.createElement('div');
+        footer.className = 'impact-map-popup-footer';
+        if (item.dataset.mapId) {
+          const link = document.createElement('a');
+          link.href = '#impact-location-details';
+          link.textContent = item.dataset.category === 'businesses' ? 'View business details' : 'View project details';
+          footer.append(link);
+        }
+        const startDate = item.querySelector('[data-location-start] time');
+        if (startDate) {
+          const date = startDate.cloneNode(false);
+          date.title = `Started ${startDate.textContent}`;
+          date.textContent = shortDate.format(new Date(startDate.dateTime));
+          footer.append(date);
+        }
+        if (footer.hasChildNodes()) popup.append(footer);
         const pinNumber = document.createElement('span');
         pinNumber.className = 'impact-map-pin-number';
         pinNumber.setAttribute('aria-hidden', 'true');
@@ -179,14 +208,25 @@ if (section) {
 
   async function openResult(item) {
     requestedLocation = item;
-    if (!await loadMap() || requestedLocation !== item) return;
+    const showDetails = Boolean(item.dataset.mapId);
+    if (showDetails) selectLocation(item);
+    const mapReady = item.dataset.mapPin && await loadMap();
+    if (requestedLocation !== item) return;
     requestedLocation = undefined;
-    const marker = markers.get(item);
-    selectLocation(item);
-    map.setView(marker.getLatLng(), Math.max(locationZoom, map.getZoom()), { animate: false });
-    marker.openPopup();
-    const { top, bottom } = mapElement.getBoundingClientRect();
-    if (bottom <= 0 || top >= window.innerHeight) mapElement.scrollIntoView({ block: 'center' });
+    if (mapReady) {
+      const marker = markers.get(item);
+      selectLocation(item);
+      map.setView(marker.getLatLng(), Math.max(locationZoom, map.getZoom()), { animate: false });
+      marker.openPopup();
+    } else if (showDetails) {
+      map?.closePopup();
+    }
+    if (showDetails) {
+      detailPanel.focus();
+    } else if (mapReady) {
+      const { top, bottom } = mapElement.getBoundingClientRect();
+      if (bottom <= 0 || top >= window.innerHeight) mapElement.scrollIntoView({ block: 'center' });
+    }
   }
 
   for (const button of filterButtons) {
@@ -194,14 +234,14 @@ if (section) {
   }
   filter.hidden = false;
 
-  if (section.querySelector('[data-map-ready]')) {
-    for (const item of locations) {
-      const result = item.querySelector('[data-map-result]');
-      if (!result) continue;
-      result.disabled = false;
-      result.addEventListener('click', () => void openResult(item));
-    }
+  for (const item of locations) {
+    const result = item.querySelector('[data-map-result]');
+    if (!result) continue;
+    result.disabled = false;
+    result.addEventListener('click', () => void openResult(item));
+  }
 
+  if (section.querySelector('[data-map-ready]')) {
     loadButton.hidden = false;
     loadButton.addEventListener('click', async () => {
       const moveFocus = document.activeElement === loadButton;

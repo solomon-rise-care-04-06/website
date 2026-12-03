@@ -50,6 +50,14 @@ report with allocations. The read-only login needs access to the queried
 columns in `fund_allocation`, `governance_document`, and `pillar`. The labeled
 example remains available if the report has no data or the database query fails.
 
+## Giving
+
+The `/give` page links to the inquiry form with **Giving** selected. Once
+SR&C confirms an official hosted checkout URL for donations to the
+association, set that HTTPS URL as `DONATION_CHECKOUT_URL` in the app
+environment. This adds the checkout link to the Donate page. The giving
+inquiry remains available.
+
 ## Contact inquiries
 
 Set `INQUIRY_DATABASE_URL` to a write-enabled PostgreSQL login. The donor app

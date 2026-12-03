@@ -4,6 +4,12 @@ const categories = {
   'job-creation': 'Job creation',
   businesses: 'Businesses',
 };
+const numberFormat = new Intl.NumberFormat('en-US');
+const projectPreviewPhotos = new Map([
+  ['auki-water-tanks', { file: 'impact-map-water-tank.webp', alt: 'A rainwater tank on a raised concrete stand' }],
+  ['tanagai-school-library', { file: 'impact-map-education.webp', alt: 'Children gathered on a village road' }],
+  ['honiara-business-incubator', { file: 'impact-map-job-creation.webp', alt: 'A local crew mixes concrete at a worksite' }],
+]);
 
 // Interior points on each province's largest island, derived from Natural Earth
 // boundaries in https://www.geoboundaries.org/api/current/gbOpen/SLB/ADM1/.
@@ -28,7 +34,28 @@ function mapPointFor({ latitude, longitude, category, province }) {
 const htmlEntities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const escapeHtml = value => String(value).replace(/[&<>"']/g, character => htmlEntities[character]);
 
-export function renderImpactMap({ locations, unavailable }, renderDate) {
+function renderProjectProfile({ name, province, description, startDate }, report, renderDate, photo) {
+  const facts = [
+    ['Province', province && escapeHtml(province)],
+    ['Started', startDate && renderDate(startDate)],
+    ['People served (reported)', report?.peopleServed != null && numberFormat.format(report.peopleServed)],
+    ['Latest approved field report', report?.latestReport && renderDate(report.latestReport)],
+  ].filter(([, value]) => value);
+  return `
+    <article class="srca-card impact-project-profile">
+      ${photo ? `<img class="impact-project-photo" src="/donor-assets/photos/${photo.file}" alt="${escapeHtml(photo.alt)}" loading="lazy" width="800" height="600">` : ''}
+      <div>
+        <h3 class="srca-heading--hunter">${escapeHtml(name)}</h3>
+        ${description ? `<p>${escapeHtml(description)}</p>` : ''}
+        ${facts.length ? `<dl>${facts.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>` : ''}
+        ${report && !report.latestReport ? '<p>No approved field reports yet.</p>' : ''}
+      </div>
+    </article>`;
+}
+
+export function renderImpactMap(
+  { locations, unavailable }, renderDate, { businesses = new Map(), reports = new Map(), showPreviewPhotos = false } = {},
+) {
   if (unavailable) return '<p class="srca-empty">Impact locations are currently unavailable.</p>';
   if (!locations.length) return '<p class="srca-empty">No impact locations have been added yet.</p>';
 
@@ -36,17 +63,25 @@ export function renderImpactMap({ locations, unavailable }, renderDate) {
     `<button type="button" class="srca-button srca-button--secondary" data-map-filter="${category}" aria-pressed="${category === 'all'}" aria-controls="impact-location-list impact-map">${label}</button>`
   ).join('');
   const mapPoints = locations.map(mapPointFor);
+  const profiles = locations.map(location => {
+    if (location.category === 'businesses') return businesses.get(location.id);
+    const report = reports.get(location.id);
+    const photo = showPreviewPhotos ? projectPreviewPhotos.get(report?.slug) : undefined;
+    return renderProjectProfile(location, report, renderDate, photo);
+  });
   let pinNumber = 0;
-  const list = locations.map(({ name, province, description, category, startDate }, index) => {
+  const list = locations.map(({ id, name, province, description, category, startDate }, index) => {
     const point = mapPoints[index];
     const pin = point ? ++pinNumber : null;
+    const hasDetails = Boolean(profiles[index]);
+    const controls = [point && 'impact-map', hasDetails && 'impact-location-details'].filter(Boolean).join(' ');
     const title = escapeHtml(name);
     const categoryLabel = category === 'businesses' ? 'Business' : categories[category];
     const metadata = [categoryLabel, province].filter(Boolean).map(escapeHtml).join(' · ');
     return `
-    <li data-map-location data-category="${escapeHtml(category)}"${point ? ` data-map-pin="${pin}" data-latitude="${point[0]}" data-longitude="${point[1]}"` : ''}>
-      <h3>${point ? `<button type="button" class="impact-map-result" data-map-result aria-controls="impact-map" disabled>
-        <span class="impact-map-number">${pin}.</span> <span data-map-result-name>${title}</span>
+    <li data-map-location data-category="${escapeHtml(category)}"${point ? ` data-map-pin="${pin}" data-latitude="${point[0]}" data-longitude="${point[1]}"` : ''}${hasDetails ? ` data-map-id="${escapeHtml(id)}"` : ''}>
+      <h3>${controls ? `<button type="button" class="impact-map-result" data-map-result aria-controls="${controls}" disabled>
+        ${pin ? `<span class="impact-map-number">${pin}.</span>` : ''} <span data-map-result-name>${title}</span>
       </button>` : title}</h3>
       ${metadata ? `<p class="impact-map-meta">${metadata}</p>` : ''}
       ${description ? `<p data-location-description>${escapeHtml(description)}</p>` : ''}
@@ -54,6 +89,8 @@ export function renderImpactMap({ locations, unavailable }, renderDate) {
     </li>`;
   }).join('');
   const hasMap = mapPoints.some(Boolean);
+  const details = profiles.map((card, index) => card
+    ? `<div data-map-detail="${escapeHtml(locations[index].id)}" hidden>${card}</div>` : '').join('');
 
   return `
     <section class="impact-locations" aria-labelledby="impact-locations-title" data-impact-map>
@@ -75,6 +112,12 @@ export function renderImpactMap({ locations, unavailable }, renderDate) {
           <div id="impact-map" role="region" aria-label="Map of project and business locations" tabindex="-1" hidden></div>
         </div>
       </div>
+      ${details ? `<div aria-live="polite">
+        <section id="impact-location-details" class="impact-location-details" aria-labelledby="impact-location-details-title" tabindex="-1" hidden>
+          <h2 class="srca-heading--hunter" id="impact-location-details-title">Location details</h2>
+          ${details}
+        </section>
+      </div>` : ''}
     </section>
     <script type="module" src="/donor-assets/impact-map.js"></script>`;
 }
