@@ -64,6 +64,11 @@
   min-inline-size: 0;
 }
 
+.admin-enroll-confirm {
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--jasmine);
+}
+
 .admin-mfa-qr {
   inline-size: fit-content;
   max-inline-size: 100%;
@@ -152,7 +157,9 @@
 
   .admin-enroll-confirm {
     align-self: start;
+    padding-block-start: 0;
     padding-inline-start: clamp(1.5rem, 4vw, 3.25rem);
-    border-inline-start: 1px solid var(--border-subtle);
+    border-block-start: 0;
+    border-inline-start: 1px solid var(--jasmine);
   }
 }
