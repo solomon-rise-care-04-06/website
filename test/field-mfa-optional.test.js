@@ -4,7 +4,7 @@
 import crypto, { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 import request from 'supertest';
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import app from '../app.js';
 import { describeDb } from './helpers/db.js';
 import totp from './helpers/totp.js';
@@ -186,6 +186,27 @@ describeDb('MFA optional for field agents', () => {
     expect(await auth.verifyPasswordAndTotp(EMAILS.fieldLock, PASSWORD, '')).toMatchObject({ role: 'field' });
   });
 
+  it('counts simultaneous failures safely: exactly 10 counted, one lockout row, extra guesses refused uncounted', async () => {
+    const { rows: [u] } = await query(
+      `INSERT INTO app_user (email, full_name, role, password_hash) VALUES ('mfa-opt-race@example.org', 'MFA race', 'field', $1) RETURNING user_id`,
+      [await auth.hashPassword(PASSWORD)]);
+    ids.race = u.user_id;
+    // 14 wrong passwords at the same moment.
+    const results = await Promise.all(Array.from({ length: 14 }, () => auth.verifyPasswordAndTotp('mfa-opt-race@example.org', 'wrong password', '')));
+    expect(results.every((r) => r === null)).toBe(true);
+    expect(await audits(ids.race, 'field_login_fail')).toBe(10);
+    expect(await audits(ids.race, 'field_lockout')).toBe(1);
+    // A correct sign-in during the lockout is refused and adds nothing.
+    expect(await auth.verifyPasswordAndTotp('mfa-opt-race@example.org', PASSWORD, '')).toBeNull();
+    expect(await audits(ids.race, 'field_login_fail')).toBe(10);
+  });
+
+  it('a successful sign-in leaves no failure row behind', async () => {
+    const before = await audits(ids.fieldNoMfa, 'field_login_fail');
+    expect(await auth.verifyPasswordAndTotp(EMAILS.fieldNoMfa, PASSWORD, '')).toMatchObject({ role: 'field' });
+    expect(await audits(ids.fieldNoMfa, 'field_login_fail')).toBe(before);
+  });
+
   it('the staff page shows On / Not set up / Not set up (optional), and admins can still reset MFA', async () => {
     const staffSession = require('./helpers/staff-session.js');
     const { pool } = require('../db/pool');
@@ -199,5 +220,42 @@ describeDb('MFA optional for field agents', () => {
     await request(app).post(`/admin/staff/${ids.fieldMfa}/mfa-reset`).set('Cookie', admin.cookie).type('form')
       .send({ _csrf: csrf(page) }).expect(302).expect('Location', '/admin/staff?notice=mfaReset');
     expect((await query('SELECT mfa_enabled FROM app_user WHERE user_id = $1', [ids.fieldMfa])).rows[0].mfa_enabled).toBe(false);
+  });
+});
+
+// No database needed: the limit is read when routes/field-api.js loads.
+describe('FIELD_LOGIN_RATE_LIMIT is ignored in production', () => {
+  const { fieldLoginRateLimit } = require('../routes/field-api');
+
+  it('the limit stays 10 with NODE_ENV=production, whatever the variable says', () => {
+    expect(fieldLoginRateLimit({ NODE_ENV: 'production', FIELD_LOGIN_RATE_LIMIT: '50' })).toBe(10);
+    expect(fieldLoginRateLimit({ NODE_ENV: 'production', FIELD_LOGIN_RATE_LIMIT: '1000000' })).toBe(10);
+    expect(fieldLoginRateLimit({ NODE_ENV: 'production' })).toBe(10);
+    // Outside production the test server may raise it; junk falls back to 10.
+    expect(fieldLoginRateLimit({ NODE_ENV: 'test', FIELD_LOGIN_RATE_LIMIT: '50' })).toBe(50);
+    expect(fieldLoginRateLimit({ NODE_ENV: 'test', FIELD_LOGIN_RATE_LIMIT: 'lots' })).toBe(10);
+    expect(fieldLoginRateLimit({ NODE_ENV: 'test' })).toBe(10);
+  });
+
+  it('a router loaded with NODE_ENV=production and FIELD_LOGIN_RATE_LIMIT=50 refuses the 11th sign-in', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('FIELD_LOGIN_RATE_LIMIT', '50');
+    const path = require.resolve('../routes/field-api');
+    const cached = require.cache[path];
+    delete require.cache[path];
+    try {
+      const router = require('../routes/field-api');
+      const express = require('express');
+      const mini = express().use(express.json()).use('/field/api', router);
+      // Malformed bodies: refused by validation before any database work,
+      // but the rate limiter (which runs first) still counts them.
+      const statuses = [];
+      for (let i = 0; i < 11; i += 1) statuses.push((await request(mini).post('/field/api/login').send({})).status);
+      expect(statuses.slice(0, 10).every((s) => s === 400)).toBe(true);
+      expect(statuses[10]).toBe(429);
+    } finally {
+      require.cache[path] = cached;
+      vi.unstubAllEnvs();
+    }
   });
 });

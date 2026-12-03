@@ -11,8 +11,9 @@ const { csrfToken, requireCsrf } = require('../middleware/csrf');
 const PostgresRateLimitStore = require('../middleware/postgresRateLimitStore');
 const {
   MFA_OPTIONAL_ROLES,
-  isLockedOut,
-  recordFailedSignIn,
+  beginSignInAttempt,
+  passSignInAttempt,
+  failSignInAttempt,
   decryptTotpSecret,
   encryptTotpSecret,
   generateTotpSecret,
@@ -192,9 +193,15 @@ router.post('/login', loginLimiter, requireCsrf, async (req, res) => {
     // Field accounts may have no authenticator, so their password is guarded
     // by the same per-account lockout as /field sign-ins (lib/auth.js).
     const fieldAccount = account && MFA_OPTIONAL_ROLES.includes(account.role);
-    const locked = fieldAccount && await isLockedOut(account.user_id);
-    const passwordMatches = await verifyPassword(password, account?.password_hash);
-    if (fieldAccount && !locked && !passwordMatches) await recordFailedSignIn(account.user_id, req.ip);
+    // Counted before the check, so simultaneous guesses can't pass the limit.
+    const attempt = fieldAccount ? await beginSignInAttempt(account.user_id, req.ip) : null;
+    const locked = Boolean(attempt?.locked);
+    // Always run the hash, locked or not, so timing doesn't reveal a lockout.
+    const passwordMatches = await verifyPassword(password, account?.password_hash) && !locked;
+    if (attempt && !locked) {
+      if (passwordMatches) await passSignInAttempt(attempt);
+      else await failSignInAttempt(account.user_id, req.ip);
+    }
     if (!account || locked || !passwordMatches || !account.is_active || !STAFF_ROLES.includes(account.role)) {
       return renderLogin(req, res, { error: 'Email or password is incorrect.', status: 401, next });
     }

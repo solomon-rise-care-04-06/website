@@ -32,12 +32,18 @@ router.use((req, res, next) => {
 // for a training day where several agents sign in from one office Wi-Fi
 // (one public IP), strict enough to make guessing a 6-digit code hopeless.
 // FIELD_LOGIN_RATE_LIMIT raises it for the browser test server only (one
-// IP signs in more than 10 times in a full run); production always uses 10.
-const loginLimit = process.env.NODE_ENV !== 'production' && Number(process.env.FIELD_LOGIN_RATE_LIMIT) > 0
-  ? Number(process.env.FIELD_LOGIN_RATE_LIMIT) : 10;
+// IP signs in more than 10 times in a full run). With NODE_ENV=production
+// the variable is ignored and the limit is always 10
+// (test/field-mfa-optional.test.js proves it).
+const FIELD_LOGIN_LIMIT = 10;
+function fieldLoginRateLimit(env = process.env) {
+  if (env.NODE_ENV === 'production') return FIELD_LOGIN_LIMIT;
+  const configured = Number(env.FIELD_LOGIN_RATE_LIMIT);
+  return Number.isInteger(configured) && configured > 0 ? configured : FIELD_LOGIN_LIMIT;
+}
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: loginLimit,
+  limit: fieldLoginRateLimit(),
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { error: 'Too many sign-in attempts. Wait 15 minutes and try again.', code: 'rate_limited' },
@@ -363,3 +369,5 @@ async function audit(userId, action, table, recordId, details, ip) {
 }
 
 module.exports = router;
+
+module.exports.fieldLoginRateLimit = fieldLoginRateLimit;
