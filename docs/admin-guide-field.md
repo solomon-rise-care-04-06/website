@@ -165,11 +165,11 @@ Change the **Subject**, **Summary**, and **Text**, then choose **Save draft**. T
 - `{fig:3}` shows figure 3 from the table. Don't type numbers yourself if a figure exists for it.
 - A paragraph holding only `<p>{story:…}</p>` or `<p>{photo:…}</p>` shows that story or photo. Delete the paragraph to leave it out; move it to move it.
 
-Save any text edits before setting the cover or changing sources. Under **Cover photo**, pick a photo and choose **Set cover photo**. The picker only shows eligible photos from the linked sources. Setting the cover moves its photo placeholder to the top of the saved text. If its consent is withdrawn, News uses the next eligible photo in the issue. With no eligible photos left, the issue appears without a cover.
+A cover photo is optional. Save any text edits before setting the cover or changing sources. Under **Cover photo**, pick a photo and choose **Set cover photo**. The picker only shows eligible photos from the linked sources. Setting the cover moves its photo placeholder to the top of the saved text. If its consent is withdrawn, News uses the next eligible photo in the issue. With no eligible photos left, the issue appears without a cover.
 
 **Publishing**
 
-Save the subject and complete the publishing checklist. A draft needs a summary of 1–300 characters, some text after formatting is cleaned up, at least one linked source, and a photo placeholder in the text with current newsletter consent. The publish button is available when the saved draft meets these requirements. The server checks them again when you publish.
+Save the subject and complete the publishing checklist. A draft needs a summary of 1–300 characters, some text after formatting is cleaned up, and at least one linked source. The publish button is available when the saved draft meets these requirements. The server checks them again when you publish.
 
 Choose **Approve and publish to /news**. The issue appears on the News page at once, at `/news/<start date>-to-<end date>`, with your name and the time recorded. After that it can't be edited (so what supporters read is what was approved).
 

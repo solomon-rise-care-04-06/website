@@ -13,7 +13,7 @@
 | `body_html` | Sanitised HTML with placeholders for figures, stories and photos. The server sanitises it again and fills placeholders on each issue request. Use the rendered `html` from `getPublished(slug)` for display. The rendered body excludes the cover, which is supplied separately. |
 | `cover` | The result of `await getNewsletterCover(newsletter)`. `listPublished()` and `getPublished(slug)` already supply it. It is either `{ url, alt, width, height }` or `null`. |
 
-The cover is the first photo placeholder in the issue that still passes the newsletter consent check when the page loads. If the first photo is withdrawn, the next eligible photo becomes the cover. When `cover` is null, the issue can be displayed without an image.
+Issues can be published without a photo. The cover is the first photo placeholder in the issue that still passes the newsletter consent check when the page loads. If the first photo is withdrawn, the next eligible photo becomes the cover. When `cover` is null, the issue can be displayed without an image.
 
 Use `cover.url` for the image source, `cover.alt` for alternative text, and `cover.width` and `cover.height` for the web image dimensions. Published issue covers have a same-origin URL that works on the News list and issue pages. The image request checks that the issue is still public and its cover is still allowed.
 

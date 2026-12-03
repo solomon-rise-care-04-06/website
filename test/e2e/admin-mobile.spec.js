@@ -42,7 +42,7 @@ test.beforeAll(async ({ request }) => {
   const stamp = Date.now();
 
   // An admin, so the nav has every link (Field phones, Playbook, Newsletter,
-  // Field staff, Audit log): the widest it gets.
+  // Staff, Audit log): the widest it gets.
   made.adminEmail = `mobile-admin-${stamp}@example.org`;
   const { rows: [admin] } = await db.query(
     `INSERT INTO app_user (email, full_name, role) VALUES ($1, 'Mobile Admin', 'admin') RETURNING user_id`, [made.adminEmail]);
@@ -239,12 +239,14 @@ test.describe('our admin pages at 768 and 1280', () => {
     await signIn(context);
     await page.goto('/admin/review');
     const nav = page.getByRole('navigation', { name: 'Staff navigation' });
-    for (const name of ['Overview', 'Field review', 'Sync conflicts', 'Field phones', 'Playbook', 'Newsletter', 'Contact inquiries', 'Field staff', 'Audit log']) {
+    for (const name of ['Overview', 'Field review', 'Sync conflicts', 'Field phones', 'Playbook', 'Newsletter', 'Contact inquiries', 'Staff', 'Audit log']) {
       await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
     }
     await expect(page.locator('.admin-header').getByText('Menu', { exact: true })).toBeHidden();
     await expect(page.locator('main table thead')).toBeVisible();
     await expect(page.locator('main table tbody tr').first()).toHaveCSS('display', 'table-row');
     await expect(page.locator('main .admin-cards-action').first()).toBeHidden();
+    await nav.getByRole('link', { name: 'Staff', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Staff', exact: true })).toBeVisible();
   });
 });

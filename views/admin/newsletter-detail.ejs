@@ -36,6 +36,7 @@
   <% if (canWrite && isDraft) { %>
   <section class="admin-section" aria-labelledby="cover-title">
     <div class="admin-section-heading"><h2 id="cover-title">Cover photo</h2></div>
+    <p>A cover photo is optional. To add one, choose a photo with newsletter consent from a linked source.</p>
     <% if (coverChoices.length) { %>
     <form method="post" action="/admin/newsletters/<%= n.newsletter_id %>/cover" class="admin-card">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -56,7 +57,7 @@
       <button class="srca-button srca-button--secondary" type="submit">Set cover photo</button>
     </form>
     <% } else { %>
-    <p>No photos with newsletter consent are available from this issue’s sources. Add a source with an eligible photo to choose one.</p>
+    <p>None of the linked sources have photos with newsletter consent.</p>
     <% } %>
   </section>
 
