@@ -129,7 +129,7 @@ Only an **Admin** can do this. Each agent gets their own account; never share on
 
 **Who has an authenticator.** The **MFA** column on **Staff and roles** shows **On**, **Not set up**, or, for field agents, **Not set up (optional)**. Encourage agents who handle many entries to turn it on.
 
-**Locked out after wrong passwords.** After **10 failed sign-ins in 15 minutes**, a field agent's account is locked for the rest of those 15 minutes, even with the right password; they see the usual "not right" message. It unlocks by itself. Each failure and the lockout are in the audit log (`field_login_fail`, `field_lockout`). If it happens and the agent didn't do it, someone may be guessing their password: sign out their phones, and choose **Disable** until they have a new password.
+**Locked out after wrong passwords.** After **10 failed sign-ins in 15 minutes**, a field agent's account is locked for the rest of those 15 minutes, even with the right password; they see the usual "not right" message. It unlocks by itself, and a successful sign-in starts the count again. Every attempt is in the audit log (`field_login_try`), with each failure (`field_login_fail`), the lockout (`field_lockout`) and each successful sign-in (`field_login`). If it happens and the agent didn't do it, someone may be guessing their password: sign out their phones, and choose **Disable** until they have a new password.
 
 If the agent gets stuck (for example, they deleted the authenticator entry), an Admin chooses **Reset MFA** next to them on **Staff and roles**. They can then sign in to the field app with their password alone and set up an authenticator again from step 3.
 

@@ -106,7 +106,8 @@ describeDb('Field agent provisioning', () => {
     await staffPost('/admin/staff/' + agentId + '/mfa-reset', {}, '/admin/staff?notice=mfaReset');
     const { rows } = await query('SELECT mfa_enabled, mfa_secret_enc, mfa_last_used_step FROM app_user WHERE user_id = $1', [agentId]);
     expect(rows[0]).toEqual({ mfa_enabled: false, mfa_secret_enc: null, mfa_last_used_step: null });
-    const audit = await query("SELECT action FROM audit_log WHERE table_name = 'app_user' AND record_id = $1 ORDER BY audit_id", [String(agentId)]);
+    // Sign-in attempt rows (field_login_try / field_login, lib/auth.js lockout) are left out: this checks the account changes.
+    const audit = await query("SELECT action FROM audit_log WHERE table_name = 'app_user' AND record_id = $1 AND action NOT LIKE 'field_login%' ORDER BY audit_id", [String(agentId)]);
     expect(audit.rows.map(row => row.action)).toEqual(['account_create', 'mfa_enroll', 'mfa_verify', 'mfa_reset']);
     expect((await passwordStep('/admin/enroll-mfa')).text).toContain('Set up an authenticator (recommended)');
   });
