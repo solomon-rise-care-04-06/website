@@ -117,7 +117,16 @@ function renderCheckboxes(items, name, current) {
 export function renderContact(content, { values = {}, errors = [], sent = false, available }) {
   let inquiryStatus = '';
   if (sent) {
-    inquiryStatus = '<p role="status">Thank you. The Solomon Rise and Care team received your inquiry.</p>';
+    // After a successful submit the form is hidden and this panel takes its
+    // place, so the visitor can't miss the confirmation or think the blank
+    // form means nothing happened (and resubmit). tabindex lets the #inquiry
+    // jump land on it for screen-reader and keyboard users.
+    inquiryStatus = `<div class="srca-notice inquiry-success" role="status" tabindex="-1">
+      <h3>Thank you! We received your inquiry.</h3>
+      <p>A confirmation email is on its way to the address you entered. If you don’t see it in a few minutes, check your spam folder.</p>
+      <p>The Solomon Rise and Care team will review your message and reply by email.</p>
+      <p><a class="srca-button srca-button--secondary" href="/contact">Back to contact options</a></p>
+    </div>`;
   } else if (errors.length) {
     inquiryStatus = `<div role="alert"><p>We couldn’t submit your inquiry.</p><ul>${
       errors.map(error => `<li>${escapeHtml(error)}</li>`).join('')
@@ -136,6 +145,7 @@ export function renderContact(content, { values = {}, errors = [], sent = false,
     consentChecked: values.consent ? 'checked' : '',
     newsletterChecked: values.newsletter_opt_in ? 'checked' : '',
     formDisabled: available ? '' : 'disabled',
+    formHidden: sent ? 'hidden' : '',
     source_page: escapeHtml(values.source_page || '/contact'),
   };
   return content.replace(/\{\{(\w+)\}\}/g, (_, key) =>
