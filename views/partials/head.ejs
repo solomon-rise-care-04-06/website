@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= title %></title>
   <link rel="stylesheet" href="/css/site.css">
+  <% if (locals.adminChrome) { %>
+  <link rel="icon" href="/brand/03-symbol-only.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/admin-chrome.css">
+  <% } %>
   <% if (title === 'Dashboard') { %>
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/components.css">

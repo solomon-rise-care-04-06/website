@@ -246,6 +246,9 @@ CREATE TABLE contact (
     newsletter_opt_in      BOOLEAN NOT NULL DEFAULT false,
     unsubscribed_at        TIMESTAMPTZ,
     unsubscribe_token      UUID DEFAULT gen_random_uuid() UNIQUE,
+    -- How they joined the newsletter list (migration 006): the inquiry
+    -- form's checkbox, the /news signup box, or added by staff.
+    newsletter_source      VARCHAR(16) CHECK (newsletter_source IN ('inquiry', 'signup', 'staff')),
     public_thanks_ok       BOOLEAN NOT NULL DEFAULT false,
     created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -713,7 +716,9 @@ CREATE TABLE email_log (
     sent_by                INT REFERENCES app_user(user_id),
     body_text              TEXT,
     ses_message_id         VARCHAR(100),
-    status                 VARCHAR(10) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'approved', 'sent', 'failed', 'bounced')),
+    -- 'skipped' (migration 006): a newsletter recipient who unsubscribed
+    -- after the issue was approved, before their email went out.
+    status                 VARCHAR(10) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'approved', 'sent', 'failed', 'bounced', 'skipped')),
     ai_drafted             BOOLEAN NOT NULL DEFAULT false,
     approved_by            INT REFERENCES app_user(user_id),
     approved_at            TIMESTAMPTZ,
@@ -831,6 +836,16 @@ CREATE INDEX contact_status_idx ON contact (status);
 CREATE INDEX inquiry_contact_idx ON inquiry (contact_id);
 CREATE INDEX business_version_business_idx ON business_version (business_id);
 CREATE INDEX story_version_story_idx ON story_version (story_id);
+-- One email per subscriber per newsletter issue (migration 006), so a double
+-- click or a retry can never send the same issue twice.
+CREATE UNIQUE INDEX email_log_newsletter_once ON email_log (newsletter_id, contact_id) WHERE template = 'newsletter';
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'srca_app') THEN
+    GRANT SELECT, INSERT, UPDATE ON TABLE contact, email_log TO srca_app;
+    GRANT USAGE, SELECT ON SEQUENCE contact_contact_id_seq, email_log_email_id_seq TO srca_app;
+  END IF;
+END $$;
 
 -- ai_job: only one OPEN job per target, so double-clicking Approve can't
 -- queue the same job twice. Workers claim jobs with FOR UPDATE SKIP LOCKED.

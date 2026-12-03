@@ -40,11 +40,7 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^"?Nunito Sans"?,/);
   await page.getByLabel('Email').fill('agent@example.org');
   await page.getByLabel('Password').fill('test-only-password');
-  // Field agents without an authenticator leave the code empty (MFA is
-  // recommended, not required, for them; admins always need it).
-  const code = page.getByLabel('Authenticator code (only if you set one up)');
-  await expect(code).toBeVisible();
-  await expect(code).not.toHaveAttribute('required', /.*/);
+  await expect(page.getByLabel('Authenticator code')).toHaveCount(0);
   await page.getByRole('button', { name: 'Sign in' }).click();
 
   await page.getByLabel('Choose a 4-number PIN').fill('2580');
@@ -53,7 +49,7 @@ test('records all 4 entry types offline and keeps them after the app is closed',
 
   await expect(page.getByRole('heading', { name: /Hello, Test/ })).toBeVisible();
   // First sync (bootstrap) downloads projects and businesses.
-  await expect(page.locator('#sync-banner-text')).toHaveText('All synced ✓');
+  await expect(page.locator('#sync-banner-text')).toHaveText('All synced');
   // The service worker must control the page before we go offline,
   // otherwise the reload in step 4 has nothing to serve it.
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
@@ -68,7 +64,7 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   await expect(page.locator('#net')).toHaveText('No signal');
 
   // ---------- 3a. visit with a photo, no people ----------
-  await page.getByRole('link', { name: '＋ New entry' }).click();
+  await page.getByRole('link', { name: 'New entry' }).click();
   await expect(page.getByRole('heading', { name: 'New entry' })).toBeVisible();
   // No project/pillar line until a place is chosen.
   await expect(page.locator('#f-place-summary')).toBeHidden();
@@ -76,13 +72,13 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   await expect(page.locator('#f-place-summary')).toHaveText('Education · Test School Literacy');
   await expect(page.locator('#f-pillar')).toHaveText('Education');
   await expect(page.locator('#f-project')).toHaveText('Test School Literacy');
-  await expect(page.locator('#f-location')).toContainText('Location ±12 m');
+  await expect(page.locator('#f-location')).toContainText('Your location saved (±12 m)');
   await page.getByLabel('Note', { exact: true }).fill('Reading circle with year 3.');
   await page.locator('input[type=file][capture]').setInputFiles(path.join(FIX, 'photo-4mb.jpg'));
   await page.getByLabel('Photo 1 caption').fill('Children reading under the tree');
   await page.getByRole('group', { name: 'Are there people in this photo?' }).getByLabel('No').check();
   await page.getByRole('button', { name: 'Save on this phone' }).click();
-  await expect(page.getByRole('heading', { name: '✓ Saved on this phone' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Saved on this phone' })).toBeVisible();
 
   // ---------- 3b. "Add another here": people served ----------
   await page.getByRole('button', { name: 'Add another here' }).click();
@@ -90,14 +86,14 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   await page.locator('#f-type').getByText('People served', { exact: true }).click();
   await page.getByLabel('Total people served (required)').fill('34');
   await page.getByRole('button', { name: 'Save on this phone' }).click();
-  await expect(page.getByRole('heading', { name: '✓ Saved on this phone' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Saved on this phone' })).toBeVisible();
   await page.getByRole('link', { name: 'Done' }).click();
 
   // ---------- 3c. business numbers + photo WITH a person (consent) ----------
-  await page.getByRole('link', { name: '＋ New entry' }).click();
+  await page.getByRole('link', { name: 'New entry' }).click();
   await page.locator('#f-type').getByText('Business numbers', { exact: true }).click();
   // The search box narrows the one list; picking the business fills in its project.
-  await page.getByLabel('Find a place').fill('bak');
+  await page.getByLabel('Search projects and businesses').fill('bak');
   await page.getByLabel('Project or business').selectOption({ label: 'Test Bakery (Test Market Vendors)' });
   await expect(page.locator('#f-project')).toHaveText('Test Bakery · Test Market Vendors');
   await expect(page.locator('#f-pillar')).toHaveText('Job Creation');
@@ -116,17 +112,17 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   await dialog.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByText('With consent: Mere Tagini')).toBeVisible();
   await page.getByRole('button', { name: 'Save on this phone' }).click();
-  await expect(page.getByRole('heading', { name: '✓ Saved on this phone' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Saved on this phone' })).toBeVisible();
   await page.getByRole('link', { name: 'Done' }).click();
 
   // ---------- 3d. story ----------
-  await page.getByRole('link', { name: '＋ New entry' }).click();
+  await page.getByRole('link', { name: 'New entry' }).click();
   await page.locator('#f-type').getByText('Story', { exact: true }).click();
   await page.getByLabel('Project or business').selectOption({ label: 'Test School Literacy' });
   await page.getByLabel('Story title').fill('A new reading corner');
   await page.getByLabel('The story', { exact: true }).fill('The school built shelves from old pallets.');
   await page.getByRole('button', { name: 'Save on this phone' }).click();
-  await expect(page.getByRole('heading', { name: '✓ Saved on this phone' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Saved on this phone' })).toBeVisible();
   await page.getByRole('link', { name: 'Done' }).click();
 
   await expect(page.locator('#sync-banner-text')).toHaveText('4 entries and 2 photos waiting · No signal');
@@ -135,9 +131,9 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Hello, Test Field Agent' })).toBeVisible();
   // Offline, the shared /css/ files can only come from the SW precache.
-  await expect(page.getByRole('button', { name: 'Unlock' })).toHaveCSS('background-color', 'rgb(33, 91, 51)');
-  await page.getByLabel('PIN', { exact: true }).fill('2580');
-  await page.getByRole('button', { name: 'Unlock' }).click();
+  await expect(page.getByRole('button', { name: 'Enter', exact: true })).toHaveCSS('background-color', 'rgb(33, 91, 51)');
+  await page.getByLabel('Enter your PIN to open the app.').fill('2580');
+  await page.getByRole('button', { name: 'Enter', exact: true }).click();
 
   // ---------- 5. everything is still there ----------
   await expect(page.locator('.entry-list li')).toHaveCount(4);

@@ -63,10 +63,9 @@ export async function deviceId() {
   return id;
 }
 
-// Per-phone settings (plan §3.1): Wi-Fi-only photos (off by default, #11)
-// and playbook language (English by default, #4).
+// Per-phone settings (plan §3.1): Wi-Fi-only photos (off by default, #11).
 export async function getSettings() {
-  return { wifi_only_photos: false, playbook_lang: 'en', ...(await getMeta('settings', {})) };
+  return { wifi_only_photos: false, ...(await getMeta('settings', {})) };
 }
 export async function saveSettings(patch) {
   await setMeta('settings', { ...(await getSettings()), ...patch });

@@ -21,12 +21,12 @@ const NAV_VIEW = path.join(__dirname, '..', 'views', 'admin', 'navigation.ejs');
 // under test), from the routes' own checks.
 const EXPECTED = {
   admin: ['/admin', '/admin/okrs', '/admin/review', '/admin/conflicts', '/admin/field-devices', '/admin/playbook',
-    '/admin/inquiries', '/admin/projects', '/admin/newsletters', '/admin/content', '/admin/staff', '/admin/audit'],
+    '/admin/inquiries', '/admin/projects', '/admin/newsletters', '/admin/newsletters/subscribers', '/admin/content', '/admin/staff', '/admin/audit'],
   editor: ['/admin', '/admin/okrs', '/admin/review', '/admin/conflicts', '/admin/field-devices', '/admin/playbook',
-    '/admin/inquiries', '/admin/projects', '/admin/newsletters', '/admin/content'],
+    '/admin/inquiries', '/admin/projects', '/admin/newsletters', '/admin/newsletters/subscribers', '/admin/content'],
   // Read pages only.
   viewer: ['/admin', '/admin/okrs', '/admin/review', '/admin/conflicts',
-    '/admin/inquiries', '/admin/projects', '/admin/newsletters', '/admin/content'],
+    '/admin/inquiries', '/admin/projects', '/admin/newsletters', '/admin/newsletters/subscribers', '/admin/content'],
 };
 const groupsOf = (opts) => buildNav(opts).filter((i) => i.type === 'group').map((i) => i.label);
 
@@ -40,7 +40,17 @@ describe('buildNav: who sees what', () => {
   it('top level is Overview, Goals, Field, Supporters, Newsletter, Site, Settings (admin)', () => {
     expect(buildNav({ role: 'admin' }).map((i) => i.label))
       .toEqual(['Overview', 'Goals', 'Field', 'Supporters', 'Newsletter', 'Site', 'Settings']);
-    expect(buildNav({ role: 'admin' }).find((i) => i.label === 'Newsletter').type).toBe('link');
+    // Newsletter is a group since #73 added Subscribers; every role that
+    // reads issues also reads subscribers (the route's canRead).
+    for (const role of ['admin', 'editor', 'viewer']) {
+      const nl = buildNav({ role }).find((i) => i.label === 'Newsletter');
+      expect(nl.type).toBe('group');
+      expect(nl.links.map((l) => [l.label, l.href])).toEqual([
+        ['Newsletter issues', '/admin/newsletters'], ['Subscribers', '/admin/newsletters/subscribers']]);
+    }
+    const onSubs = buildNav({ role: 'viewer', activePage: 'newsletter-subscribers' }).find((i) => i.label === 'Newsletter');
+    expect(onSubs.current).toBe(true);
+    expect(onSubs.links.find((l) => l.current).label).toBe('Subscribers');
   });
 
   it('Settings is admin-only, and a group with no visible links is not drawn', () => {
@@ -86,7 +96,7 @@ describe('navigation.ejs draws buildNav', () => {
 
   it('groups are native <details>; aria-current on the child; the group summary gets is-current', async () => {
     const html = await render('admin');
-    expect(html.match(/<details class="admin-nav-group"/g)).toHaveLength(4);
+    expect(html.match(/<details class="admin-nav-group"/g)).toHaveLength(5); // Field, Supporters, Newsletter, Site, Settings
     expect(html).toMatch(/href="\/admin\/inquiries" aria-current="page"/);
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
     expect(html).toMatch(/<summary class="admin-nav-summary is-current">Supporters<span class="srca-visually-hidden"> \(current section\)<\/span>/);

@@ -107,7 +107,7 @@ Docs:
    - `SESSION_SECRET=` any long random string
    - `FIELD_STUB_PASSWORD=` a made-up password (see below)
 3. `npm install`, then `npm run db:init` against the **local** database only, then `npm run dev` and open http://localhost:8080/field/.
-4. Sign in on the phone screen with any field user's email and the stub password. Leave the code empty for a field agent without an authenticator; staff accounts (admin, editor) use code `000000`.
+4. Sign in on the phone screen with any field user's email and the stub password. If the app asks for an authenticator code, enter `000000`.
 5. Tests: `npx vitest run` (unit and API, about 10 s) and `npx playwright test` (browser, about 20 s). Both use the test database, which they rebuild, and start and stop their own server.
 
 ### Settings for the field app

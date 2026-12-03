@@ -13,38 +13,62 @@ import { onWifi } from './sync-engine.js';
 export function signInScreen({ onSignedIn, message = null }) {
   const email = h('input', { type: 'email', autocomplete: 'username', inputmode: 'email', required: true });
   const password = h('input', { type: 'password', autocomplete: 'current-password', required: true });
-  // one-time-code lets Android offer the code from an authenticator app.
-  // Optional: only agents who set up an authenticator need it (admin,
-  // editor and viewer accounts always do; the server decides).
-  const code = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, pattern: '\\d{6}' });
+  let code;
+  const heading = h('h1', {}, 'Sign in');
+  const hint = h('p', {}, 'You need signal to sign in the first time. After that, the app works with no signal.');
   const status = h('p', { class: 'srca-error', id: 'signin-error', role: 'alert' });
   const submit = h('button', { type: 'submit', class: 'srca-button big' }, 'Sign in');
+  const back = h('button', {
+    type: 'button',
+    class: 'srca-button srca-button--secondary field-sign-in-back',
+    onclick: () => {
+      password.value = '';
+      signInScreen({ onSignedIn, message });
+    },
+  }, 'Back to sign in');
 
   const form = h('form', {
     novalidate: true,
     onsubmit: async (e) => {
       e.preventDefault();
+      if (submit.disabled) return;
       status.textContent = '';
       const errors = {};
-      if (!email.value.trim()) errors['s-email'] = 'Enter your email.';
-      if (!password.value) errors['s-password'] = 'Enter your password.';
-      if (code.value.trim() && !/^\d{6}$/.test(code.value.trim())) errors['s-code'] = 'The code is 6 digits. Leave it empty if you haven’t set up an authenticator.';
+      if (code) {
+        if (!/^\d{6}$/.test(code.value.trim())) errors['s-code'] = 'Enter the 6-digit code from your authenticator app.';
+      } else {
+        if (!email.value.trim()) errors['s-email'] = 'Enter your email.';
+        if (!password.value) errors['s-password'] = 'Enter your password.';
+      }
       if (!showErrors(form, errors)) return;
       if (!navigator.onLine) {
-        status.textContent = 'Signing in needs signal the first time. After that, the app works offline.';
+        status.textContent = 'You need signal to sign in.';
         return;
       }
       submit.disabled = true;
+      back.disabled = true;
       try {
         const res = await api('/login', {
           method: 'POST',
           body: {
-            email: email.value.trim(), password: password.value, code: code.value.trim(),
+            email: email.value.trim(), password: password.value,
+            ...(code ? { code: code.value.trim() } : { prompt_for_code: true }),
             device_id: await store.deviceId(),
             // Shown on Heidi's field-staff page to tell phones apart.
             device_label: (navigator.userAgentData?.platform || navigator.platform || 'Phone').slice(0, 60),
           },
         });
+        if (res.code_required) {
+          heading.textContent = 'Verify sign in';
+          hint.hidden = true;
+          submit.textContent = 'Verify and sign in';
+          code = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, required: true });
+          form.replaceChildren(
+            field({ id: 's-code', label: 'Authenticator code', hint: 'Enter the 6-digit code from your authenticator app.', input: code }),
+            status, submit, back);
+          code.focus();
+          return;
+        }
         const old = await store.getUser(res.user.user_id);
         // Keep the old record (other fields), replace the token. The PIN is
         // set fresh after every sign-in.
@@ -52,26 +76,37 @@ export function signInScreen({ onSignedIn, message = null }) {
         await store.putUser(user);
         await store.setCurrentUserId(user.user_id);
         password.value = '';
+        if (code) code.value = '';
         onSignedIn(user);
       } catch (err) {
-        status.textContent = err.message;
+        if (err.code === 'bad_credentials') {
+          if (code) {
+            code.value = '';
+            showErrors(form, { 's-code': 'That code was not accepted. Try the latest code from your authenticator app.' });
+          } else {
+            status.textContent = 'Email or password is incorrect.';
+          }
+        } else {
+          status.textContent = err.message;
+        }
+      } finally {
         submit.disabled = false;
+        back.disabled = false;
       }
     },
   },
   field({ id: 's-email', label: 'Email', input: email }),
   field({ id: 's-password', label: 'Password', input: password }),
-  field({ id: 's-code', label: 'Authenticator code (only if you set one up)', hint: '6 digits from your authenticator app. Leave empty if you don’t use one.', input: code }),
   status,
   submit);
 
-  render(
-    h('h1', {}, 'Sign in'),
+  render(h('div', { class: 'field-sign-in-page' },
+    heading,
     message ? h('div', { class: 'banner alert', role: 'alert' }, h('p', {}, message)) : null,
-    h('p', {}, 'You need signal to sign in the first time. After that, the app works with no signal.'),
+    hint,
     form,
     // Cached by the service worker so it opens offline (plan §4).
-    h('p', {}, h('a', { href: '/privacy' }, 'Privacy policy')));
+    h('p', {}, h('a', { href: '/privacy' }, 'Privacy policy'))));
 }
 
 export function setPinScreen({ user, onDone }) {
@@ -95,7 +130,9 @@ export function setPinScreen({ user, onDone }) {
   field({ id: 'p-pin', label: 'Choose a 4-number PIN', hint: 'You’ll use it to open the app, even with no signal. It never leaves this phone.', input: pin }),
   field({ id: 'p-again', label: 'Type the PIN again', input: again }),
   h('button', { type: 'submit', class: 'srca-button big' }, 'Set PIN'));
-  render(h('h1', {}, `Welcome, ${user.full_name}`), form);
+  render(h('div', { class: 'field-pin-setup' },
+    h('h1', {}, `Welcome, ${user.full_name}`),
+    form));
 }
 
 // ---------------------------------------------------------------------------
@@ -103,6 +140,11 @@ export function setPinScreen({ user, onDone }) {
 // ---------------------------------------------------------------------------
 export function showLock({ user, onUnlock, onSignedOut, onSwitch }) {
   const lockEl = document.getElementById('lock');
+  const lockedContent = document.querySelectorAll('.skip-link, .topbar, #main');
+  function setLocked(locked) {
+    lockEl.hidden = !locked;
+    lockedContent.forEach((element) => { element.inert = locked; });
+  }
   const pin = h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off', maxlength: 4, class: 'pin-input' });
   const form = h('form', {
     novalidate: true,
@@ -113,9 +155,8 @@ export function showLock({ user, onUnlock, onSignedOut, onSwitch }) {
       if (ok) {
         user.pin_fails = 0;
         await store.putUser(user);
-        lockEl.hidden = true;
+        setLocked(false);
         lockEl.replaceChildren();
-        document.getElementById('main').inert = false;
         onUnlock(user);
         return;
       }
@@ -126,8 +167,7 @@ export function showLock({ user, onUnlock, onSignedOut, onSwitch }) {
         // signs in again (plan §3.2).
         Object.assign(user, { token: null, pin_hash: null, pin_salt: null, pin_fails: 0 });
         await store.putUser(user);
-        lockEl.hidden = true;
-        document.getElementById('main').inert = false;
+        setLocked(false);
         onSignedOut('Too many wrong PINs, so you were signed out. Your saved entries are still on this phone. Sign in again to continue.');
         return;
       }
@@ -135,17 +175,23 @@ export function showLock({ user, onUnlock, onSignedOut, onSwitch }) {
       showErrors(form, { 'u-pin': `Wrong PIN. ${MAX_PIN_FAILS - user.pin_fails} tries left before you are signed out.` });
     },
   },
-  field({ id: 'u-pin', label: 'PIN', input: pin }),
-  h('button', { type: 'submit', class: 'srca-button big' }, 'Unlock'));
+  field({ id: 'u-pin', label: 'Enter your PIN to open the app.', input: pin }),
+  h('div', { class: 'lock-actions' },
+    h('button', { type: 'submit', class: 'srca-button' }, 'Enter'),
+    h('button', {
+      type: 'button',
+      class: 'srca-button srca-button--secondary',
+      onclick: () => {
+        setLocked(false);
+        onSwitch();
+      },
+    }, 'Not you? Switch user')));
 
-  lockEl.replaceChildren(
+  lockEl.replaceChildren(h('div', { class: 'lock-panel' },
     h('h1', { id: 'lock-title', tabindex: '-1' }, `Hello, ${user.full_name}`),
-    h('p', {}, 'Enter your PIN to open the app.'),
-    form,
-    h('button', { type: 'button', class: 'link srca-link', onclick: () => { lockEl.hidden = true; document.getElementById('main').inert = false; onSwitch(); } }, 'Not you? Switch user'));
-  // inert: the form underneath can't be tabbed into or read while locked.
-  document.getElementById('main').inert = true;
-  lockEl.hidden = false;
+    form));
+  // Keep the app and its navigation out of the tab order while it is locked.
+  setLocked(true);
   pin.focus();
 }
 
@@ -163,13 +209,13 @@ export async function switchUserScreen({ onPick, onNewSignIn }) {
 // Home
 // ---------------------------------------------------------------------------
 export const STATUS = {
-  local: { cls: 'local', icon: '📱', text: 'On this phone' },
-  sent: { cls: 'sent', icon: '↑', text: 'Sent' },
-  approved: { cls: 'approved', icon: '✓', text: 'Approved, now on the map' },
-  rejected: { cls: 'rejected', icon: '!', text: 'Needs fixing' },
-  conflict: { cls: 'conflict', icon: '⚖', text: 'Reviewer is checking a conflict' },
+  local: { cls: 'local', text: 'On this phone' },
+  sent: { cls: 'sent', text: 'Sent' },
+  approved: { cls: 'approved', text: 'Approved, now on the map' },
+  rejected: { cls: 'rejected', text: 'Needs fixing' },
+  conflict: { cls: 'conflict', text: 'Reviewer is checking a conflict' },
   // The server refused it (e.g. a place that was deleted): fix and save again.
-  invalid: { cls: 'rejected', icon: '!', text: 'Not accepted, needs fixing' },
+  invalid: { cls: 'rejected', text: 'Not accepted, needs fixing' },
 };
 export function statusOf(e) {
   if (e.sync_state === 'conflict') return STATUS.conflict;
@@ -179,8 +225,7 @@ export function statusOf(e) {
   if (e.sync_state === 'local') return STATUS.local;
   return STATUS.sent;
 }
-// Text + icon, never colour alone (plan §4).
-const pill = (st) => h('span', { class: `srca-badge pill ${st.cls}` }, h('span', { 'aria-hidden': 'true' }, `${st.icon} `), st.text);
+const pill = (st) => h('span', { class: `srca-badge pill ${st.cls}` }, st.text);
 
 export async function bannerText(user, { syncing = false, lastError = null } = {}) {
   const { entriesWaiting, photosWaiting, needsAttention } = await store.queueCounts(user.user_id);
@@ -200,7 +245,7 @@ export async function bannerText(user, { syncing = false, lastError = null } = {
     const where = !navigator.onLine ? ' · No signal' : lastError ? ' · Will try again soon' : '';
     return { cls: 'warn', text: `${parts.join(' and ')} waiting${where}` };
   }
-  return { cls: '', text: 'All synced ✓' };
+  return { cls: '', text: 'All synced' };
 }
 
 export async function homeScreen({ user, onSyncNow, syncState }) {
@@ -215,21 +260,26 @@ export async function homeScreen({ user, onSyncNow, syncState }) {
     h('p', { role: 'status', id: 'sync-banner-text' }, banner.text),
     h('button', { type: 'button', class: 'srca-button srca-button--secondary', onclick: onSyncNow, disabled: syncState?.syncing }, 'Sync now'));
 
-  render(
-    h('h1', {}, `Hello, ${user.full_name.split(' ')[0]}`),
-    h('p', {}, "An entry is one record from your work: a visit, people served, a business's monthly numbers, or a story, with photos if you take them."),
-    bannerEl,
-    h('a', { class: 'srca-button big', href: '#/new' }, '＋ New entry'),
-    h('h2', {}, 'Recent entries'),
-    entries.length
-      ? h('ul', { class: 'entry-list' }, entries.slice(0, 50).map((e) => h('li', {},
-          h('a', { href: `#/entry/${e.entry_id}` },
-            h('span', {},
-              h('strong', {}, ENTRY_TYPES[e.entry_type]), h('br'),
-              h('span', { class: 'meta' }, `${placeName(e)} · ${formatDate(e.entry_date)}`),
-              e.server_status?.status === 'rejected' && e.server_status.note ? [h('br'), h('span', { class: 'meta' }, `Reviewer: ${e.server_status.note}`)] : null),
-            pill(statusOf(e))))))
-      : h('p', {}, 'No entries yet. Tap “New entry” to record your first one.'));
+  const recentEntries = entries.length
+    ? h('ul', { class: 'entry-list' }, entries.slice(0, 50).map((e) => h('li', {},
+        h('a', { href: `#/entry/${e.entry_id}` },
+          h('span', {},
+            h('strong', {}, ENTRY_TYPES[e.entry_type]), h('br'),
+            h('span', { class: 'meta' }, `${placeName(e)} · ${formatDate(e.entry_date)}`),
+            e.server_status?.status === 'rejected' && e.server_status.note ? [h('br'), h('span', { class: 'meta' }, `Reviewer: ${e.server_status.note}`)] : null),
+          pill(statusOf(e))))))
+    : h('p', {}, 'No entries yet. Choose “New entry” to record your first one.');
+
+  render(h('div', { class: 'field-home' },
+    h('div', { class: 'field-home-heading' },
+      h('h1', {}, `Hello, ${user.full_name.split(' ')[0]}`),
+      h('p', {}, "An entry is one record from your work: a visit, people served, a business's monthly numbers, or a story, with photos if you take them.")),
+    h('div', { class: 'field-home-actions' },
+      bannerEl,
+      h('a', { class: 'srca-button big', href: '#/new' }, 'New entry')),
+    h('section', { class: 'field-home-recent', 'aria-labelledby': 'recent-entries-title' },
+      h('h2', { id: 'recent-entries-title' }, 'Recent entries'),
+      recentEntries)));
 }
 
 // Re-draw only the banner (called on sync status changes and online/offline)
@@ -331,11 +381,6 @@ export async function meScreen({ user, onSwitch, onSignOut }) {
     type: 'checkbox', checked: settings.wifi_only_photos,
     onchange: async (e) => { await store.saveSettings({ wifi_only_photos: e.target.checked }); announce(e.target.checked ? 'Photos will wait for Wi-Fi.' : 'Photos will upload on any connection.'); },
   });
-  const lang = h('select', {
-    onchange: async (e) => { await store.saveSettings({ playbook_lang: e.target.value }); announce('Playbook language saved.'); },
-  }, h('option', { value: 'en' }, 'English'), h('option', { value: 'pis' }, 'Pijin'));
-  lang.value = settings.playbook_lang;
-
   // Recommend an authenticator once, here only, until the agent dismisses it.
   // mfa_enabled comes from sign-in; older saved users without it get no note.
   const noteKey = `mfa_note_dismissed:${user.user_id}`;
@@ -362,7 +407,6 @@ export async function meScreen({ user, onSwitch, onSignOut }) {
     h('h2', {}, 'Settings'),
     h('label', { class: 'choice' }, wifi, 'Upload photos on Wi-Fi only'),
     h('p', { class: 'srca-help' }, 'Entries still send on mobile data. Photos wait until Wi-Fi.'),
-    field({ id: 'me-lang', label: 'Playbook language', input: lang }),
     h('div', { class: 'stack' },
       h('button', { type: 'button', class: 'srca-button srca-button--secondary big', onclick: onSwitch }, 'Switch user'),
       h('button', {

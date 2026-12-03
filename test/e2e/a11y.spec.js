@@ -68,11 +68,11 @@ test.describe('field screens (360x740 phone)', () => {
     await page.getByLabel('Choose a 4-number PIN').fill('2580');
     await page.getByLabel('Type the PIN again').fill('2580');
     await page.getByRole('button', { name: 'Set PIN' }).click();
-    await expect(page.locator('#sync-banner-text')).toHaveText('All synced ✓');
+    await expect(page.locator('#sync-banner-text')).toHaveText('All synced');
     await check('home');
 
     await page.locator('#tabs a[data-tab=new]').click();
-    await expect(page.locator('#f-location')).toContainText('Location');
+    await expect(page.locator('#f-location')).toContainText('Your location saved');
     await check('new entry');
 
     await page.locator('#tabs a[data-tab=coach]').click();
@@ -90,15 +90,15 @@ test.describe('field screens (360x740 phone)', () => {
     await page.getByLabel('Project or business').selectOption({ label: 'Test School Literacy' });
     await page.getByLabel('Note', { exact: true }).fill('A11y scan entry');
     await page.getByRole('button', { name: 'Save on this phone' }).click();
-    await expect(page.getByRole('heading', { name: '✓ Saved on this phone' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Saved on this phone' })).toBeVisible();
     await page.locator('#tabs a[data-tab=home]').click();
-    await expect(page.locator('#sync-banner-text')).not.toHaveText('All synced ✓');
+    await expect(page.locator('#sync-banner-text')).not.toHaveText('All synced');
     await check('sync status');
     await context.setOffline(false);
 
     // PIN: reopening the app asks for the PIN.
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Unlock' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Enter', exact: true })).toBeVisible();
     await check('PIN unlock');
 
     expect(ours).toEqual([]);
@@ -122,17 +122,13 @@ test.describe('field screens (360x740 phone)', () => {
       await page.getByLabel('Choose a 4-number PIN').fill('3690');
       await page.getByLabel('Type the PIN again').fill('3690');
       await page.getByRole('button', { name: 'Set PIN' }).click();
-      await expect(page.locator('#sync-banner-text')).toHaveText('All synced ✓');
+      await expect(page.locator('#sync-banner-text')).toHaveText('All synced');
       await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
 
       await context.setOffline(true);
       await page.locator('#tabs a[data-tab=coach]').click();
       await expect(page.getByText(/^No signal\. All \d+ cards work offline\.$/)).toBeVisible();
       await check('Coach home, no signal');
-      await page.getByRole('button', { name: 'Pijin' }).click();
-      await expect(page.locator('#coach-playbook .coach-draft').first()).toBeVisible();
-      await check('Coach home, Pijin');
-      await page.getByRole('button', { name: 'English' }).click();
 
       await page.getByRole('link', { name: 'Start the questions' }).click();
       await expect(page.getByText('Question 1 of 5')).toBeVisible();

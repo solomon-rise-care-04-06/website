@@ -10,9 +10,8 @@ Load `/css/tokens.css` before `/css/components.css`. The public site and admin
 may also load `/css/fonts.css`; the field app should omit fonts.css and use its
 system font stack. The font files are self-hosted in `public/fonts/`, with the
 Nunito Sans license. Apply the component classes where needed. Text fields,
-text areas, and dropdowns receive the shared focus styling when the CSS is
-loaded. The focused field uses a pale blue fill and a navy underline inside
-the control.
+text areas, and dropdowns use a navy underline when focused. The underline
+stays inside the control, and the field keeps its resting background.
 
 The requested names `--hunter`, `--navy`, `--cream`, `--white`, `--sage`,
 `--jasmine`, `--blue`, `--space-1` through `--space-6`, `--radius`, and

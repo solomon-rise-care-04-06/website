@@ -73,8 +73,9 @@ test('choose a cover, edit a draft, add a source, publish to /news, then hide it
   // ---------- New draft, from the link in the staff navigation ----------
   // The staff navigation still fits on one row at 1280 px (#32), checked as
   // an Admin, who sees the most: since the grouped nav (Dec 2026) that is 7
-  // top-level items (Overview, Goals, Newsletter and the Field, Supporters,
-  // Site and Settings menus), with Newsletter still a link of its own.
+  // top-level items (Overview, Goals and the Field, Supporters, Newsletter,
+  // Site and Settings menus). Newsletter is a menu since #73 added
+  // Subscribers: Newsletter issues and Subscribers.
   const { rows: [adminUser] } = await db.query(
     `INSERT INTO app_user (email, full_name, role) VALUES ($1, 'News Admin', 'admin') RETURNING user_id`, [`news-admin-${STAMP}@example.org`]);
   const adminSession = await createStaffSession(db, { id: adminUser.user_id, role: 'admin' }, 'e2e-only-secret');
@@ -84,13 +85,14 @@ test('choose a cover, edit a draft, add a source, publish to /news, then hide it
   await adminPage.goto('/admin/newsletters');
   const navTop = adminPage.getByRole('navigation', { name: 'Staff navigation' }).locator('.admin-nav-list > li > a, .admin-nav-list > li > details > summary');
   await expect(navTop).toHaveCount(7);
-  await expect(adminPage.getByRole('navigation', { name: 'Staff navigation' }).locator('.admin-nav-list > li > a', { hasText: 'Newsletter' })).toBeVisible();
+  await expect(adminPage.getByRole('navigation', { name: 'Staff navigation' }).locator('.admin-nav-list > li > details > summary', { hasText: 'Newsletter' })).toBeVisible();
   const navTops = await navTop.evaluateAll((items) => [...new Set(items.map((a) => Math.round(a.getBoundingClientRect().top)))]);
   expect(navTops).toHaveLength(1);
   await adminContext.close();
 
   await page.goto('/admin/review');
-  await page.getByRole('navigation', { name: 'Staff navigation' }).getByRole('link', { name: 'Newsletter' }).click();
+  await page.getByRole('navigation', { name: 'Staff navigation' }).locator('summary', { hasText: 'Newsletter' }).click();
+  await page.getByRole('navigation', { name: 'Staff navigation' }).getByRole('link', { name: 'Newsletter issues' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Newsletter' })).toBeVisible();
   await page.getByLabel('Period start').fill(START);
   await page.getByLabel('Period end').fill(END);

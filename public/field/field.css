@@ -31,6 +31,7 @@
   /* Field-only sizes, built from the spacing scale. */
   --tap: calc(var(--space-6) + var(--space-4));          /* 48px: every target (plan §4; WCAG 2.5.8 needs 24) */
   --tabs-h: calc(var(--space-6) * 2);                    /* 64px bottom tab bar */
+  --focus-ring: none;
   /* Ash's functional tokens (tokens.css) for borders and errors; only the
      dialog backdrop is mixed here, from navy, so no new hex value appears. */
   --backdrop: color-mix(in srgb, var(--navy) 60%, transparent);
@@ -58,7 +59,6 @@ main {
   margin: 0 auto;
   padding: var(--space-4) var(--space-4) calc(var(--tabs-h) + var(--space-6));
 }
-main:focus { outline: none; }
 
 /* Headings: the site's light heading weight. Hunter on cream is 7.6:1. */
 h1, h2, h3 { font-family: inherit; font-weight: var(--font-weight-heading); color: var(--hunter); line-height: var(--leading-heading); margin: var(--space-5) 0 var(--space-2); }
@@ -69,11 +69,42 @@ h3 { font-size: 1.0625rem; }
 a { color: var(--hunter); }
 p { margin: var(--space-2) 0; }
 
-/* Focus: always visible and never colour-only (2.4.7). The offset leaves a
-   cream gap, so the ring shows even around a navy (focused) button. */
-:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-offset);
+/* A cached split-layout script may load alongside this stylesheet during an update. */
+.field-sign-in-intro { display: none; }
+#main:has(> :is(.field-sign-in-page, .field-sign-in)) {
+  max-width: 56rem;
+  padding-block-end: var(--space-6);
+}
+.field-sign-in-back { margin-block-start: var(--space-3); inline-size: 100%; }
+
+@media (min-width: 56rem) {
+  :root {
+    --desktop-header-height: 6rem;
+    --desktop-page-height: calc(100dvh - var(--desktop-header-height));
+    --desktop-page-padding: clamp(var(--space-6), 6vh, var(--space-8));
+    --site-max-width: 89rem;
+    --site-gutter: clamp(1.3rem, 5vw, 5.25rem);
+    --desktop-page-width: min(var(--site-max-width), calc(100% - 2 * var(--site-gutter)));
+    --desktop-auth-width: calc(100% - 2 * clamp(var(--space-4), 1.75vw, var(--space-6)));
+  }
+
+  body:has(> #main > :is(.field-sign-in-page, .field-sign-in, .field-pin-setup)) .topbar,
+  #main:has(> :is(.field-sign-in-page, .field-sign-in, .field-pin-setup)) {
+    inline-size: var(--desktop-auth-width);
+  }
+
+  #main:has(> :is(.field-sign-in-page, .field-sign-in, .field-pin-setup)) {
+    max-width: none;
+    min-block-size: var(--desktop-page-height);
+    padding: var(--desktop-page-padding) 0 var(--space-6);
+  }
+
+  :is(.field-sign-in-page, .field-sign-in, .field-pin-setup, .lock-panel) h1 {
+    margin-block-start: 0;
+    font-size: var(--text-h2);
+    font-weight: var(--font-weight-heading);
+    overflow-wrap: break-word;
+  }
 }
 
 .skip-link { position: absolute; left: -999px; top: 0; }
@@ -90,7 +121,7 @@ p { margin: var(--space-2) 0; }
 .brand {
   display: inline-flex; align-items: center; gap: var(--space-2);
   min-inline-size: 0; color: var(--navy);
-  font-size: 1.125rem; font-weight: var(--font-weight-heading); line-height: 1;
+  font-size: 1.125rem; font-weight: var(--font-weight-heading); line-height: 1; text-decoration: none;
 }
 .brand img { display: block; inline-size: var(--space-7); block-size: auto; flex: none; }
 /* The sage divider line between the symbol and the name, as on the site. */
@@ -112,7 +143,9 @@ p { margin: var(--space-2) 0; }
   border-radius: var(--radius); font-weight: var(--font-weight-body);
   text-transform: uppercase; letter-spacing: 0.1em;
 }
-.srca-button:focus-visible:not(:disabled) { background: var(--navy); color: var(--white); box-shadow: none; }
+.srca-button:is(:active, :focus-visible, [aria-pressed="true"]):not(:disabled):not([aria-disabled="true"]) {
+  background: var(--navy); color: var(--white); box-shadow: none;
+}
 a.srca-button { text-decoration: none; }
 /* Text-style button (e.g. "Remove photo 1"): looks like a link, still 48px tall. */
 button.link {
@@ -125,18 +158,25 @@ button.link {
 
 /* Forms: navy labels kept heavier for outdoor glare (the woff2 stops at
    350, so the browser emboldens it), small help text, 48px controls (Ash's
-   are 44px) with the field radius, and errors that also carry an icon so
-   they never rely on colour alone. */
+   are 44px) with the field radius, and written errors next to the field. */
 .srca-field { margin-block: var(--space-4); gap: var(--space-1); }
 .srca-label, legend { display: block; color: var(--navy); font-weight: 600; }
 .srca-help { display: block; font-size: var(--text-small); }
 .srca-control { min-block-size: var(--tap); border: 2px solid var(--border-control); border-radius: var(--radius-field); }
 .srca-control[aria-invalid=true] { border-width: 3px; }
+@media (width < 56rem) {
+  /* Grid stretching avoids the extra width iOS Safari can add to a
+     full-width date or month input with padding. */
+  input.srca-control:is([type="date"], [type="month"]) {
+    inline-size: auto;
+    min-inline-size: 0;
+    justify-self: stretch;
+  }
+}
 fieldset { border: 2px solid var(--border-control); border-radius: var(--radius); padding: var(--space-3) var(--space-4); margin: var(--space-4) 0; }
 .choice { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap); font-weight: 400; }
 .choice input { width: var(--space-5); height: var(--space-5); margin: 0; accent-color: var(--hunter); }
 .srca-error { font-weight: 600; }
-.srca-error::before { content: "⚠ "; }
 .srca-error:empty { display: none; }
 .readonly { padding: var(--space-2) 0; font-weight: 600; margin: 0; }
 
@@ -150,9 +190,9 @@ fieldset { border: 2px solid var(--border-control); border-radius: var(--radius)
   background: var(--white); color: var(--hunter); font-weight: 600; cursor: pointer;
 }
 .types input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.types input:checked + span::before { content: "✓ "; }
-.types label:has(input:checked) { background: var(--hunter); color: var(--white); }
-.types label:has(input:focus-visible) { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.types label:is(:active, :has(input:checked)) {
+  background: var(--navy); color: var(--white); border-color: var(--navy);
+}
 
 /* ---------- entry form cards + sticky Save bar ---------- */
 /* Spacing inside cards is a step tighter than the page default, so more
@@ -167,6 +207,9 @@ fieldset { border: 2px solid var(--border-control); border-radius: var(--radius)
 .form-card .srca-field:last-child { margin-block-end: var(--space-2); }
 .filter-status:empty { display: none; }
 .filter-status { display: grid; gap: var(--space-2); justify-items: start; margin-block-end: var(--space-3); }
+/* The match count between the search box and the list: plain bold text,
+   not a hint, so it reads as the answer to what was typed. */
+.filter-status-text { margin: 0; font-weight: 600; }
 /* Save: a normal full-width button at the end of the form, not sticky. */
 .save-row { margin-block-start: var(--space-4); }
 .save-row .big { min-block-size: var(--tap); font-size: var(--text-button); }
@@ -190,9 +233,7 @@ fieldset { border: 2px solid var(--border-control); border-radius: var(--radius)
 }
 .entry-list a:hover { border-color: var(--hunter); }
 .entry-list .meta { font-size: 0.9375rem; }
-/* Status pills: text + icon in the markup, colour is only a third cue. */
-/* Status pills: srca-badge base with Ash's status colours. Text + icon in
-   the markup; colour is only a third cue. */
+/* Status pills combine a written label with the shared status colours. */
 .pill { white-space: nowrap; font-weight: 600; border: 2px solid currentColor; }
 .pill.local { color: var(--navy); background: var(--white); }
 .pill.sent { color: var(--navy); background: var(--status-started-bg); }
@@ -242,21 +283,177 @@ dialog::backdrop { background: var(--backdrop); }
 .tabs a svg { inline-size: var(--space-5); block-size: var(--space-5); }
 /* Current tab: colour AND a bar, not colour alone. */
 .tabs a[aria-current=page] { color: var(--hunter); box-shadow: inset 0 var(--space-1) 0 var(--hunter); }
-.tabs a:focus-visible { outline-offset: calc(var(--space-1) * -1); }
+
+@media (min-width: 56rem) {
+  .topbar,
+  body:has(.topbar .tabs:not([hidden])) #main {
+    inline-size: var(--desktop-page-width);
+  }
+  .topbar {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: var(--space-4) var(--space-6);
+    min-block-size: var(--desktop-header-height);
+    margin-inline: auto;
+    padding: 0;
+  }
+  .topbar .brand {
+    gap: 0.6rem;
+    font-size: 1.65rem;
+    font-weight: var(--font-weight-logo);
+  }
+  .topbar .brand img { inline-size: 3.15rem; }
+  .topbar .brand span { padding-inline-start: 0.8rem; }
+  .topbar .net {
+    grid-column: 3;
+    justify-self: end;
+  }
+  .topbar .tabs {
+    --nav-gap: clamp(0.8rem, 2vw, 1.8rem);
+    position: static;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--nav-gap);
+    height: auto;
+    background: transparent;
+    border: 0;
+  }
+  .topbar .tabs a {
+    position: relative;
+    flex-direction: row;
+    gap: var(--space-2);
+    min-block-size: var(--control-height);
+    padding-block-start: 0.15rem;
+    border-block-end: 2px solid transparent;
+    color: var(--hunter);
+    font-size: var(--text-button);
+    font-weight: var(--font-weight-body);
+    white-space: nowrap;
+  }
+  .topbar .tabs a + a::before {
+    content: '';
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: calc(var(--nav-gap) / -2);
+    inline-size: 0.22rem;
+    block-size: 0.22rem;
+    transform: translate(-50%, -50%);
+    border-radius: var(--radius-pill);
+    background: var(--sage);
+    pointer-events: none;
+  }
+  .topbar .tabs a svg { display: none; }
+  .topbar .tabs a:hover { color: var(--navy); }
+  .topbar .tabs a[aria-current=page] {
+    border-block-end-color: var(--hunter);
+    box-shadow: none;
+  }
+
+  body:has(.topbar .tabs:not([hidden])) #main {
+    max-width: none;
+    min-block-size: var(--desktop-page-height);
+    padding: var(--desktop-page-padding) 0 var(--space-6);
+  }
+  body:has(.topbar .tabs:not([hidden])) #main > :not(.field-home, .field-entry-form) {
+    max-inline-size: var(--content-width);
+  }
+  body:has(.topbar .tabs:not([hidden])) #main > h1,
+  .field-home h1 {
+    margin: 0 0 var(--space-5);
+    color: var(--navy);
+    font-size: var(--text-h1);
+    font-weight: var(--font-weight-heading);
+  }
+  .field-home {
+    display: grid;
+    grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr);
+    grid-template-rows: auto 1fr;
+    min-block-size: calc(var(--desktop-page-height) - var(--desktop-page-padding) - var(--space-6));
+    gap: var(--space-6) var(--space-7);
+  }
+  .field-home-heading { grid-column: 1 / -1; }
+  .field-home h1 { margin: 0; }
+  .field-home-actions .banner { margin-block-start: 0; }
+  .field-home-recent {
+    padding: var(--space-6);
+    border-inline-start: 1px solid var(--border-subtle);
+    background: var(--white);
+  }
+  .field-home-recent h2 { margin-block-start: 0; font-size: var(--text-h3); }
+
+  .field-entry-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
+  .field-entry-form .form-card { margin: 0; padding: var(--space-5); }
+  .field-entry-form h2 { margin-block-start: 0; font-size: var(--text-h3); }
+  .field-entry-form :is(.form-card[data-for="business_metrics"], .save-row) { grid-column: 1 / -1; }
+  .field-entry-form .save-row { margin: 0; }
+  .field-entry-form .save-row .big {
+    inline-size: auto;
+    min-inline-size: min(15.5rem, 100%);
+    min-block-size: var(--button-height);
+  }
+}
 
 /* ---------- lock screen + toast ---------- */
 .lock {
   position: fixed; inset: 0; z-index: 40; overflow: auto;
   background: var(--cream); padding: var(--space-6) var(--space-4);
 }
-.lock > * { max-width: 24rem; margin-left: auto; margin-right: auto; }
-.pin-input { font-size: 2rem !important; letter-spacing: var(--space-3); text-align: center; }
+.lock-panel { max-inline-size: 30rem; margin-inline: auto; }
+.lock-panel h1 { margin-block-start: 0; font-size: 1.75rem; }
+.lock-panel .srca-field { gap: var(--space-2); }
+.lock-panel .srca-label { font-weight: inherit; }
+.lock-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--space-3);
+}
+.lock-actions .srca-button {
+  padding-inline: var(--space-3);
+  text-transform: none;
+  letter-spacing: normal;
+}
+@media (min-width: 56rem) {
+  .lock {
+    inset-block-start: var(--desktop-header-height);
+    padding: var(--desktop-page-padding) 0 var(--space-6);
+  }
+  .lock-panel {
+    inline-size: var(--desktop-page-width);
+    max-inline-size: none;
+  }
+  .lock-panel > :is(h1, form) { max-inline-size: min(52rem, 90%); }
+  .lock-panel h1 { font-size: clamp(var(--text-h2), 3vw, var(--text-h1)); }
+  .lock-panel .srca-field { gap: var(--space-3); margin-block: var(--space-5); }
+  .lock-panel :is(.srca-label, .srca-button) { font-size: var(--text-h3); }
+  .lock-panel .pin-input {
+    --pin-font-size: var(--text-h2);
+    min-block-size: calc(2 * var(--space-7));
+    padding-inline: var(--space-5);
+  }
+  .lock-panel .srca-error { font-size: var(--text-body); }
+  :is(.field-pin-setup, .lock-panel) .pin-input { text-align: start; }
+  :is(.field-pin-setup, .lock-panel) .pin-input:focus-visible {
+    background-color: var(--white);
+    box-shadow: inset 0 -2px var(--hunter);
+  }
+  .lock-actions { gap: var(--space-4); }
+  .lock-actions .srca-button { min-block-size: var(--space-8); }
+}
+.pin-input { font-size: var(--pin-font-size, 2rem) !important; letter-spacing: var(--space-3); text-align: center; }
 .toast {
   position: fixed; left: var(--space-4); right: var(--space-4); bottom: calc(var(--tabs-h) + var(--space-4)); z-index: 30;
   display: flex; gap: var(--space-3); align-items: center; justify-content: space-between;
   padding: var(--space-3) var(--space-4); border-radius: var(--radius); background: var(--navy); color: var(--white);
 }
 .toast button { background: var(--jasmine); color: var(--navy); border-color: var(--jasmine); }
+@media (min-width: 56rem) {
+  body:has(> .lock:not([hidden])) .toast { z-index: 45; }
+}
 .loading { font-size: 1.125rem; }
 .large-sage { color: var(--sage); font-size: 1.5rem; font-weight: 700; } /* large text only (3.19:1) */
 dl.kv { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-4); margin: var(--space-2) 0; }
@@ -266,6 +463,8 @@ dl.kv dd { margin: 0; }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
 
 /* ---------- coach (Phase 5) ---------- */
+.coach-intro { inline-size: min(100%, 65ch); text-wrap: pretty; }
+.coach-intro strong { white-space: nowrap; }
 .coach-card summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-height: var(--tap); cursor: pointer; font-weight: 600; }
 .coach-card-body dt { font-weight: 600; margin-top: var(--space-2); }
 .coach-card-body dd { margin: 0; }
@@ -273,7 +472,6 @@ dl.kv dd { margin: 0; }
 .coach-q-text { font-weight: 600; }
 .coach-answer { white-space: pre-line; }
 .coach-qs { display: grid; gap: var(--space-3); }
-.srca-button[aria-pressed=true] { background: var(--hunter); color: var(--white); }
 
 /* ---------- coach cards v2 ---------- */
 /* Card rows on Coach home: the entry-list row (64px tall), title first,
@@ -281,7 +479,15 @@ dl.kv dd { margin: 0; }
 .coach-card-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-weight: 600; }
 .coach-cards { margin-block-end: var(--space-4); }
 .coach-cards .meta { flex: none; white-space: nowrap; }
-.coach-back { display: inline-flex; align-items: center; min-block-size: var(--tap); font-weight: 600; }
+/* Back to Coach: a 48px target both ways, like .srca-button (the word
+   "Coach" alone was 47px wide). The inline padding gives the text room; the
+   matching negative margin keeps it lined up with the heading below. */
+.coach-back {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-block-size: var(--tap); min-inline-size: var(--tap);
+  padding-inline: var(--space-2); margin-inline-start: calc(-1 * var(--space-2));
+  font-weight: 600;
+}
 .coach-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-block-start: 0; }
 /* The four numbered steps. */
 .coach-step > h2 { display: flex; gap: var(--space-2); align-items: baseline; }
@@ -319,3 +525,12 @@ html:has(.coach-pinned) { scroll-padding-bottom: calc(var(--tabs-h) + var(--tap)
 /* Links inside a sentence ("Next card: …", "If yes, this visit uses: …")
    still get a 48px target. */
 .coach-link { display: inline-flex; align-items: center; min-block-size: var(--tap); font-weight: 600; }
+
+/* Text fields use the shared focus styles from components.css. */
+:focus { outline: none; }
+:is(a, button, summary):focus-visible,
+:is(.choice, .types label):has(input:focus-visible) {
+  text-decoration-line: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: var(--space-1);
+}

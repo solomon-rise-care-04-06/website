@@ -24,8 +24,8 @@
 -- it on the phone), because that is when the work happened, not when the
 -- phone found signal to sync.
 --
--- Numbered 007 because Frankie's schema migration is 006. The two are
--- independent: this file only reads
+-- Numbered after 006_newsletter_email.sql (Frankie's). The two are
+-- independent: 006 changes contact and email_log; this file only reads
 -- tables that exist since the first schema, so it is safe on any database
 -- with those. CREATE OR REPLACE makes a second run harmless.
 BEGIN;

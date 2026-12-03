@@ -10,13 +10,13 @@ Times on these pages are Solomon Islands (Honiara) time, because that's when the
 
 ## Finding your way around
 
-The staff menu at the top of every page has seven items. Four of them are small menus: click one (or press Enter on it) to see its pages, and press Escape to close it.
+The staff menu at the top of every page has seven items. Five of them are small menus: click one (or press Enter on it) to see its pages, and press Escape to close it.
 
 - **Overview**: the first page after you sign in. See below.
 - **Goals**: how the field team is doing against its targets. See "Goals page" below.
 - **Field**: Field review, Sync conflicts, Field phones and Playbook.
 - **Supporters**: Contact inquiries and Uni projects.
-- **Newsletter**: drafts and published updates. It's on the top row so you can see the latest wins in one click.
+- **Newsletter**: **Newsletter issues** (drafts and published updates) and **Subscribers** (who gets them by email).
 - **Site**: Site content (business profiles and page text).
 - **Settings**: Staff and Audit log. Only admins see this.
 
@@ -145,13 +145,13 @@ Only an **Admin** can do this. Each agent gets their own account; never share on
 
 1. Open **Staff and roles** (`/admin/staff`) and fill in **Create staff account**: the agent's full name, their email (in **Staff email**), **Role: Field agent**, and a temporary password of at least 12 characters (typed twice). Choose **Create account**. The agent appears in the list as **Field agent**.
 2. Give the agent their email and temporary password privately (in person or by phone, not in a group chat). An authenticator app on their phone (Google Authenticator, Microsoft Authenticator) is **recommended, not required**, for field agents. Admins, editors and viewers must always have one.
-3. **The agent signs in once at `/admin/login`, with signal.** On their phone's browser they open `/admin/login`, enter their email and the temporary password, and choose **Continue**. The page **Set up an authenticator (recommended)** shows a setup key (there's no QR code). They choose one of two things:
-   - **Set it up (recommended):** in their authenticator app they add an account named *Solomon Rise & Care*, type the key in by hand, then type the 6-digit code the app shows and choose **Confirm setup and sign in**. Help them the first time; typing a long key on a phone is fiddly.
+3. **The agent signs in once at `/admin/login`, with signal.** They enter their email and temporary password and choose **Continue**. On **Set up an authenticator (recommended)**, they can set up the app or skip for now.
+   - **Set it up:** scan the QR code in their authenticator app. If they cannot scan it, choose **QR code not working?** and use the manual setup key. Enter the 6-digit code from the app and choose **Confirm and sign in**.
    - **Skip for now:** they go straight on. They can set one up later by signing in at `/admin/login` again; the same page comes back each time until they do.
 4. They see **"You’re set up."** with a button **Open the field app**. That's all the staff site does for them: field agents can't open any admin page (trying sends them back to the sign-in page).
-5. **They sign in to the field app** (`/field`, or the button) with the **same email and password**. The field **Authenticator code (only if you set one up)**:
-   - With an authenticator: they type the **next** code it shows. The code they used for setup can't be used again, so they wait for a new one (codes change every 30 seconds). Once set up, the code is **always** needed; there's no going back to password only, except through **Reset MFA**.
-   - Without one: they leave it empty.
+5. **They sign in to the field app** (`/field`, or the button) with the **same email and password**.
+   - With an authenticator: the app asks for the **next** code after it verifies their password. They wait for a new code if they just used one for setup. Codes change every 30 seconds. Once set up, the code is **always** needed unless an admin resets MFA.
+   - Without one: the app proceeds directly to PIN setup.
    Then they choose a 4-number PIN for everyday use. Agents without an authenticator see a short note on the **Me** tab recommending one, with how to set it up. They can dismiss it; it doesn't appear anywhere else.
 
 **Who has an authenticator.** The **MFA** column on **Staff and roles** shows **On**, **Not set up**, or, for field agents, **Not set up (optional)**. Encourage agents who handle many entries to turn it on.
@@ -166,7 +166,7 @@ If the agent gets stuck (for example, they deleted the authenticator entry), an 
 
 ## 8. Making, checking and publishing a newsletter
 
-A newsletter issue is a short update for supporters, built from approved field entries. It goes on the public **News** page (`/news`) once an Admin or Editor approves it. Email sending isn't switched on yet: it turns on after SRCA's email service (Amazon SES) gets production access.
+A newsletter issue is a short update for supporters, built from approved field entries. It goes on the public **News** page (`/news`) once an Admin or Editor approves it, and at the same moment it's emailed to everyone on the subscriber list.
 
 **Viewers** can read every issue and its figures but see no buttons.
 
@@ -200,9 +200,26 @@ Save the subject and complete the publishing checklist. A draft needs a summary 
 
 Choose **Approve and publish to /news**. The issue appears on the News page at once, at `/news/<start date>-to-<end date>`, with your name and the time recorded. After that it can't be edited (so what supporters read is what was approved).
 
+Publishing also emails the issue to every subscriber. The confirmation says how many. Emails go out about one a second, so 200 subscribers take about 3 minutes. You can leave the page. The email has the same text and figures as the News page, without photos, plus a **Read it on our website** button and an **Unsubscribe** link.
+
+If the issue page says **Email sending is switched off on this server**, the emails are queued but nobody gets them until the technical contact switches sending on. Then choose **Resume sending**.
+
+**Check before you publish: a sent email can't be taken back.** Hiding the issue later stops emails that haven't gone out yet, but not ones already sent.
+
+**Email to subscribers** on a published issue shows how many were sent, are still waiting, failed, or were skipped (the person unsubscribed before their turn). If any failed, choose **Retry failed**. If emails are stuck at "waiting" (for example, the site restarted while sending), the same button says **Resume sending**. Either way, nobody gets the issue twice. If emails keep failing, tell the technical contact.
+
 **Taking it down**
 
 On a published issue, write a short **Reason** (required, only staff see it) and choose **Hide from /news**. It leaves the News page at once and its link shows "page not found". It can't be shown again from this page; ask the technical contact if you need that.
+
+**Subscribers**
+
+**Newsletter → Subscribers** (`/admin/newsletters/subscribers`) lists everyone on the list, how they joined, and who has unsubscribed. People join by ticking the newsletter box on the contact form, or with the sign-up box on the News page and at the bottom of every page.
+
+- **Add subscriber** (Admins and Editors): only add a person who asked you for the newsletter, and tick the box saying they asked. The addition is recorded with your name.
+- **Unsubscribe** removes someone at their request. It's recorded. You can't add back someone who unsubscribed: they have to sign up again themselves.
+- **Export subscribers (CSV)** (Admins only) exports the list. The download is recorded. Keep the file private and delete it when you're done.
+- Viewers can see the list but not change it.
 
 **Deleting a draft**
 

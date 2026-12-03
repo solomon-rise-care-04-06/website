@@ -254,10 +254,10 @@ test.describe('our admin pages at 768 and 1280', () => {
     await signIn(context);
     await page.goto('/admin/review');
     const nav = page.getByRole('navigation', { name: 'Staff navigation' });
-    // Grouped nav (Dec 2026): top-level links and the four group buttons are
+    // Grouped nav (Dec 2026): top-level links and the five group buttons are
     // all visible; each group's links show when it opens.
-    for (const name of ['Overview', 'Goals', 'Newsletter']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
-    const groups = { Field: ['Field review', 'Sync conflicts', 'Field phones', 'Playbook'], Supporters: ['Contact inquiries', 'Uni projects'], Site: ['Site content'], Settings: ['Staff', 'Audit log'] };
+    for (const name of ['Overview', 'Goals']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
+    const groups = { Field: ['Field review', 'Sync conflicts', 'Field phones', 'Playbook'], Supporters: ['Contact inquiries', 'Uni projects'], Newsletter: ['Newsletter issues', 'Subscribers'], Site: ['Site content'], Settings: ['Staff', 'Audit log'] };
     for (const [group, links] of Object.entries(groups)) {
       await nav.locator('summary', { hasText: group }).click();
       for (const name of links) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
