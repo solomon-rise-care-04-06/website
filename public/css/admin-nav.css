@@ -1,0 +1,97 @@
+/* Grouped staff navigation (views/admin/navigation.ejs, lib/admin-nav.js).
+   Michael, Dec 2026. Kept out of Heidi's admin.css; tokens only (Ash owns
+   tokens.css).
+
+   - Every link and menu button is at least 48px tall (--space-7 = 3rem):
+     the field team uses cheap phones and the WCAG 2.2 minimum is 24px, but
+     48px is what our admin-mobile tests already hold every page to.
+   - Wide screens (above 58rem, where Heidi's header puts the nav on its own
+     row): a group's links open in a small panel under its button.
+   - Narrower: the panel is in the page flow and the open group takes a full
+     row, so nothing is positioned past the right edge and the page never
+     scrolls sideways at 360px. */
+
+.admin-nav-list {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-nav-item-top { position: relative; min-inline-size: 0; }
+
+/* Higher specificity than admin.css's ".admin-nav a" (2.75rem tall). */
+.srca-nav .admin-nav-link,
+.srca-nav .admin-nav-summary {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--space-7);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius);
+  color: var(--hunter);
+}
+
+.admin-nav-summary {
+  gap: var(--space-2);
+  cursor: pointer;
+  list-style: none;
+  text-underline-offset: .35em;
+}
+.admin-nav-summary::-webkit-details-marker { display: none; }
+/* A small chevron that turns when the group is open (same drawing as the
+   phone Menu button in admin.css). */
+.admin-nav-summary::after {
+  content: "";
+  inline-size: var(--space-2);
+  block-size: var(--space-2);
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  transform: translateY(-25%) rotate(45deg);
+}
+.admin-nav-group[open] > .admin-nav-summary::after { transform: translateY(25%) rotate(-135deg); }
+.admin-nav-summary:hover { color: var(--navy); text-decoration: underline; }
+.admin-nav-summary:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+
+/* "You are in this section": a 3px bar under the group's button, visible with
+   the menu closed (the child link carries aria-current="page"). Colour plus
+   shape, so it doesn't rely on colour alone. */
+.srca-nav .admin-nav-summary.is-current { color: var(--navy); box-shadow: inset 0 -3px 0 var(--hunter); }
+
+.admin-nav-panel {
+  margin: 0;
+  padding: var(--space-2);
+  list-style: none;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--white);
+}
+.srca-nav .admin-nav-panel .admin-nav-link { display: flex; inline-size: 100%; white-space: nowrap; }
+
+@media (min-width: 58.01rem) {
+  .admin-nav-panel {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-start: 0;
+    z-index: 20;
+    min-inline-size: 13rem;
+    box-shadow: 0 8px 24px rgb(16 42 67 / 12%);
+  }
+}
+@media (max-width: 58rem) {
+  .admin-nav-item-top:has(> .admin-nav-group[open]) { flex-basis: 100%; }
+  .srca-nav .admin-nav-panel .admin-nav-link { white-space: normal; }
+}
+
+/* Inside the phone "Menu" on Michael's pages (views/admin/field/shell-head.ejs,
+   below 40rem): one column, every row full width, groups open in place. */
+.admin-menu-nav .admin-nav-list { flex-direction: column; align-items: stretch; gap: 0; }
+.admin-menu-nav .admin-nav-item-top { border-block-end: 1px solid var(--border-subtle); }
+.admin-menu-nav .admin-nav-item-top:last-child { border-block-end: 0; }
+.srca-nav.admin-menu-nav .admin-nav-link,
+.srca-nav.admin-menu-nav .admin-nav-summary { display: flex; inline-size: 100%; padding-inline: var(--space-2); }
+.admin-menu-nav .admin-nav-panel { border: 0; padding: 0 0 var(--space-2) var(--space-4); }
+.admin-menu-nav .admin-nav-panel a { border-block-end: 0; }

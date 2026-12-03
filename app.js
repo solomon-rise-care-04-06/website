@@ -108,8 +108,16 @@ app.use('/admin', (req, res, next) => {
   const { hasPermission } = require('./middleware/permissions');
   res.locals.navProjects = Boolean(role && hasPermission(role, 'projects:read'));
   res.locals.navContent = Boolean(role && hasPermission(role, 'content:read'));
+  // The grouped navigation (views/admin/navigation.ejs) decides every link
+  // from the role with lib/admin-nav.js, so pages don't each have to pass
+  // a flag per link.
+  res.locals.navRole = role;
+  res.locals.adminNav = require('./lib/admin-nav');
   next();
 });
+// Goals page (/admin/okrs). Its own router, next to the other admin routers,
+// so routes/admin.js (Heidi's) doesn't grow.
+app.use('/admin', require('./routes/admin-okrs'));
 app.use('/admin', require('./routes/admin-field'));
 app.use('/admin', require('./routes/admin-inquiries'));
 app.use('/admin', require('./routes/admin-projects'));

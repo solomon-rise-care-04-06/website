@@ -463,6 +463,35 @@ One transaction: a failure changes nothing. Running it twice is harmless. **Neve
 3. Check: `\di *_one_*` lists six indexes.
 4. Deploy, then open **Site content** in the staff menu.
 
+## Apply migration 006 (Goals page), the demo data and the placeholder newsletter on RDS
+
+Run this **before** deploying the version with **Goals** in the staff menu: the Goals page and the Overview's Goals strip read the new views. (If they're missing, the Overview just hides its Goals strip; the Goals page shows "Could not load".)
+
+**004 and 005 must already have run** (sections above). 006 only adds three read-only views, `v_okr_activation`, `v_okr_retention` and `v_okr_freshness`, and gives `srca_app` `SELECT` on them if the role exists. Nothing in any table changes. One transaction; running it twice is harmless. **Never run `npm run db:init` on RDS.**
+
+Steps 2 and 3 load **demo data** and make a **draft** newsletter from it, for the hand-off demo. Skip them on a database with real field data you don't want mixed with demo rows. The demo rows are easy to find: staff emails end in `@demo.srca.invalid`, entry IDs start with `de300000-`, and every note starts with "Demo".
+
+1. In `srca-rds-shell`, get the repo (`git pull`), the `postgres` password from Secrets Manager and `global-bundle.pem` (never commit it). Then run the migration as `postgres`:
+   ```bash
+   export PGPASSWORD='<postgres password>'
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
+        -v ON_ERROR_STOP=1 -f db/migrations/006_okr_views.sql
+   ```
+   It prints `BEGIN`, three `CREATE VIEW`, `DO`, `COMMIT`. Check: `SELECT * FROM v_okr_activation;` returns one row.
+2. Load the demo data, as `postgres`, in one transaction (`-1`; the file has no BEGIN/COMMIT of its own so that tests can roll it back):
+   ```bash
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
+        -v ON_ERROR_STOP=1 -1 -f db/seed/demo_okr_and_newsletter.sql
+   unset PGPASSWORD
+   ```
+   It needs db/seed.sql's data (businesses 1-3, project `gizo-shelter-repair`, an active editor) and stops with a clear message if they're missing. It adds 12 demo field staff, their visits, October 2026 numbers for the three businesses (entered 16-29 November 2026), and sets **Gizo Coconut Oil to public** (SRCA to confirm). Safe to run again: the second run adds nothing.
+3. Make the draft newsletter through the normal pipeline, with the app's database settings (the same environment the app uses on Beanstalk, or `DATABASE_URL` pointing at RDS):
+   ```bash
+   node scripts/create-demo-newsletter.js
+   ```
+   It prints `Created draft newsletter id <n>: "Three SRCA businesses: November update"`. It uses the built-in template, so there's no AI call and no cost (`--real` uses the live AI instead). Run again, it says the issue already exists and exits 0. It does **not** publish: a staff member opens **Newsletter**, checks the draft and publishes it, which is also the hand-off test of "publish an update".
+4. Deploy, then open **Goals** in the staff menu. On the day the demo data is loaded, activation is about 60% (9 of 15) and retention about 64% (7 of 11), counting db/seed.sql's three field agents. The numbers drift as days pass, because they're "last 30 days" measures.
+
 ## MFA_ENCRYPTION_KEY
 
 Staff authenticator secrets are stored encrypted with `MFA_ENCRYPTION_KEY`.

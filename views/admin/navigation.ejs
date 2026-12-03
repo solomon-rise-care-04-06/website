@@ -1,19 +1,34 @@
-<nav class="<%= navClass %>" aria-label="Staff navigation">
-  <a href="/admin"<% if (activePage === 'overview') { %> aria-current="page"<% } %>>Overview</a>
-  <% if (showFieldLinks) { %>
-    <a href="/admin/review"<% if (activePage === 'review') { %> aria-current="page"<% } %>>Field review</a>
-    <a href="/admin/conflicts"<% if (activePage === 'conflicts') { %> aria-current="page"<% } %>>Sync conflicts</a>
-    <% if (locals.navFieldDevices) { %><a href="/admin/field-devices"<% if (activePage === 'field-devices') { %> aria-current="page"<% } %>>Field phones</a><% } %>
-    <% if (locals.navPlaybook) { %><a href="/admin/playbook"<% if (activePage === 'playbook') { %> aria-current="page"<% } %>>Playbook</a><% } %>
-    <% if (locals.navNewsletter) { %><a href="/admin/newsletters"<% if (activePage === 'newsletters') { %> aria-current="page"<% } %>>Newsletter</a><% } %>
-    <a href="/admin/inquiries"<% if (activePage === 'inquiries') { %> aria-current="page"<% } %>>Contact inquiries</a>
-    <% if (locals.navProjects) { %><a href="/admin/projects"<% if (activePage === 'projects') { %> aria-current="page"<% } %>>Uni projects</a><% } %>
-    <% if (locals.navContent) { %><a href="/admin/content"<% if (activePage === 'content') { %> aria-current="page"<% } %>>Site content</a><% } %>
+<%# Staff navigation, grouped (Michael, Dec 2026; listed for Heidi under the PR's
+    "Changes to Heidi's files"). Which links and groups appear, and why, is
+    in lib/admin-nav.js; this file only draws them.
+    - Groups are native <details>/<summary>: they open with Enter or Space
+      and need no JavaScript. /js/admin-nav.js only adds "one menu open at a
+      time" and Escape-to-close.
+    - aria-current="page" is on the child link; the group's summary gets a
+      visible "current" style (class is-current) so you can see where you
+      are with the menu closed.
+    - navRole and adminNav come from res.locals (app.js, for every /admin
+      page). The older locals (navFieldDevices, canManageStaff, ...) still
+      reach buildNav as flags, so pages that pass them work as before. %>
+<% const navItems = locals.adminNav ? adminNav.buildNav({ role: locals.navRole, activePage: locals.activePage, flags: locals, showFieldLinks: locals.showFieldLinks }) : []; %>
+<nav class="<%= locals.navClass %>" aria-label="Staff navigation">
+  <ul class="admin-nav-list">
+  <% for (const item of navItems) { %>
+    <% if (item.type === 'link') { %>
+    <li class="admin-nav-item-top"><a class="admin-nav-link" href="<%= item.href %>"<% if (item.current) { %> aria-current="page"<% } %>><%= item.label %></a></li>
+    <% } else { %>
+    <li class="admin-nav-item-top">
+      <details class="admin-nav-group" data-nav-group="<%= item.key %>">
+        <summary class="admin-nav-summary<% if (item.current) { %> is-current<% } %>"><%= item.label %><% if (item.current) { %><span class="srca-visually-hidden"> (current section)</span><% } %></summary>
+        <ul class="admin-nav-panel">
+          <% for (const link of item.links) { %>
+          <li><a class="admin-nav-link" href="<%= link.href %>"<% if (link.current) { %> aria-current="page"<% } %>><%= link.label %></a></li>
+          <% } %>
+        </ul>
+      </details>
+    </li>
+    <% } %>
   <% } %>
-  <% if (canManageStaff) { %>
-    <a href="/admin/staff"<% if (activePage === 'staff') { %> aria-current="page"<% } %>>Staff</a>
-  <% } %>
-  <% if (canReadAudit) { %>
-    <a href="/admin/audit"<% if (activePage === 'audit') { %> aria-current="page"<% } %>>Audit log</a>
-  <% } %>
+  </ul>
 </nav>
+<% if (/(^|\s)admin-nav(\s|$)/.test(locals.navClass || '')) { %><script src="/js/admin-nav.js" defer></script><% } %>

@@ -1,0 +1,29 @@
+<%# "Needs action today" on the Overview (/admin). Owner: Michael.
+    `actions` is lib/dashboard.js getActionItems(role): only lines with
+    something to do, only for roles that can act on them. One count, one plain
+    label, one link per line. If a count couldn't be loaded, the others still
+    show, with one short line saying which is missing. %>
+<section class="admin-section" aria-labelledby="actions-title">
+  <div class="admin-section-heading"><h2 id="actions-title">Needs action today</h2></div>
+  <% if (!locals.actions) { %>
+  <p>Live totals are available when you sign in with a staff account.</p>
+  <% } else { %>
+    <% if (actions.items.length) { %>
+    <ul class="admin-actions">
+      <% for (const item of actions.items) { %>
+      <li class="admin-action">
+        <span class="admin-action-count"><%= item.count.toLocaleString('en-AU') %></span>
+        <span class="admin-action-label"><%= item.label %></span>
+        <a class="srca-link admin-action-link" href="<%= item.href %>">Open<span class="srca-visually-hidden"> <%= item.label.toLowerCase() %></span></a>
+      </li>
+      <% } %>
+    </ul>
+    <% } %>
+    <% if (actions.errors.length) { %>
+    <p class="srca-notice srca-notice--error" role="status">Couldn't load: <%= actions.errors.join('; ') %>. Try refreshing the page.</p>
+    <% } %>
+    <% if (actions.nothingToDo) { %>
+    <p class="admin-actions-empty">Nothing needs action right now.</p>
+    <% } %>
+  <% } %>
+</section>

@@ -1,0 +1,23 @@
+<%# The Goals strip at the top of the Overview (/admin). Owner: Michael.
+    The two KR bars (the same partial as /admin/okrs) and a link to the full
+    page. `goals` is null when the OKR query failed or in the local
+    preview: then the strip is simply not drawn, so the Overview never waits
+    on or breaks because of the OKR views. %>
+<% if (locals.goals && goals.length) { %>
+<section class="admin-section okr-strip" aria-labelledby="goals-title">
+  <div class="admin-section-heading">
+    <h2 id="goals-title">Goals</h2>
+    <a class="srca-link okr-strip-link" href="/admin/okrs">See all goals</a>
+  </div>
+  <div class="okr-strip-bars">
+    <% for (const kr of goals) { %>
+    <div class="okr-strip-item">
+      <p class="okr-strip-label"><span class="okr-strip-name"><%= kr.title %></span>
+        <span class="okr-strip-value"><%= kr.pct == null ? 'Not enough data yet' : `${kr.pct}%` %></span>
+        <span class="okr-strip-target">target <%= kr.target %>%</span></p>
+      <%- include('../partials/okr-bar', { kr, label: describeKr(kr) }) %>
+    </div>
+    <% } %>
+  </div>
+</section>
+<% } %>
