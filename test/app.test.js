@@ -20,6 +20,11 @@ describe('smoke', () => {
     const home = await request(app).get('/home').expect(200);
     expect(home.text).toContain('Our Three Pillars');
     expect(home.text).toContain('<a href="/admin/login">Staff login</a>');
+    expect(home.text).toMatch(/<footer\b[\s\S]*href="\/give">Donate<\/a>/);
+    const giving = await request(app).get('/give').expect(200);
+    expect(giving.text).toContain('href="/contact?type=donor#inquiry"');
+    const givingInquiry = await request(app).get('/contact?type=donor').expect(200);
+    expect(givingInquiry.text).toContain('value="donor" selected');
     await request(app).get('/news').expect(200);
     const accountability = await request(app).get('/accountability').expect(200);
     expect(accountability.text).toContain('Funding by category');

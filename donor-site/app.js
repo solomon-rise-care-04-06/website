@@ -4,11 +4,13 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { loadImpactMeasures, loadMapLocations, loadFundingAllocations, loadBusinessProfiles } from './db/public-impact.js';
+import {
+  loadImpactMeasures, loadMapLocations, loadFundingAllocations, loadBusinessProfiles, loadProjectReportDetails,
+} from './db/public-impact.js';
 import { escapeHtml, renderImpactMap } from './impact-map.js';
 import { renderContact, validateInquiry } from './inquiry-form.js';
 import { renderExampleFundingAllocations, renderFundingAllocations } from './funding-allocations.js';
-import { renderBusinessProfiles } from './business-profiles.js';
+import { renderBusinessProfile, renderBusinessProfiles } from './business-profiles.js';
 import { inquiriesAvailable, saveInquiry, sendInquiryEmails } from './db/inquiries.js';
 
 export const router = express.Router();
@@ -18,6 +20,7 @@ const requireCjs = createRequire(import.meta.url);
 let newsletterModule;
 const newsletter = () => (newsletterModule ??= requireCjs('../lib/newsletter.js'));
 const fundingMode = process.env.ACCOUNTABILITY_ALLOCATIONS;
+const donationCheckout = readDonationCheckout(process.env.DONATION_CHECKOUT_URL);
 const publicDirectory = fileURLToPath(new URL('./public/', import.meta.url));
 const pagesDirectory = new URL('./pages/', import.meta.url);
 const layoutFile = new URL('layout.html', pagesDirectory);
@@ -40,11 +43,25 @@ const pageReminders = {
   'contact.html': ['Add a named contact and link the full privacy policy when SRCA provides them.'],
 };
 
-function renderLocalReminders(request, file) {
-  if (process.env.NODE_ENV === 'production') return '';
-  const items = pageReminders[file];
+function readDonationCheckout(configuredUrl) {
+  if (!configuredUrl?.trim()) return null;
+  try {
+    const url = new URL(configuredUrl);
+    if (url.protocol === 'https:' && !url.username && !url.password) return url.href;
+  } catch {
+    // A malformed checkout URL should leave the giving inquiry available.
+  }
+  return null;
+}
+
+function isLocalPreview(request) {
   const localAddress = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress);
-  if (!items || !localAddress || !['localhost', '127.0.0.1', '[::1]'].includes(request.hostname)) return '';
+  return process.env.NODE_ENV !== 'production' && localAddress && ['localhost', '127.0.0.1', '[::1]'].includes(request.hostname);
+}
+
+function renderLocalReminders(request, file) {
+  const items = pageReminders[file];
+  if (!items || !isLocalPreview(request)) return '';
   return `<aside class="preview-reminders" aria-label="Local preview content checklist"><h2>Content reminders</h2><p>For our local preview only — not for visitors.</p><ul>${items.map(item => `<li>${item}</li>`).join('')}</ul></aside>`;
 }
 
@@ -96,7 +113,7 @@ const SITE_NAME = 'Solomon Rise &amp; Care Association';
 const HOME_TITLE = `${SITE_NAME} | Solomon Islands non-profit`;
 const pageTitle = title => (title === 'Home' ? HOME_TITLE : `${escapeHtml(title)} | ${SITE_NAME}`);
 
-function publicPage(title, file, { impact, map = false, inquiry = false, accountability = false, news = false } = {}) {
+function publicPage(title, file, { impact, map = false, inquiry = false, accountability = false, news = false, giving = false } = {}) {
   const contentFile = new URL(file, pagesDirectory);
 
   return async (request, response) => {
@@ -122,8 +139,25 @@ function publicPage(title, file, { impact, map = false, inquiry = false, account
       body = body.replace('{{businessProfiles}}', () => cards);
     }
     if (map) {
-      const locations = await getImpactMap();
-      body = body.replace('{{impactMap}}', () => renderImpactMap(locations, renderImpactDate));
+      const impactMap = await getImpactMap();
+      const hasBusinesses = impactMap.locations.some(location => location.category === 'businesses');
+      const hasProjects = impactMap.locations.some(location => location.category !== 'businesses');
+      const [businessProfiles, projectReports] = await Promise.all([
+        hasBusinesses ? loadBusinessProfiles({ includeNonOperating: true }).catch(error => {
+          console.error('Impact map business details query failed:', error.code || error.name);
+          return [];
+        }) : [],
+        hasProjects ? loadProjectReportDetails().catch(error => {
+          console.error('Impact map project reports query failed:', error.code || error.name);
+          return [];
+        }) : [],
+      ]);
+      const businesses = new Map(businessProfiles.map(profile =>
+        [profile.id, renderBusinessProfile(profile, renderImpactDate)]));
+      const reports = new Map(projectReports.map(report => [report.id, report]));
+      body = body.replace('{{impactMap}}', () => renderImpactMap(impactMap, renderImpactDate, {
+        businesses, reports, showPreviewPhotos: isLocalPreview(request),
+      }));
     }
     if (accountability) {
       let chart = '';
@@ -149,12 +183,19 @@ function publicPage(title, file, { impact, map = false, inquiry = false, account
       }
       body = body.replace('{{newsIssues}}', () => issues);
     }
+    if (giving) {
+      body = body
+        .replace('{{donationCheckout}}', () => donationCheckout
+          ? `<a class="srca-button" href="${escapeHtml(donationCheckout)}" rel="noreferrer">Continue to donation checkout</a>`
+          : '')
+        .replace('{{givingInquiryStyle}}', donationCheckout ? ' srca-button--secondary' : '');
+    }
     if (inquiry) {
       response.set('Cache-Control', 'no-store');
       const inquiryType = request.query.type;
       const sent = request.method === 'GET' && request.query.sent === '1';
       let inquirySection = '';
-      if (inquiryType === 'university' || inquiryType === 'business' || sent || request.method === 'POST') {
+      if (['donor', 'university', 'business'].includes(inquiryType) || sent || request.method === 'POST') {
         inquirySection = renderContact(await readFile(inquiryFile, 'utf8'), {
           available: inquiriesAvailable,
           sent,
@@ -180,6 +221,7 @@ router.use('/donor-assets', express.static(publicDirectory));
 router.get('/', (_req, res) => res.sendFile(join(publicDirectory, 'index.html')));
 router.get('/home', publicPage('Home', 'home.html', { impact: 'headline' }));
 router.get('/about', publicPage('About', 'about.html'));
+router.get('/give', publicPage('Donate', 'give.html', { giving: true }));
 router.get('/news', publicPage('News', 'news.html', { news: true }));
 // One newsletter issue (Michael's lib/newsletter.js). Only approved,
 // published, not-hidden issues (v_public_newsletters); anything else is a
