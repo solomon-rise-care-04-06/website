@@ -3,6 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import request from 'supertest';
 import app from '../app.js';
+import { renderImpactMap } from '../donor-site/impact-map.js';
 
 describe('smoke', () => {
   it('health check returns ok', async () => {
@@ -21,6 +22,7 @@ describe('smoke', () => {
     expect(home.text).toContain('Our Three Pillars');
     expect(home.text).toContain('<a href="/admin/login">Staff login</a>');
     expect(home.text).toMatch(/<footer\b[\s\S]*href="\/give">Donate<\/a>/);
+    expect(home.text).toMatch(/<footer\b[\s\S]*href="\/accountability#data-privacy">Privacy<\/a>/);
     const giving = await request(app).get('/give').expect(200);
     expect(giving.text).toContain('href="/contact?type=donor#inquiry"');
     const givingInquiry = await request(app).get('/contact?type=donor').expect(200);
@@ -28,13 +30,35 @@ describe('smoke', () => {
     await request(app).get('/news').expect(200);
     const accountability = await request(app).get('/accountability').expect(200);
     expect(accountability.text).toContain('Funding by category');
+    expect(accountability.text).toContain('id="data-privacy"');
     const contact = await request(app).get('/contact').expect(200);
     expect(contact.text).toContain('/donor-assets/photos/contact-portrait.webp');
     expect(contact.text).not.toContain('class="inquiry-form"');
     const partnership = await request(app).get('/contact?type=business').expect(200);
     expect(partnership.text).toContain('value="business" selected');
+    const jobs = await request(app).get('/our-work/job-creation').expect(200);
+    expect(jobs.text).toContain('href="/our-work/impact-map#impact-map-search">Find a business or project</a>');
     await request(app).get('/donor-assets/css/tokens.css').expect(200).expect('Content-Type', /text\/css/);
     await request(app).get('/assets/leaflet/leaflet.js').expect(200).expect('Content-Type', /javascript/);
+  });
+
+  it('renders the bundled Impact Map project photos on the public cards', async () => {
+    const projects = [
+      ['auki-water-tanks', 'Auki Water Tanks', 'basic-needs', 'impact-map-water-tank.webp'],
+      ['tanagai-school-library', 'Tanagai School Library', 'education', 'impact-map-education.webp'],
+      ['honiara-business-incubator', 'Honiara Business Incubator', 'job-creation', 'impact-map-job-creation.webp'],
+    ];
+    const locations = projects.map(([id, name, category]) => ({ id, name, category }));
+    const reports = new Map(projects.map(([slug]) => [slug, { slug }]));
+    const html = renderImpactMap({ locations }, String, { reports });
+    expect(html).toContain('Find a business or project');
+    expect(html).toContain('data-map-search-text="Auki Water Tanks Water and shelter"');
+    for (const [slug, , , file] of projects) {
+      const src = `/donor-assets/photos/${file}`;
+      const detail = html.slice(html.indexOf(`data-map-detail="${slug}"`)).split('</article>')[0];
+      expect(detail).toContain(`src="${src}"`);
+      await request(app).get(src).expect(200).expect('Content-Type', /image\/webp/);
+    }
   });
 
   it('admin redirects to login when signed out', async () => {

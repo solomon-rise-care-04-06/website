@@ -5,7 +5,7 @@ const categories = {
   businesses: 'Businesses',
 };
 const numberFormat = new Intl.NumberFormat('en-US');
-const projectPreviewPhotos = new Map([
+const projectPhotos = new Map([
   ['auki-water-tanks', { file: 'impact-map-water-tank.webp', alt: 'A rainwater tank on a raised concrete stand' }],
   ['tanagai-school-library', { file: 'impact-map-education.webp', alt: 'Children gathered on a village road' }],
   ['honiara-business-incubator', { file: 'impact-map-job-creation.webp', alt: 'A local crew mixes concrete at a worksite' }],
@@ -54,7 +54,7 @@ function renderProjectProfile({ name, province, description, startDate }, report
 }
 
 export function renderImpactMap(
-  { locations, unavailable }, renderDate, { businesses = new Map(), reports = new Map(), showPreviewPhotos = false } = {},
+  { locations, unavailable }, renderDate, { businesses = new Map(), reports = new Map() } = {},
 ) {
   if (unavailable) return '<p class="srca-empty">Impact locations are currently unavailable.</p>';
   if (!locations.length) return '<p class="srca-empty">No impact locations have been added yet.</p>';
@@ -66,7 +66,7 @@ export function renderImpactMap(
   const profiles = locations.map(location => {
     if (location.category === 'businesses') return businesses.get(location.id);
     const report = reports.get(location.id);
-    const photo = showPreviewPhotos ? projectPreviewPhotos.get(report?.slug) : undefined;
+    const photo = projectPhotos.get(report?.slug);
     return renderProjectProfile(location, report, renderDate, photo);
   });
   let pinNumber = 0;
@@ -79,7 +79,7 @@ export function renderImpactMap(
     const categoryLabel = category === 'businesses' ? 'Business' : categories[category];
     const metadata = [categoryLabel, province].filter(Boolean).map(escapeHtml).join(' · ');
     return `
-    <li data-map-location data-category="${escapeHtml(category)}"${point ? ` data-map-pin="${pin}" data-latitude="${point[0]}" data-longitude="${point[1]}"` : ''}${hasDetails ? ` data-map-id="${escapeHtml(id)}"` : ''}>
+    <li data-map-location data-category="${escapeHtml(category)}" data-map-search-text="${[name, province, categoryLabel, description].filter(Boolean).map(escapeHtml).join(' ')}"${point ? ` data-map-pin="${pin}" data-latitude="${point[0]}" data-longitude="${point[1]}"` : ''}${hasDetails ? ` data-map-id="${escapeHtml(id)}"` : ''}>
       <h3>${controls ? `<button type="button" class="impact-map-result" data-map-result aria-controls="${controls}" disabled>
         ${pin ? `<span class="impact-map-number">${pin}.</span>` : ''} <span data-map-result-name>${title}</span>
       </button>` : title}</h3>
@@ -100,10 +100,15 @@ export function renderImpactMap(
       </div>
       <div class="impact-map-layout">
         <div class="impact-map-sidebar">
-          <div class="impact-map-list">
+          <div class="impact-map-list" id="impact-map-search">
+            <div class="impact-map-search" data-map-search hidden>
+              <label class="srca-label" for="impact-location-query">Find a business or project</label>
+              <input class="srca-control" type="search" id="impact-location-query" placeholder="e.g. Auki Sewing Co-op or Auki" autocomplete="off" aria-controls="impact-location-list impact-map">
+              <p class="srca-visually-hidden" data-location-count role="status"></p>
+            </div>
             <h2 class="impact-map-heading" id="impact-locations-title">Locations</h2>
             <ul id="impact-location-list" tabindex="0" aria-labelledby="impact-locations-title">${list}</ul>
-            <p data-location-empty role="status" hidden>No locations in this category yet.</p>
+            <p data-location-empty hidden>No locations in this category yet.</p>
           </div>
         </div>
         <div class="impact-map-panel" ${hasMap ? 'data-map-ready' : 'hidden'}>
