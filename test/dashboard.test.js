@@ -54,7 +54,7 @@ describe('getActionItems', () => {
       conflicts: ['conflicts:resolve', '/admin/conflicts'],
       inquiries: ['crm:read', '/admin/inquiries?needs_reply=1'],
       newsletters: ['supporter-drafts:read', '/admin/newsletters'],
-      university: ['projects:edit', '/admin/projects'],
+      university: ['projects:edit', '/admin/projects/university'],
     });
   });
 });

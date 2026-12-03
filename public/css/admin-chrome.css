@@ -14,6 +14,16 @@ body:has(.admin-auth-page, .admin-shell) {
 
 .admin-shell { flex: 1; }
 
+.admin-main > :is(section.admin-section:not(.admin-card), .admin-section.admin-section-heading, .admin-section-divider) {
+  margin-block-start: var(--space-5);
+  padding-block-start: var(--space-5);
+  border-block-start: 1px solid var(--border-subtle);
+}
+
+.admin-main > .admin-welcome:has(+ :is(section.admin-section, .admin-section.admin-section-heading, .admin-section-divider)) {
+  margin-block-end: var(--space-5);
+}
+
 .admin-header,
 .admin-footer-inner {
   inline-size: min(89rem, calc(100% - 2 * var(--admin-gutter)));

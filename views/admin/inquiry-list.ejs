@@ -1,35 +1,22 @@
 <%- include('field/shell-head') %>
 <% const first = (list.page - 1) * list.pageSize + 1; %>
 <main id="main" class="admin-main">
-  <section class="admin-welcome" aria-labelledby="page-title">
-    <p class="admin-eyebrow">Supporters</p>
+  <header class="admin-welcome crm-list-header">
     <h1 id="page-title" class="srca-heading--hunter">Contact inquiries</h1>
-    <p class="admin-intro">Everyone who wrote to SRCA through the website. Open a name to see their full history, set a status and owner, and add notes. Times are Honiara time.</p>
-  </section>
+  </header>
 
   <% if (flash) { %>
   <p class="srca-notice<%= flash.type === 'error' ? ' srca-notice--error' : '' %>" role="status"><%= flash.text %></p>
   <% } %>
 
-  <p class="crm-count">
-    <% if (needsReplyCount) { %>
-    <span class="review-chip review-chip--red">Needs a reply</span>
-    <strong><%= needsReplyCount %> <%= needsReplyCount === 1 ? 'inquiry has' : 'inquiries have' %></strong> waited more than 5 business days without a response.
-    <% if (!filters.needs_reply) { %><a class="srca-link" href="/admin/inquiries?needs_reply=1">Show them</a><% } %>
-    <% } else { %>
-    No inquiry has waited more than 5 business days without a response.
-    <% } %>
+  <% if (needsReplyCount && !filters.needs_reply) { %>
+  <p class="crm-overdue">
+    <span class="review-chip review-chip--red"><%= needsReplyCount %> <%= needsReplyCount === 1 ? 'inquiry' : 'inquiries' %> overdue for a reply</span>
+    <a class="srca-link" href="/admin/inquiries?needs_reply=1">View overdue inquiries</a>
   </p>
-  <p class="crm-count" id="ai-rate">
-    <strong>AI triage, last 90 days:</strong>
-    <% if (!aiRate.decided) { %>
-    <%= aiRate.triaged %> <%= aiRate.triaged === 1 ? 'inquiry' : 'inquiries' %> triaged; no suggestions reviewed yet.
-    <% } else { %>
-    staff changed <strong><%= aiRate.changed %> of <%= aiRate.decided %></strong> suggestions they reviewed (override rate <%= aiRate.rate %>%), across <%= aiRate.triaged %> triaged <%= aiRate.triaged === 1 ? 'inquiry' : 'inquiries' %>.
-    <% } %>
-  </p>
+  <% } %>
 
-  <form class="admin-section admin-card crm-filters" method="get" action="/admin/inquiries" role="search" aria-label="Filter inquiries">
+  <form class="crm-filters" method="get" action="/admin/inquiries" role="search" aria-label="Filter inquiries">
     <div class="crm-filter-grid">
       <div class="srca-field">
         <label class="srca-label" for="f-q">Name or email</label>
@@ -37,51 +24,61 @@
       </div>
       <div class="srca-field">
         <label class="srca-label" for="f-type">Type</label>
-        <select class="srca-control" id="f-type" name="type">
-          <option value="">All types</option>
-          <% for (const [k, v] of Object.entries(TYPES)) { %><option value="<%= k %>"<%= filters.type === k ? ' selected' : '' %>><%= v %></option><% } %>
-        </select>
+        <div class="crm-select">
+          <select class="srca-control" id="f-type" name="type">
+            <option value="">All types</option>
+            <% for (const [k, v] of Object.entries(TYPES)) { %><option value="<%= k %>"<%= filters.type === k ? ' selected' : '' %>><%= v %></option><% } %>
+          </select>
+        </div>
       </div>
       <div class="srca-field">
         <label class="srca-label" for="f-status">Status</label>
-        <select class="srca-control" id="f-status" name="status">
-          <option value="">All statuses</option>
-          <% for (const [k, v] of Object.entries(STATUSES)) { %><option value="<%= k %>"<%= filters.status === k ? ' selected' : '' %>><%= v %></option><% } %>
-        </select>
+        <div class="crm-select">
+          <select class="srca-control" id="f-status" name="status">
+            <option value="">All statuses</option>
+            <% for (const [k, v] of Object.entries(STATUSES)) { %><option value="<%= k %>"<%= filters.status === k ? ' selected' : '' %>><%= v %></option><% } %>
+          </select>
+        </div>
       </div>
       <div class="srca-field">
         <label class="srca-label" for="f-pillar">Pillar</label>
-        <select class="srca-control" id="f-pillar" name="pillar">
-          <option value="">All pillars</option>
-          <% for (const p of pillars) { %><option value="<%= p.slug %>"<%= filters.pillar === p.slug ? ' selected' : '' %>><%= p.name %></option><% } %>
-        </select>
+        <div class="crm-select">
+          <select class="srca-control" id="f-pillar" name="pillar">
+            <option value="">All pillars</option>
+            <% for (const p of pillars) { %><option value="<%= p.slug %>"<%= filters.pillar === p.slug ? ' selected' : '' %>><%= p.name %></option><% } %>
+          </select>
+        </div>
       </div>
       <div class="srca-field">
         <label class="srca-label" for="f-owner">Owner</label>
-        <select class="srca-control" id="f-owner" name="owner">
-          <option value="">Anyone</option>
-          <option value="none"<%= filters.owner === 'none' ? ' selected' : '' %>>No owner</option>
-          <% for (const s of staff) { %><option value="<%= s.user_id %>"<%= filters.owner === String(s.user_id) ? ' selected' : '' %>><%= s.full_name %></option><% } %>
-        </select>
+        <div class="crm-select">
+          <select class="srca-control" id="f-owner" name="owner">
+            <option value="">Anyone</option>
+            <option value="none"<%= filters.owner === 'none' ? ' selected' : '' %>>No owner</option>
+            <% for (const s of staff) { %><option value="<%= s.user_id %>"<%= filters.owner === String(s.user_id) ? ' selected' : '' %>><%= s.full_name %></option><% } %>
+          </select>
+        </div>
       </div>
     </div>
-    <div class="crm-filter-checks">
-      <div class="review-inline-check">
-        <input class="srca-checkbox" type="checkbox" id="f-needs" name="needs_reply" value="1"<%= filters.needs_reply ? ' checked' : '' %>>
-        <label class="srca-label" for="f-needs">Needs a reply</label>
+    <div class="crm-filter-actions">
+      <div class="crm-filter-checks">
+        <div class="review-inline-check">
+          <input class="srca-checkbox" type="checkbox" id="f-needs" name="needs_reply" value="1"<%= filters.needs_reply ? ' checked' : '' %>>
+          <label class="srca-label" for="f-needs">Needs a reply</label>
+        </div>
+        <div class="review-inline-check">
+          <input class="srca-checkbox" type="checkbox" id="f-spam" name="spam" value="1"<%= filters.spam ? ' checked' : '' %>>
+          <label class="srca-label" for="f-spam">Show spam</label>
+        </div>
       </div>
-      <div class="review-inline-check">
-        <input class="srca-checkbox" type="checkbox" id="f-spam" name="spam" value="1"<%= filters.spam ? ' checked' : '' %>>
-        <label class="srca-label" for="f-spam">Show spam</label>
+      <div class="crm-filter-buttons">
+        <button class="srca-button" type="submit">Apply filters</button>
+        <% if (Object.keys(filters).length) { %><a class="srca-link" href="/admin/inquiries">Clear filters</a><% } %>
       </div>
-    </div>
-    <div class="review-confirm-actions">
-      <button class="srca-button" type="submit">Apply filters</button>
-      <% if (Object.keys(filters).length) { %><a class="srca-link" href="/admin/inquiries">Clear filters</a><% } %>
     </div>
   </form>
 
-  <div class="admin-section admin-section-heading">
+  <div class="admin-section-heading admin-section-divider">
     <h2 id="results-title"><%= list.total %> <%= list.total === 1 ? 'inquiry' : 'inquiries' %><%= filtered ? ' match' : '' %></h2>
     <% if (canExport) { %>
     <form method="post" action="/admin/inquiries/export">
@@ -99,7 +96,7 @@
       <thead>
         <tr>
           <th scope="col">Name</th><th scope="col">Organization</th><th scope="col">Type</th><th scope="col">Pillars</th>
-          <th scope="col">Status</th><th scope="col">Owner</th><th scope="col">Received</th><th scope="col">Waiting</th>
+          <th scope="col">Status</th><th scope="col">Owner</th><th scope="col">Received <span class="srca-small">(Honiara time)</span></th><th scope="col">Waiting</th>
         </tr>
       </thead>
       <tbody>
@@ -114,7 +111,7 @@
           <td data-label="Pillars"><%= r.pillars.join(', ') %></td>
           <td data-label="Status"><%= STATUSES[r.status] %></td>
           <td data-label="Owner"><%= r.owner_name || 'No owner' %></td>
-          <td data-label="Received"><%= displayDate(r.submitted_at) %></td>
+          <td data-label="Received (Honiara time)"><%= displayDate(r.submitted_at) %></td>
           <td data-label="Waiting">
             <%= waiting(r) %>
             <% if (r.needs_reply) { %><br><span class="review-chip review-chip--red">Needs a reply</span><% } %>
@@ -141,10 +138,10 @@
   <section class="admin-section" aria-labelledby="focus-title">
     <div class="admin-section-heading"><h2 id="focus-title">Pillar focus for AI triage</h2></div>
     <p class="srca-help">Which pillars each person looks after. The AI sees each person's role and these pillars (never their name or email) when it suggests an owner.</p>
-    <form method="post" action="/admin/inquiries/staff-focus" class="admin-card">
+    <form method="post" action="/admin/inquiries/staff-focus" class="crm-focus-form">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <div class="srca-table-wrap">
-        <table class="srca-table">
+      <div class="srca-table-wrap crm-focus-table-wrap">
+        <table class="srca-table crm-focus-table">
           <caption class="srca-visually-hidden">Pillar focus per staff member</caption>
           <thead><tr><th scope="col">Staff</th><% for (const p of pillars) { %><th scope="col"><%= p.name %></th><% } %></tr></thead>
           <tbody>
@@ -152,7 +149,11 @@
             <tr>
               <th scope="row"><%= s.full_name %> <span class="srca-small">(<%= s.role %>)</span></th>
               <% for (const p of pillars) { %>
-              <td><input class="srca-checkbox" type="checkbox" name="focus_<%= s.user_id %>" value="<%= p.slug %>" aria-label="<%= s.full_name %>: <%= p.name %>"<%= s.focus.includes(p.name) ? ' checked' : '' %>></td>
+              <td>
+                <label class="crm-focus-toggle">
+                  <input class="srca-checkbox" type="checkbox" name="focus_<%= s.user_id %>" value="<%= p.slug %>" aria-label="<%= s.full_name %>: <%= p.name %>"<%= s.focus.includes(p.name) ? ' checked' : '' %>>
+                </label>
+              </td>
               <% } %>
             </tr>
             <% } %>
@@ -162,6 +163,13 @@
       <button class="srca-button srca-button--secondary" type="submit">Save pillar focus</button>
     </form>
   </section>
+  <% } %>
+
+  <% if (aiRate.decided) { %>
+  <details class="crm-ai-summary" id="ai-rate">
+    <summary>AI suggestions summary</summary>
+    <p>In the last 90 days, AI made suggestions for <%= aiRate.triaged %> <%= aiRate.triaged === 1 ? 'inquiry' : 'inquiries' %>. Staff changed <%= aiRate.changed %> of the <%= aiRate.decided %> suggestions they reviewed (<%= aiRate.rate %>%).</p>
+  </details>
   <% } %>
 </main>
 <%- include('field/shell-foot') %>

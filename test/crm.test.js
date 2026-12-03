@@ -129,8 +129,11 @@ describeDb('/admin/inquiries', () => {
   });
 
   afterAll(async () => {
+    const { rows: work } = await query(`SELECT project_id, business_id FROM inquiry_work JOIN inquiry USING (inquiry_id) WHERE contact_id = ANY($1)`, [contacts]);
     await query(`DELETE FROM email_log WHERE contact_id = ANY($1) OR to_address LIKE '%.crm@example.org'`, [contacts]);
     await query(`DELETE FROM inquiry WHERE contact_id = ANY($1)`, [contacts]);
+    await query(`DELETE FROM business WHERE business_id = ANY($1)`, [work.map((row) => row.business_id)]);
+    await query(`DELETE FROM project WHERE project_id = ANY($1)`, [work.map((row) => row.project_id)]);
     await query(`DELETE FROM contact WHERE org_id = $1 OR contact_id = ANY($2)`, [orgId, contacts]);
     await query(`DELETE FROM organization WHERE org_id = $1`, [orgId]);
   });
@@ -149,7 +152,8 @@ describeDb('/admin/inquiries', () => {
     const listed = names(res.text);
     expect(listed).toEqual(expect.arrayContaining([ids.mayaNew, ids.mayaOld, ids.samInq]));
     expect(listed).not.toContain(ids.spamInq);
-    expect(res.text).toMatch(/<strong>\d+ inquir(y has|ies have)<\/strong> waited more than 5 business days/);
+    expect(res.text).toMatch(/\d+ inquir(?:y|ies) overdue for a reply/);
+    expect(res.text).toContain('href="/admin/inquiries?needs_reply=1">View overdue inquiries');
     expect(res.text).toContain('Needs a reply</span>');
 
     const withSpam = await get('/admin/inquiries?spam=1');
@@ -160,7 +164,9 @@ describeDb('/admin/inquiries', () => {
     const only = async (qs) => names((await get(`/admin/inquiries?${qs}&q=Crmtest`)).text);
     expect(await only('type=donor')).toEqual([ids.samInq]);
     expect(await only('pillar=basic-needs')).toEqual([ids.mayaNew, ids.mayaOld]);
-    expect(await only('needs_reply=1')).toEqual([ids.mayaNew]);
+    const overdue = await get('/admin/inquiries?needs_reply=1&q=Crmtest');
+    expect(names(overdue.text)).toEqual([ids.mayaNew]);
+    expect(overdue.text).not.toContain('View overdue inquiries');
     expect(await only('status=new')).toEqual(expect.arrayContaining([ids.mayaNew, ids.samInq]));
     expect(await only('status=closed')).toEqual([]);
     expect(names((await get('/admin/inquiries?q=sam.crm@')).text)).toEqual([ids.samInq]);
@@ -292,5 +298,56 @@ describeDb('/admin/inquiries', () => {
     const evil = await post('/admin/inquiries/export', { q: 'sam.crm' }, 'admin');
     expect(evil.text).toContain(`"'=HYPERLINK(""http://x"") Crmtest"`);
     await query(`UPDATE contact SET first_name = 'Sam' WHERE contact_id = $1`, [ids.sam]);
+  });
+
+  it('requires staff approval, then creates and links one internal project', async () => {
+    const path = `/admin/inquiries/${ids.samInq}/work`;
+    const form = { name: 'Library reading room', pillar: 'education', summary: 'Books and a reading space.' };
+    expect((await post(`${path}/project`, form)).status).toBe(409);
+    expect((await post(`${path}/approve`, {}, 'viewer')).status).toBe(403);
+    expect((await post(`${path}/approve`, { _csrf: '' })).status).toBe(403);
+    expect((await post(`/admin/inquiries/${ids.spamInq}/work/approve`)).status).toBe(409);
+    expect((await post(`${path}/approve`)).status).toBe(303);
+    expect((await lastAudit('crm_work_approve')).record_id).toBe(String(ids.samInq));
+    expect((await get(`${path}/project`)).text).toContain('Create project');
+    expect((await get(`${path}/project`, 'viewer')).status).toBe(403);
+    expect((await post(`${path}/project`, { ...form, pillar: 'invalid' })).status).toBe(422);
+
+    const responses = await Promise.all([
+      post(`${path}/project`, form), post(`${path}/project`, form),
+    ]);
+    expect(responses.map((result) => result.status)).toEqual([303, 303]);
+    const { rows } = await query(`SELECT p.project_id, p.status, p.is_public, p.summary, w.inquiry_id
+      FROM project p LEFT JOIN inquiry_work w USING (project_id) WHERE p.name = $1`, [form.name]);
+    expect(rows).toEqual([expect.objectContaining({
+      status: 'active', is_public: false, summary: form.summary, inquiry_id: ids.samInq,
+    })]);
+    expect((await get(`/admin/inquiries/${ids.samInq}`)).text).toContain(`/admin/projects#project-${rows[0].project_id}`);
+    expect((await get('/admin/projects')).text).toContain(form.name);
+    expect((await lastAudit('crm_work_create')).details).toEqual({ inquiry_id: ids.samInq });
+  });
+
+  it('keeps the directory and existing inquiry available before the migration', async () => {
+    await query('ALTER TABLE inquiry_work RENAME TO inquiry_work_before_migration');
+    try {
+      const page = await get(`/admin/inquiries/${ids.samInq}`);
+      expect(page.status).toBe(200);
+      expect(page.text).not.toContain('Approve for a project or business');
+      expect((await get('/admin/projects')).text).toContain('Test Bakery');
+      expect((await post(`/admin/inquiries/${ids.samInq}/work/approve`)).status).toBe(503);
+    } finally {
+      await query('ALTER TABLE inquiry_work_before_migration RENAME TO inquiry_work');
+    }
+  });
+
+  it('creates a business under an active project from a separate approved inquiry', async () => {
+    const path = `/admin/inquiries/${ids.mayaOld}/work`;
+    const { rows: [parent] } = await query(`SELECT project_id, pillar_id FROM project WHERE slug = 'test-market-vendors'`);
+    expect((await post(`${path}/approve`)).status).toBe(303);
+    expect((await post(`${path}/business`, { name: 'Water delivery', project_id: '2147483647' })).status).toBe(422);
+    expect((await post(`${path}/business`, { name: 'Water delivery', project_id: parent.project_id })).status).toBe(303);
+    const { rows: [business] } = await query(`SELECT b.* FROM business b JOIN inquiry_work w USING (business_id) WHERE w.inquiry_id = $1`, [ids.mayaOld]);
+    expect(business).toMatchObject({ project_id: parent.project_id, pillar_id: parent.pillar_id, status: 'startup', is_public: false });
+    expect((await get('/admin/projects')).text).toContain(business.name);
   });
 });

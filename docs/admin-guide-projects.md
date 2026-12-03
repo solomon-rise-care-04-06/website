@@ -10,15 +10,15 @@ Every change is written to the audit log.
 
 ## Add or change a project
 
-1. Open **Uni projects** in the staff menu.
-2. Under **Add a project**, fill in:
+1. Open **Open projects** in the staff menu, then choose **University applications**.
+2. Under **Add a university project**, fill in:
    - **Title**: what the team will build, e.g. "Bakery inventory app".
    - **The problem**: what goes wrong today, in plain words. Teams read this.
    - **Skills needed** (optional), e.g. "Mobile web, offline sync".
    - **Pillar** (optional).
    - **Funding (US dollars)**: the most this project can pay, across all its milestones. You can leave it empty until it's decided, but you can't add milestones without it.
    - **Apply by** (optional): the last day to apply, in Honiara time. With no date, it stays open until you close it.
-3. Press **Add project**. It's open for applications straight away.
+3. Press **Add university project**. The board marks it open for applications.
 
 To change it later, open the project and use **Edit** at the bottom. You can't lower the funding below what its milestones already add up to.
 

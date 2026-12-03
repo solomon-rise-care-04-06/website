@@ -71,6 +71,33 @@
 
       <% if (locals.application) { %><%- include('university-panel') %><% } %>
 
+      <% if (work && (work.project_id || work.business_id || (!work.is_spam && !work.is_application && (work.approved_at || (canEdit && canEditProjects))))) {
+        const createdKind = work.project_id ? 'project' : 'business';
+        const createdId = work.project_id || work.business_id;
+      %>
+      <section class="admin-card admin-section" aria-labelledby="inquiry-work-title">
+        <h2 id="inquiry-work-title" class="crm-card-title">Project or business</h2>
+        <% if (work.approved_at) { %>
+        <p>Approved by <%= work.approved_by_name %> · <%= displayDate(work.approved_at) %></p>
+        <% } %>
+        <% if (createdId) { %>
+        <a class="srca-button srca-button--secondary" href="/admin/projects#<%= createdKind %>-<%= createdId %>">View <%= createdKind %> in Open projects</a>
+        <% } else if (canEdit && canEditProjects) { %>
+          <% if (work.approved_at) { %>
+          <div class="review-confirm-actions">
+            <a class="srca-button" href="/admin/inquiries/<%= i.inquiry_id %>/work/project">Create project</a>
+            <a class="srca-button srca-button--secondary" href="/admin/inquiries/<%= i.inquiry_id %>/work/business">Create business</a>
+          </div>
+          <% } else { %>
+          <form method="post" action="/admin/inquiries/<%= i.inquiry_id %>/work/approve">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="srca-button" type="submit">Approve for a project or business</button>
+          </form>
+          <% } %>
+        <% } %>
+      </section>
+      <% } %>
+
       <% if (canEdit) { %>
       <section class="admin-card admin-section" aria-labelledby="write-reply-title">
         <h2 id="write-reply-title" class="crm-card-title">Reply to <%= i.email %></h2>
