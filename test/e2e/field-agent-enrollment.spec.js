@@ -12,7 +12,7 @@ const fieldPassword = 'Browser-test field password 456';
 
 async function submitPassword(page, email, password, next = '') {
   await page.goto('/admin/login' + next);
-  await page.getByLabel('Staff email').fill(email);
+  await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).toHaveURL(/\/admin\/enroll-mfa$/);

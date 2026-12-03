@@ -51,7 +51,7 @@ test('an editor signs in with Heidi\'s login, then rejects, edits and approves t
   // ---------- Heidi's login: password, then authenticator code ----------
   await page.goto('/admin/review');
   await expect(page).toHaveURL(/\/admin\/login\?next=%2Fadmin%2Freview$/);
-  await page.getByLabel('Staff email').fill(staff.email);
+  await page.getByLabel('Email', { exact: true }).fill(staff.email);
   await page.getByLabel('Password').fill(staff.password);
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).toHaveURL(/\/admin\/mfa$/);

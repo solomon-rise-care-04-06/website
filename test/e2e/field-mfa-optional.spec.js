@@ -31,7 +31,7 @@ test.afterAll(async () => {
 
 async function passwordStep(page, email, password) {
   await page.goto('/admin/login');
-  await page.getByLabel('Staff email').fill(email);
+  await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Continue' }).click();
 }

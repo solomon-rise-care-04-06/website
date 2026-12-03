@@ -174,7 +174,7 @@ test.describe('staff sign-in for a field agent (360x740 phone)', () => {
     try {
       await page.goto('/admin/login');
       await check('staff sign in');
-      await page.getByLabel('Staff email').fill(email);
+      await page.getByLabel('Email', { exact: true }).fill(email);
       await page.getByLabel('Password', { exact: true }).fill(password);
       await page.getByRole('button', { name: 'Continue' }).click();
       await expect(page.getByRole('heading', { name: 'Set up an authenticator (recommended)' })).toBeVisible();
