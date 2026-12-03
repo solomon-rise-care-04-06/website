@@ -49,7 +49,7 @@
           <td class="srca-numeric" data-label="Photos">
             <%= r.photo_count %><% if (r.photos_uploading) { %><br><span class="srca-small"><%= r.photos_uploading %> still uploading</span><% } %>
           </td>
-          <td data-label="Flags"><%- include('field/chips', { alerts: r.alerts, hasOpenConflict: r.has_open_conflict }) %></td>
+          <td data-label="Flags"><%- include('field/flag-chip', { flags: r.flags }) %></td>
           <td class="srca-numeric" data-label="GPS distance"><%= r.gps.label %></td>
           <td class="admin-cards-action"><a class="srca-link" href="/admin/review/<%= r.entry_id %>">Review entry<span class="srca-visually-hidden">: <%= r.place %></span></a></td>
         </tr>
