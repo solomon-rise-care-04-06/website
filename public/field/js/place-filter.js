@@ -43,6 +43,15 @@ export function filterPlaces(groups, query, { kinds = ['p', 'b'] } = {}) {
   return { visible, groupsShown, count, only: count === 1 ? [...visible][0] : null };
 }
 
+// The pick list for an entry: closed (archived) places are left out, except
+// the one this entry already uses, so editing an old entry still shows its
+// place. The phone keeps closed places in its store for exactly that (and for
+// the entry list); only new picks are blocked. idKey: 'project_id' or
+// 'business_id'; keepId: the entry's current place id, if any.
+export function pickablePlaces(list, idKey, keepId = null) {
+  return list.filter((p) => p.status !== 'closed' || (keepId != null && String(p[idKey]) === String(keepId)));
+}
+
 // The visible line between the search box and the list, so an agent who
 // types a name that matches several places sees why nothing was chosen.
 // Empty search: no line. (The wording is the PO's, Dec 2026.)

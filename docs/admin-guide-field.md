@@ -14,7 +14,7 @@ The staff menu at the top of every page has seven items. Three of them are small
 
 - **Overview**: the first page after you sign in. See below.
 - **Goals**: how the field team is doing against its targets. See "Goals page" below.
-- **Field work**: Field review, Sync conflicts, Field phones and Playbook.
+- **Field work**: Field review, Sync conflicts, Projects & businesses, Field phones and Playbook.
 - **Communications**: Contact inquiries, Newsletter (drafts and published updates) and Newsletter subscribers (who gets them by email).
 - **Uni projects**: the university project board.
 - **Site content**: business profiles and page text.
@@ -163,6 +163,16 @@ If the agent gets stuck (for example, they deleted the authenticator entry), an 
 **When someone leaves:** choose **Disable** next to them on **Staff and roles**. All their phones are signed out at once.
 
 **The old workaround.** Before field agent accounts existed, Editors sometimes signed in to the field app with their own staff account, and that still works. It isn't recommended: an Editor can also approve entries, so the same person could record an entry and approve it, and their Coach questions and entries mix with their review work. Give everyone who collects data in the field a Field agent account.
+
+## 7a. Adding or changing a project or business
+
+Open **Field work → Projects & businesses** (`/admin/places`). Everyone can look; Editors and Admins can change things.
+
+- **Add a project** or **Add a business** opens a short form. The location is optional, but if you give one it has to be inside Solomon Islands; field phones use it for entries saved without GPS. A business also needs the project that started it, and can have a monthly target (the revenue that covers all its costs, in SBD, 0 or more).
+- Phones get a new place, or any change, the next time they sync.
+- **Archive** sets the status to Closed. Field staff can't pick it for new entries after their next sync, but it stays on old entries and in reports. Nothing is deleted, and you can change the status back on the same page.
+- **Show on the public site** decides whether it appears on the map and public pages.
+- A business's "What it does" line is typed once when you add it. After that, change it in **Site content**, so its drafts and history stay in one place; the business page links there.
 
 ## 8. Making, checking and publishing a newsletter
 
