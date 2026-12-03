@@ -77,14 +77,22 @@ Only Admins and Editors see these buttons. If the page says the files "couldn't 
 
 ## 5. Approving a Pijin playbook card
 
-The Coach on the agents' phones shows short business tips, called cards. Every Pijin card starts as a draft. Agents see a "DRAFT, needs SRCA review." label on it.
+The Coach on the agents' phones shows short business tips, called cards. There are 30: the original 24, plus four for running a visit (`PB-VIS-01` to `04`) and two for group sessions (`PB-GRP-01` and `02`). On the phone each card is four numbered steps: **Look, then ask**, **Say it simply**, **Do it together now** and **Close with one step**. The agent ends with **Record the commitment**, which starts a visit entry with a note like "Card PB-REC-01. Commitment: … Next visit check: …". You'll see those notes in the review queue.
 
-To approve one, a staff member who reads Pijin well:
+Every Pijin card starts as a draft. Agents see a "DRAFT, needs SRCA review." label on it. The Pijin texts were rewritten for the new layout, so every Pijin card is a draft again unless someone had already approved it (approved cards weren't changed).
+
+To approve one, a staff member who reads Pijin well, as before:
 
 1. Opens **Playbook Pijin text** (the link under the top bar, or `/admin/playbook`). Cards still waiting are listed first, each with its Pijin text and the English title beside it.
 2. Reads the card. If it's right, chooses **Approve Pijin text**.
 
 That removes the DRAFT label. Phones show the card without it after their next sync. Your name and the time are recorded.
+
+**Reading a card's text.** Each line starts with a short English label, such as `You'll see:`, `Ask first:`, `Say:`, `Check:`, `Needs:` or `Next card:`. The labels stay in English on Pijin cards too: the phone uses them to build the numbered steps and shows its own headings, so they aren't part of what you're checking. Check the words after each label.
+
+**Local examples.** Every card has a "Local example" line waiting for a real story from an SRCA visit. Until someone adds one, it says `[add one from a real SRCA visit]` and the phone hides it. Send good examples to the technical contact with the card's code.
+
+**Find the right card.** The Coach's five yes/no questions also have Pijin drafts. Corrections to them go to the technical contact, like card corrections.
 
 If the text needs changing, there's no card editor yet: send the card's code (for example `PB-PRC-01`) and the corrections to the technical contact, then approve it once it's fixed.
 

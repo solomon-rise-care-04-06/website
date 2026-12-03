@@ -233,7 +233,7 @@ describeDb('Coach answers through /field/api/sync', () => {
     await pool.end();
   });
 
-  it('the playbook seed file loads 24 cards, each with English and a Pijin text labelled DRAFT', async () => {
+  it('the playbook seed file loads 30 cards, each with English and a Pijin text labelled DRAFT', async () => {
     const sql = fs.readFileSync(new URL('../db/seed/playbook_cards.sql', import.meta.url), 'utf8')
       .replace(/^BEGIN;$/m, '').replace(/^COMMIT;$/m, '');
     const client = await pool.connect();
@@ -245,13 +245,13 @@ describeDb('Coach answers through /field/api/sync', () => {
         `SELECT c.card_code, c.topic, t.lang, t.title FROM playbook_card c JOIN playbook_card_text t USING (card_id)
           WHERE c.card_code LIKE 'PB-%' ORDER BY c.sort_order, t.lang`);
       const codes = new Set(rows.map((r) => r.card_code));
-      expect(codes.size).toBe(24);
-      expect(rows).toHaveLength(48);
+      expect(codes.size).toBe(30);
+      expect(rows).toHaveLength(60);
       for (const r of rows) {
         if (r.lang === 'pis') expect(r.title.endsWith(`(${DRAFT_MARKER})`), r.card_code).toBe(true);
         else expect(r.title, r.card_code).not.toContain('DRAFT');
       }
-      expect(new Set(rows.map((r) => r.topic))).toEqual(new Set(['pricing', 'cash_flow', 'records', 'stock', 'customers', 'savings', 'team']));
+      expect(new Set(rows.map((r) => r.topic))).toEqual(new Set(['pricing', 'cash_flow', 'records', 'stock', 'customers', 'savings', 'team', 'visit_flow', 'group_sessions']));
     } finally {
       await client.query('ROLLBACK');
       client.release();

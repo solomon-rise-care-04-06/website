@@ -274,3 +274,48 @@ dl.kv dd { margin: 0; }
 .coach-answer { white-space: pre-line; }
 .coach-qs { display: grid; gap: var(--space-3); }
 .srca-button[aria-pressed=true] { background: var(--hunter); color: var(--white); }
+
+/* ---------- coach cards v2 ---------- */
+/* Card rows on Coach home: the entry-list row (64px tall), title first,
+   code on the right. */
+.coach-card-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-weight: 600; }
+.coach-cards { margin-block-end: var(--space-4); }
+.coach-cards .meta { flex: none; white-space: nowrap; }
+.coach-back { display: inline-flex; align-items: center; min-block-size: var(--tap); font-weight: 600; }
+.coach-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-block-start: 0; }
+/* The four numbered steps. */
+.coach-step > h2 { display: flex; gap: var(--space-2); align-items: baseline; }
+.coach-step-n { color: var(--navy); font-weight: 700; }
+/* "Ask first": the questions in their own box, so they stand out. */
+.coach-ask {
+  margin-block: var(--space-3); padding: var(--space-2) var(--space-4);
+  background: var(--cream); border: 2px solid var(--sage); border-radius: var(--radius);
+}
+.coach-ask > h3, .coach-example > h3, .coach-small-h { margin-block: var(--space-2) var(--space-1); font-size: 1rem; font-weight: 600; color: var(--navy); }
+.coach-ask ul { margin: 0; padding-inline-start: var(--space-5); }
+.coach-ask li + li { margin-block-start: var(--space-2); }
+.coach-say { font-size: 1.125rem; }
+.coach-example { border-inline-start: var(--space-1) solid var(--sage); padding-inline-start: var(--space-3); }
+/* "Needs": small chips. They aren't buttons, so no 48px target. */
+.coach-needs { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; padding: 0; margin: 0 0 var(--space-3); }
+.coach-needs li {
+  padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill);
+  background: var(--cream); border: 1px solid var(--border-control); font-size: var(--text-small);
+}
+.coach-steps { padding-inline-start: var(--space-5); }
+.coach-steps li + li { margin-block-start: var(--space-2); }
+/* "Record the commitment" stays in reach above the tab bar while the card
+   scrolls. The page scrolls focus clear of it too (WCAG 2.4.11). */
+.coach-pinned {
+  position: sticky; bottom: var(--tabs-h); z-index: 5;
+  padding-block: var(--space-2); background: var(--cream);
+}
+html:has(.coach-pinned) { scroll-padding-bottom: calc(var(--tabs-h) + var(--tap) + var(--space-6)); }
+/* Find the right card */
+.coach-progress { display: block; inline-size: 100%; block-size: var(--space-3); accent-color: var(--hunter); }
+.coach-question { font-size: 1.25rem; font-weight: 600; }
+.coach-answers { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); margin-block: var(--space-4); }
+.coach-offline { font-weight: 600; }
+/* Links inside a sentence ("Next card: …", "If yes, this visit uses: …")
+   still get a 48px target. */
+.coach-link { display: inline-flex; align-items: center; min-block-size: var(--tap); font-weight: 600; }

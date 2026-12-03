@@ -65,7 +65,7 @@ test('field screens at 360x740, and first-load size', async ({ page, context }) 
   // ---------- Coach (the form has a place chosen, so leaving asks first) ----------
   await page.locator('#tabs a[data-tab=coach]').click();
   await page.getByRole('dialog', { name: 'Leave without saving?' }).getByRole('button', { name: 'Leave without saving' }).click();
-  await expect(page.getByRole('heading', { name: 'Coach' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Coach', level: 1 })).toBeVisible();
   await page.screenshot({ path: path.join(OUT, '3-coach.png') });
 
   // ---------- sync status: an entry saved offline, waiting to send ----------

@@ -17,7 +17,8 @@ import { pickConsents } from './consent.js';
 import { ENTRY_TYPES, MAX_PHOTOS, validateEntry, needsRevenueConfirm, localToday } from './validate.js';
 
 // keep: what "Add another here" carries over (place, date, location, type
-// and the people who gave consent this visit).
+// and the people who gave consent this visit), or what a Coach card's
+// "Record the commitment" starts with (type visit, the business, a note).
 export async function entryForm({ user, entryId = null, keep = null }) {
   const [projects, businesses] = await Promise.all([store.getRef('projects'), store.getRef('businesses')]);
   if (!projects.length) {
@@ -242,7 +243,7 @@ export async function entryForm({ user, entryId = null, keep = null }) {
         },
       }, 'Choose people named')));
 
-  const noteInput = h('textarea', { maxlength: 4000 }, v.note || '');
+  const noteInput = h('textarea', { maxlength: 4000 }, v.note || keep?.note || '');
   const noteLabel = h('span', {});
   const noteField = field({ id: 'f-note', label: '', input: noteInput });
   noteField.querySelector('label').append(noteLabel);
@@ -481,7 +482,9 @@ export async function entryForm({ user, entryId = null, keep = null }) {
 
   // Unsaved changes: anything the agent typed, chose or photographed. The
   // "Find a place" search box alone doesn't count; it only filters.
-  let dirty = false;
+  // A note filled in by a Coach card ("Record the commitment") counts as
+  // unsaved too: leaving would lose it.
+  let dirty = Boolean(!existing && keep?.note);
   form.addEventListener('input', (e) => { if (e.target !== filterInput) dirty = true; });
   form.addEventListener('change', (e) => { if (e.target !== filterInput) dirty = true; });
   const isDirty = () => dirty || state.photos.some((x) => x.isNew) || state.removedPhotoIds.length > 0;

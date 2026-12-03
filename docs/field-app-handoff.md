@@ -90,9 +90,17 @@ Owner: Michael (backup: Ash). The design and the reasons behind it are in [field
 - **Sync can take up to 15 seconds longer** when the agent has Coach questions waiting, because they're answered inside the sync (capped at 15 s; the rest wait for the next sync).
 - **7-digit amounts typed without commas are scrubbed as phone numbers** (e.g. "1500000" in a question), also when a full stop or comma follows ("1500000."). With commas ("1,500,000") or decimals ("1500000.50") they're kept. The AI still gets the business's real numbers from the database, so only the question text loses it. (Since the punctuation fix, a phone number at the end of a sentence, "Call 749 1234.", is removed too; before, it got through.)
 - **Pijin cards are drafts** until an SRCA staff member checks each one and the DRAFT marker is removed (runbook).
+- **Cards v2: Pijin is all draft again.** The 30 cards' Pijin texts (rewritten for the numbered layout) and the five "Find the right card" questions are drafts until SRCA staff check them. Cards staff had already approved or edited keep their old text (and show as plain text, not numbered steps) until someone updates them by hand.
+- **Cards v2: no local examples yet.** Every card's "Local example" is a placeholder the phone hides. They need real stories from SRCA visits.
+- **Cards v2: an old app shows the new text with its labels.** A phone still on service worker v16 shows "You'll see: …", "Say: …" as plain lines until it takes the update ("Update ready"). Deploy the app before running `playbook_cards_v2.sql` (runbook).
+- **"Record the commitment" doesn't remember which card was used**, other than in the note's words ("Card PB-REC-01. Commitment: …"). See "Next phase".
 - **Admins can't yet see Coach questions or ratings.** They're in the database (`coach_question`, `helpful`), with no staff page yet.
 - **Playbook card text can't be edited in the app.** Staff can approve a card's Pijin text (`/admin/playbook`), but corrections are still SQL (runbook). Signing out a phone, withdrawing consent and removing a photo now have buttons (Phase 6b).
-- **First load on DevTools "Slow 3G" shows the sign-in screen at about 9 s**, over the 5 s target (see below). On Lighthouse's standard mobile profile it's 1.8 s. After the first visit the app opens from the phone's cache.
+- **First load on DevTools "Slow 3G" shows the sign-in screen at about 9 s**, over the 5 s target (see below). On Lighthouse's standard mobile profile it's 1.8 s. After the first visit the app opens from the phone's cache. Re-measured with cards v2 (same profile, 3 runs): main content at **9.1 s** median (9.1, 9.1, 9.0), performance 60, against 9.0 s and 61 in Phase 6. That's the same within run-to-run noise: the card screens load only when Coach is opened, so the first screen didn't change.
+- **Sync data with cards v2** (measured on the test database, brotli as Chrome negotiates it, headers included):
+  - **First sync after `playbook_cards_v2.sql` runs: 16.7 KB** as sent (15.8 KB body, 58.5 KB uncompressed), carrying all 30 cards in English and Pijin. Each phone downloads this once.
+  - **A normal sync with no card changes: 1.1 KB** as sent (a 191-byte body plus headers; too small to compress). A sync with nothing to send is that one request.
+  - For comparison, signing in on a new phone is 17.1 KB with v2 cards, against 8.2 KB with the v1 cards.
 - **Unsynced data on a lost phone isn't encrypted** (threat model above).
 - **The merge suggestion is lost on refresh.** It isn't stored, so reloading the page after **Suggest a merge** asks the browser to send the form again (another AI call). **Use suggestion** keeps the choices in the page address instead.
 - **The scrubber in the merge suggestion only knows names it has been told about** (the two agents, their consent records, businesses). A name of someone else typed into a note would still be sent. Same limit as the Coach (threat model above).
@@ -105,6 +113,16 @@ Owner: Michael (backup: Ash). The design and the reasons behind it are in [field
 - **Owner emails link to `ADMIN_BASE_URL`**, or to the address the page was opened on if it isn't set. Set it in production so links always point at the public domain.
 - **Pillar focus is set on `/admin/inquiries`** (admins), not on Heidi's staff page, which we don't own.
 
+## Next phase: coaching log
+
+Cards v2 deliberately adds no data: "Record the commitment" only pre-fills a visit note the agent can edit. The next step is a real coaching log, so SRCA can see whether coaching works:
+
+- **Commitment as data.** A visit can record the card code, the commitment and the "next visit, check" as their own fields (a `coaching_commitment` row linked to the entry and the card), not only words in the note.
+- **Follow-up results.** On the next visit to the same business, the phone shows the open commitment first (card PB-VIS-04) and the agent records the result: done, partly, not done, with a short note. That closes the commitment.
+- **Adoption rate per card.** A staff page per card: times used, commitments made, share followed up, and share done at follow-up, by topic and by agent. That shows which cards work, which need rewriting, and which agents need support.
+
+It needs a schema change (new table, migration on RDS), sync support for the new rows, and a staff page. The existing notes ("Card <code>. Commitment: …") can be read back into the new table once it exists.
+
 ## Quality checks
 
 ### Lighthouse on `/field/` (first visit, mobile)
@@ -116,12 +134,13 @@ Lighthouse 12.8, headless Chromium, run against the app on the test database. Re
 | DevTools **Slow 3G** (2 s latency, 400 kbps, 4x CPU slowdown), as in plan §6 | 61 | 100 | 100 | **9.0 s** | 4.6 s | 101 KiB |
 | Lighthouse default mobile (simulated Slow 4G, 4x CPU) | 99 | 100 | 100 | 1.8 s | 1.7 s | 103 KiB |
 | **Repeat visit**, DevTools Slow 3G, service worker installed (Phase 6b) | 100 | 100 | 100 | **0.2 s** | 0.2 s | 0 KiB over the network |
+| DevTools **Slow 3G**, as above, with **cards v2** (PR #42; median of 3 runs: 9.1, 9.1, 9.0 s) | 60 | 100 | 100 | **9.1 s** | 4.7 s (median) | 103 KiB |
 
 Slow 3G, step by step (Phase 6): 15.0 s and 238 KiB at the start; gzip for `/field` and `/css` plus `modulepreload` brought it to 11.1 s and 129 KiB; loading the entry form and Coach code only when opened, and not preloading the font, brought it to 9.0 s and 101 KiB. The rest is round trips: on this profile every request waits 2 s, so even the HTML plus one parallel round of code takes about 4-5 s before anything is drawn. Getting under 5 s would mean putting the first screen in the HTML itself, which would flash the wrong screen at agents who are already signed in; not done.
 
 **Repeat visit:** the first visit above installs the service worker; the second Lighthouse run uses the same browser profile with storage kept (`--disable-storage-reset`). To be sure it was the worker and not the browser's HTTP cache (static files have a 1-day cache), the profile's HTTP cache was deleted before that run, keeping only the worker's storage: all 20 requests were answered without touching the network, and the main content showed at 0.2 s. Report: `docs/quality/lighthouse-field-slow3g-repeat.json`. So an agent waits about 9 s on Slow 3G once, the first time; every later open is instant, with or without signal.
 
-**First load under 1 MB:** yes, 238 KB (54 requests) measured by `test/e2e/screenshots.spec.js`, which also counts everything the service worker downloads for offline use.
+**First load under 1 MB:** yes, 251 KB (56 requests; 238 KB before cards v2 added `card-format.js` and `diagnose.js`) measured by `test/e2e/screenshots.spec.js`, which also counts everything the service worker downloads for offline use.
 
 ### axe (WCAG 2.0/2.1/2.2 A and AA)
 
@@ -131,4 +150,5 @@ Slow 3G, step by step (Phase 6): 15.0 s and 238 KiB at the start; gzip for `/fie
 - Admin pages: 1 serious violation on the first 4 (Phase 6), in our shared header: the logo link's accessible name ("Solomon Rise and Care staff dashboard") didn't contain its visible text ("Solomon Rise & Care Staff workspace") (WCAG 2.5.3, Label in Name). Fixed in `views/admin/field/head.ejs` (since removed: every admin page now uses Heidi's shell); now **0** on all 9 admin pages.
 - Contact inquiries (crm-core): the list (all, filtered, empty), a record as an editor and as a viewer, and the list and record at 390 px; since crm-ai also a record with AI triage and a reply draft: **0**. A full run now scans 32 pages, all at 0.
 - Optional MFA for field agents (field-mfa-optional): the field **Me** tab with the authenticator note, and, at phone width, `/admin/login`, **Set up an authenticator (recommended)** and **You’re set up** after **Skip for now**: **0**. A full run now scans 36 pages.
+- Coach cards v2: Coach home with no signal (English and Pijin), a "Find the right card" question and its no-match screen, a v2 card, an old free-text card, and the visit form pre-filled by **Record the commitment**, at 360x740: **0**. A full run now scans 43 pages.
 - Teammates' files: nothing found.

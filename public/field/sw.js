@@ -17,7 +17,7 @@
 import { syncNow } from './js/sync-engine.js';
 import * as store from './js/db.js';
 
-const CACHE_VERSION = 'srca-field-v16';
+const CACHE_VERSION = 'srca-field-v17';
 
 const SHELL = [
   '/field/',
@@ -38,11 +38,13 @@ const SHELL = [
   '/field/js/app.js',
   '/field/js/api.js',
   '/field/js/canonical.js',
+  '/field/js/card-format.js',
   '/field/js/coach.js',
   '/field/js/coach-match.js',
   '/field/js/payload.js',
   '/field/js/consent.js',
   '/field/js/db.js',
+  '/field/js/diagnose.js',
   '/field/js/forms.js',
   '/field/js/gps.js',
   '/field/js/photo.js',
