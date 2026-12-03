@@ -36,6 +36,8 @@ describe('smoke', () => {
     expect(contact.text).not.toContain('class="inquiry-form"');
     const partnership = await request(app).get('/contact?type=business').expect(200);
     expect(partnership.text).toContain('value="business" selected');
+    const jobs = await request(app).get('/our-work/job-creation').expect(200);
+    expect(jobs.text).toContain('href="/our-work/impact-map#impact-map-search">Find a business or project</a>');
     await request(app).get('/donor-assets/css/tokens.css').expect(200).expect('Content-Type', /text\/css/);
     await request(app).get('/assets/leaflet/leaflet.js').expect(200).expect('Content-Type', /javascript/);
   });
@@ -49,6 +51,8 @@ describe('smoke', () => {
     const locations = projects.map(([id, name, category]) => ({ id, name, category }));
     const reports = new Map(projects.map(([slug]) => [slug, { slug }]));
     const html = renderImpactMap({ locations }, String, { reports });
+    expect(html).toContain('Find a business or project');
+    expect(html).toContain('data-map-search-text="Auki Water Tanks Water and shelter"');
     for (const [slug, , , file] of projects) {
       const src = `/donor-assets/photos/${file}`;
       const detail = html.slice(html.indexOf(`data-map-detail="${slug}"`)).split('</article>')[0];

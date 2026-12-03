@@ -1457,6 +1457,9 @@ body {
   font-size: var(--text-h3);
 }
 
+#impact-map-search { scroll-margin-block-start: 7.4rem; }
+.impact-map-search { margin-block-end: var(--space-3); }
+
 .impact-map-list ul {
   margin: 0;
   padding: 0;
