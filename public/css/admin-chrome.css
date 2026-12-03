@@ -61,10 +61,7 @@ body:has(.admin-auth-page, .admin-shell) {
   color: var(--cream);
 }
 
-.admin-footer-inner {
-  justify-content: center;
-  gap: var(--space-3);
-}
+.admin-footer-inner { gap: var(--space-3); }
 
 .admin-footer-brand {
   display: inline-flex;
