@@ -89,6 +89,13 @@ async function getImpactMap() {
   }
 }
 
+// Browser tab titles. The home page carries the full name and what SRCA is,
+// which is also what search results and shared links show; other pages lead
+// with their own name so open tabs stay easy to tell apart.
+const SITE_NAME = 'Solomon Rise &amp; Care Association';
+const HOME_TITLE = `${SITE_NAME} | Solomon Islands non-profit`;
+const pageTitle = title => (title === 'Home' ? HOME_TITLE : `${escapeHtml(title)} | ${SITE_NAME}`);
+
 function publicPage(title, file, { impact, map = false, inquiry = false, accountability = false, news = false } = {}) {
   const contentFile = new URL(file, pagesDirectory);
 
@@ -160,7 +167,7 @@ function publicPage(title, file, { impact, map = false, inquiry = false, account
     body += renderLocalReminders(request, file);
     response.send(layout
       .replace('{{pageClass}}', () => file === 'home.html' ? ' home-page' : '')
-      .replace('{{title}}', () => title)
+      .replace('{{title}}', () => pageTitle(title))
       .replace('{{staffLogin}}', () => request.app.locals.showDonorStaffLogin
         ? '<a href="/admin/login">Staff login</a>'
         : '')
@@ -197,7 +204,7 @@ router.get('/news/:slug', async (request, response, next) => {
   const layout = await readFile(layoutFile, 'utf8');
   response.send(layout
     .replace('{{pageClass}}', () => '')
-    .replace('{{title}}', () => escapeHtml(issue.subject))
+    .replace('{{title}}', () => pageTitle(issue.subject))
     .replace('{{staffLogin}}', () => request.app.locals.showDonorStaffLogin ? '<a href="/admin/login">Staff login</a>' : '')
     .replace('{{content}}', () => newsletter().renderNewsIssue(issue)));
 });
