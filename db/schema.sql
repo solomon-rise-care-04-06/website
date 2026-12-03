@@ -15,14 +15,20 @@
 --
 -- Sections: 1 extensions · 2 tables (parents first) · 3 indexes ·
 --           4 reference data · 5 public views · 6 contact status trigger
--- Sample data lives in db/seed.sql, not here. The login library creates
--- its own session table, which is not listed here.
+-- Sample data lives in db/seed.sql, not here.
 -- =====================================================================
 
 -- 1. Extensions
 CREATE EXTENSION IF NOT EXISTS citext;    -- case-insensitive email matching
 
 -- 2. Tables
+
+-- Browser sessions for connect-pg-simple. Field device sessions use field_session.
+CREATE TABLE public."session" (
+    sid                    VARCHAR PRIMARY KEY,
+    sess                   JSON NOT NULL,
+    expire                 TIMESTAMP(6) NOT NULL
+);
 
 -- province: DESIGN: lookup table added so Project/Business/Staff Province can only hold valid provinces.
 CREATE TABLE province (
@@ -69,7 +75,7 @@ CREATE TABLE organization (
 -- ai_call_log: call_id replaces (Feature, Call At).
 CREATE TABLE ai_call_log (
     call_id                BIGSERIAL PRIMARY KEY,
-    feature                VARCHAR(16) NOT NULL CHECK (feature IN ('triage', 'draft_reply', 'entry_summary', 'supporter_email', 'weekly_digest', 'newsletter_draft', 'coach_answer')),
+    feature                VARCHAR(16) NOT NULL CHECK (feature IN ('triage', 'draft_reply', 'entry_summary', 'supporter_email', 'weekly_digest', 'newsletter_draft', 'coach_answer', 'conflict_merge')),
     model_id               VARCHAR(80) NOT NULL,
     input_tokens           INT,
     output_tokens          INT,
@@ -169,7 +175,10 @@ CREATE TABLE university_project (
     skills_needed          VARCHAR(300),
     funding_usd            NUMERIC(10,2),
     apply_by               DATE,
-    status                 VARCHAR(12) NOT NULL DEFAULT 'open',
+    -- open: taking applications; closed: not taking any; funded: a team was
+    -- chosen and the work is under way (migration 004).
+    status                 VARCHAR(12) NOT NULL DEFAULT 'open'
+                           CONSTRAINT university_project_status_check CHECK (status IN ('open', 'closed', 'funded')),
     created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -279,7 +288,22 @@ CREATE TABLE newsletter (
     approved_at            TIMESTAMPTZ,
     sent_at                TIMESTAMPTZ,
     created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
-    CONSTRAINT newsletter_period_order CHECK (period_end >= period_start)
+    -- The public /news page (db/migrations/001_newsletter_news_page.sql adds
+    -- these to an existing database). slug comes from the period on approval.
+    slug                   VARCHAR(120) UNIQUE,
+    summary                VARCHAR(300),
+    recipient_count        INT CHECK (recipient_count >= 0),
+    web_published_at       TIMESTAMPTZ,
+    web_hidden_at          TIMESTAMPTZ,
+    web_hidden_by          INT REFERENCES app_user(user_id),
+    web_hidden_reason      VARCHAR(200),
+    CONSTRAINT newsletter_period_order CHECK (period_end >= period_start),
+    CONSTRAINT newsletter_period_unique UNIQUE (period_start, period_end),
+    -- Only an approved (or sent) issue with a slug and an approver can be on /news.
+    CONSTRAINT newsletter_web_needs_approval CHECK (web_published_at IS NULL
+        OR (status IN ('approved', 'sent') AND slug IS NOT NULL AND approved_by IS NOT NULL)),
+    CONSTRAINT newsletter_hidden_needs_published CHECK (web_hidden_at IS NULL OR web_published_at IS NOT NULL),
+    CONSTRAINT newsletter_hidden_together CHECK ((web_hidden_at IS NULL) = (web_hidden_by IS NULL))
 );
 
 -- content_version: version_id replaces (Page, Block, Created At).
@@ -417,8 +441,16 @@ CREATE TABLE university_application (
     contact_id             INT NOT NULL REFERENCES contact(contact_id),
     team_size              SMALLINT,
     proposal               TEXT,
-    status                 VARCHAR(12) NOT NULL DEFAULT 'submitted',
-    submitted_at           TIMESTAMPTZ NOT NULL DEFAULT now()
+    status                 VARCHAR(12) NOT NULL DEFAULT 'submitted'
+                           CONSTRAINT university_application_status_check CHECK (status IN ('submitted', 'approved', 'rejected', 'withdrawn')),
+    submitted_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- The contact-form inquiry this application came in with (migration 004),
+    -- so staff review it on /admin/inquiries/:id. One application per inquiry.
+    inquiry_id             INT REFERENCES inquiry(inquiry_id) ON DELETE SET NULL
+                           CONSTRAINT university_application_inquiry_unique UNIQUE,
+    decided_by             INT REFERENCES app_user(user_id),
+    decided_at             TIMESTAMPTZ,
+    decision_note          VARCHAR(500)
 );
 
 -- application_score: NEW. score_id replaces the 4-part key; (application_id, criterion_id, reviewer_id) stays UNIQUE.
@@ -441,14 +473,31 @@ CREATE TABLE milestone (
     title                  VARCHAR(120) NOT NULL,
     due_date               DATE,
     funding_usd            NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (funding_usd >= 0),
-    status                 VARCHAR(10) NOT NULL DEFAULT 'open',
+    -- open -> reported (team sent its progress report) -> approved (staff
+    -- accepted it) -> released (money sent). Migration 004.
+    status                 VARCHAR(10) NOT NULL DEFAULT 'open'
+                           CONSTRAINT milestone_status_check CHECK (status IN ('open', 'reported', 'approved', 'released')),
     funds_released_at      TIMESTAMPTZ,
     released_by            INT REFERENCES app_user(user_id),
     progress_report        TEXT,
     report_submitted_at    TIMESTAMPTZ,
     report_approved_by     INT REFERENCES app_user(user_id),
+    report_approved_at     TIMESTAMPTZ,
     UNIQUE (application_id, milestone_no)
 );
+
+-- The app's own role reads and changes the university board (/admin/projects,
+-- lib/university.js; the public site's form adds applications). Skipped where
+-- the role doesn't exist, e.g. a laptop. Same grants as migration 004.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'srca_app') THEN
+    GRANT SELECT ON TABLE rubric_criterion TO srca_app;
+    GRANT SELECT, INSERT, UPDATE ON TABLE university_project, university_application, application_score, milestone TO srca_app;
+    GRANT USAGE, SELECT ON SEQUENCE university_project_uproject_id_seq, university_application_application_id_seq,
+      application_score_score_id_seq, milestone_milestone_id_seq TO srca_app;
+  END IF;
+END $$;
 
 -- fund_allocation: allocation_id replaces (Year, Category, Pillar); that combination stays UNIQUE.
 CREATE TABLE fund_allocation (
@@ -542,7 +591,13 @@ CREATE TABLE ai_triage (
     spam_flag              BOOLEAN NOT NULL DEFAULT false,
     confidence             NUMERIC(3,2) CHECK (confidence BETWEEN 0 AND 1),
     draft_reply            TEXT,
-    created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- Migration 003 (CRM AI triage, lib/crm-ai.js):
+    suggested_pillar_ids   SMALLINT[] NOT NULL DEFAULT '{}',
+    status                 VARCHAR(8) NOT NULL DEFAULT 'ok' CONSTRAINT ai_triage_status_check CHECK (status IN ('ok', 'failed')),
+    call_id                BIGINT REFERENCES ai_call_log(call_id) ON DELETE SET NULL,
+    reason                 VARCHAR(300),
+    decisions              JSONB NOT NULL DEFAULT '{}'
 );
 
 -- business_metric: DESIGN: subtype of field_entry (1:0..1). Only business_metrics entries have these columns, so splitting them out avoids mostly-empty columns.
@@ -621,6 +676,30 @@ CREATE TABLE story_version (
     published_at           TIMESTAMPTZ
 );
 
+-- Drafts and publishing (lib/versions.js, migration 005): at most one open
+-- draft and one published version per business, page text block and story;
+-- older versions are 'archived' history. The database enforces it, so two
+-- staff publishing at once can't leave two live versions.
+CREATE UNIQUE INDEX business_version_one_draft     ON business_version (business_id) WHERE status = 'draft';
+CREATE UNIQUE INDEX business_version_one_published ON business_version (business_id) WHERE status = 'published';
+CREATE UNIQUE INDEX content_version_one_draft      ON content_version (block_id)     WHERE status = 'draft';
+CREATE UNIQUE INDEX content_version_one_published  ON content_version (block_id)     WHERE status = 'published';
+CREATE UNIQUE INDEX story_version_one_draft        ON story_version (story_id)       WHERE status = 'draft';
+CREATE UNIQUE INDEX story_version_one_published    ON story_version (story_id)       WHERE status = 'published';
+
+-- The app's own role edits drafts and publishes (/admin/content). No DELETE:
+-- drafts are replaced or archived, never removed. Same grants as migration 005.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'srca_app') THEN
+    GRANT SELECT ON TABLE content_block TO srca_app;
+    GRANT SELECT, UPDATE ON TABLE business TO srca_app;
+    GRANT SELECT, INSERT, UPDATE ON TABLE business_version, content_version, story_version TO srca_app;
+    GRANT USAGE, SELECT ON SEQUENCE business_version_version_id_seq, content_version_version_id_seq,
+      story_version_version_id_seq TO srca_app;
+  END IF;
+END $$;
+
 -- email_log: email_id replaces the weak natural key.
 CREATE TABLE email_log (
     email_id               SERIAL PRIMARY KEY,
@@ -696,7 +775,16 @@ CREATE TABLE ai_override (
     field_name             VARCHAR(20) NOT NULL,
     staff_value            VARCHAR(50),
     staff_id               INT NOT NULL REFERENCES app_user(user_id),
-    created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    ai_value               VARCHAR(50)            -- migration 003
+);
+
+-- staff_pillar_focus: which pillars each staff member looks after (migration
+-- 003). Given to the AI triage for its owner suggestion.
+CREATE TABLE staff_pillar_focus (
+    user_id                INT NOT NULL REFERENCES app_user(user_id) ON DELETE CASCADE,
+    pillar_id              SMALLINT NOT NULL REFERENCES pillar(pillar_id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, pillar_id)
 );
 
 -- photo_consent: Bridge table; composite PK of two surrogate FKs.
@@ -723,6 +811,7 @@ CREATE TABLE entry_ai_tag (
 
 -- =====================================================================
 -- 3. Indexes (beyond the ones PRIMARY KEY and UNIQUE create)
+CREATE INDEX "IDX_session_expire" ON public."session" (expire);
 -- =====================================================================
 -- Review queue: pending entries, oldest first.
 CREATE INDEX field_entry_review_idx   ON field_entry (review_status, recorded_at);
@@ -780,7 +869,9 @@ INSERT INTO support_type (name) VALUES
 INSERT INTO rubric_criterion (name, description, max_points) VALUES
   ('Feasibility', 'Can the team deliver in one semester?',             10),
   ('Impact',      'How much will this help SRCA staff or communities?', 10),
-  ('Team Skills', 'Does the team have the skills needed?',               5);
+  ('Team Skills', 'Does the team have the skills needed?',               5),
+  ('Fit with SRCA''s pillars', 'Does it serve one of SRCA''s pillars and the people in it?', 5),
+  ('Sustainability after handoff', 'Can SRCA staff keep it running after the students leave?', 5);
 
 -- Review-queue and dashboard flags. Plain SQL rules, no AI, so they are
 -- free and still work when the AI service is down.
@@ -869,6 +960,18 @@ WHERE ph.upload_status = 'uploaded'
         )
      )
   );
+
+-- Newsletter issues on the public /news page: approved (or sent), put on the
+-- web, and not hidden. body_html still holds {fig:N} / {story:<id>} /
+-- {photo:<id>} placeholders; lib/newsletter.js fills them at render time,
+-- re-checking consent, so a withdrawn consent drops that story or photo
+-- from every past issue.
+CREATE VIEW v_public_newsletters AS
+SELECT newsletter_id, slug, subject, summary, period_start, period_end, web_published_at, body_html
+FROM newsletter
+WHERE status IN ('approved', 'sent')
+  AND web_published_at IS NOT NULL
+  AND web_hidden_at IS NULL;
 
 -- Business profiles: progress toward self-sustaining, from the latest
 -- approved month. progress_pct = latest monthly revenue / target.

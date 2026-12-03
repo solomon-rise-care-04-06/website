@@ -1,5 +1,5 @@
--- Align the original demo publications with the current public site copy.
--- Exact old-body checks make this safe to repeat and preserve any staff-edited text.
+-- 006: Align original demo page text with the approved public-site copy.
+-- Exact old-body checks make this safe to repeat and preserve staff edits.
 BEGIN;
 
 UPDATE content_version AS version

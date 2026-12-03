@@ -23,6 +23,7 @@ Use the shared tokens in `public/css/tokens.css` and components in `public/css/c
 
 ## Motion and controls
 
+- Use the shared inset navy underline for focused text fields, text areas, and dropdowns. Keep the resting background on click, tap, and keyboard focus. Omit the outer ring.
 - Keep automatic homepage photo transitions slow and subtle. Respect reduced-motion preferences.
 - Provide visible, accessible arrows for carousels visitors are expected to browse. Use clear labels and keyboard access. Do not add visible slideshow controls to a section unless that interaction is wanted.
 

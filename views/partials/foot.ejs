@@ -1,5 +1,17 @@
-  <footer class="site-footer">
-    <p>Solomon Rise &amp; Care Association</p>
-  </footer>
+  <% if (locals.adminChrome) { %>
+    <footer class="admin-footer">
+      <div class="admin-footer-inner">
+        <span class="admin-footer-brand">
+          <img src="/brand/03-symbol-only.svg" alt="" width="900" height="810">
+          <span>SR&amp;C</span>
+        </span>
+        <p class="admin-footer-tagline">Rising Together, Caring Forever</p>
+      </div>
+    </footer>
+  <% } else { %>
+    <footer class="site-footer">
+      <p>Solomon Rise &amp; Care Association</p>
+    </footer>
+  <% } %>
 </body>
 </html>

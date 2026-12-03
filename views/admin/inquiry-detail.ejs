@@ -1,32 +1,299 @@
-<%- include('field/head') %>
-<main id="main" class="review-shell">
-  <p><a class="srca-link" href="/admin/inquiries">Back to inquiries</a></p>
-  <h1><%= contactName(inquiry) %></h1>
-  <p><%= labels[inquiry.inquiry_type] %> · <%= inquiry.first_response_at ? 'Responded' : 'New' %></p>
-  <section class="srca-card" aria-labelledby="inquiry-message">
-    <h2 id="inquiry-message">Message</h2>
-    <% for (const line of inquiry.message.split(/\r?\n/)) { %><div><%= line %></div><% } %>
-    <h2>Details</h2>
-    <dl>
-      <dt>Email</dt><dd><a href="mailto:<%= encodeURIComponent(inquiry.email) %>"><%= inquiry.email %></a></dd>
-      <% if (inquiry.phone) { %><dt>Phone</dt><dd><%= inquiry.phone %></dd><% } %>
-      <% if (inquiry.organization) { %><dt>Organization</dt><dd><%= inquiry.organization %><% if (inquiry.role_title) { %> · <%= inquiry.role_title %><% } %></dd><% } %>
-      <% if (inquiry.country_code) { %><dt>Region</dt><dd><%= [inquiry.state_region, inquiry.country_code.trim()].filter(Boolean).join(', ') %></dd><% } %>
-      <% if (inquiry.giving_range) { %><dt>Giving range</dt><dd><%= inquiry.giving_range.replaceAll('_', ' ') %></dd><% } %>
-      <% if (inquiry.university_program) { %><dt>University and program</dt><dd><%= inquiry.university_program %></dd><% } %>
-      <% if (inquiry.pillars.length) { %><dt>Pillars</dt><dd><%= inquiry.pillars.join(', ') %></dd><% } %>
-      <% if (inquiry.support.length) { %><dt>Support</dt><dd><%= inquiry.support.map(value => value.replaceAll('_', ' ')).join(', ') %></dd><% } %>
-      <dt>Source page</dt><dd><%= inquiry.source_page %></dd>
-      <dt>Received (Honiara time)</dt><dd><%= displayDate(inquiry.submitted_at) %></dd>
-      <dt>Receipt email</dt><dd><% if (inquiry.receipt_id?.startsWith('preview-')) { %>Recorded in local preview<% } else if (inquiry.auto_reply_sent_at) { %>Sent <%= displayDate(inquiry.auto_reply_sent_at) %><% } else if (inquiry.receipt_status === 'failed') { %>Sending failed<% } else { %>Awaiting confirmation<% } %></dd>
-      <% if (inquiry.first_response_at) { %><dt>First response (Honiara time)</dt><dd><%= displayDate(inquiry.first_response_at) %></dd><% } %>
-    </dl>
+<%- include('field/shell-head') %>
+<%
+  const i = inquiry;
+  const v = values || {};
+  const errs = v.errors || {};
+  const yesNo = (b) => (b ? 'Yes' : 'No');
+  const words = (s) => String(s).replaceAll('_', ' ');
+  const TEMPLATES = { auto_reply: 'Receipt email', staff_alert: 'Staff alert', owner_alert: 'Staff alert', owner_assigned: 'Owner email', reply: 'Reply', newsletter: 'Newsletter' };
+  // The form being re-shown after an error keeps what was typed.
+  const typed = (form, key, fallback) => (v.form === form && v[key] !== undefined ? v[key] : fallback);
+  const VALUE_LABELS = { low: 'Low', medium: 'Medium', high: 'High' };
+  const staffName = (id) => (staff.find((x) => String(x.user_id) === String(id)) || {}).full_name || (id ? 'a former staff member' : 'No owner');
+  const pillarName = (slug) => (pillars.find((p) => p.slug === slug) || {}).name || slug;
+  // How each triage field reads, for the AI value and staff decisions.
+  const show = {
+    type: (x) => TYPES[x] || x,
+    pillars: (x) => (x ? String(x).split(',').map(pillarName).join(', ') : 'None'),
+    value: (x) => VALUE_LABELS[x] || x,
+    spam: (x) => (x === 'yes' ? 'Spam' : 'Not spam'),
+    owner: (x) => staffName(x),
+  };
+  const currentPillars = pillars.filter((p) => i.pillars.includes(p.name)).map((p) => p.slug);
+  const now = { type: i.inquiry_type, pillars: currentPillars.slice().sort().join(','), value: null, spam: i.is_spam ? 'yes' : 'no', owner: i.owner_user_id == null ? '' : String(i.owner_user_id) };
+  const aiOf = triage && triage.status === 'ok' ? {
+    type: triage.suggested_type, pillars: triage.suggested_pillars.slice().sort().join(','), value: triage.suggested_value,
+    spam: triage.spam_flag ? 'yes' : 'no', owner: triage.suggested_owner_id == null ? '' : String(triage.suggested_owner_id),
+  } : null;
+  const FIELD_LABELS = { type: 'Type', pillars: 'Pillars', value: 'Likely value', spam: 'Spam', owner: 'Owner' };
+%>
+<main id="main" class="admin-main">
+  <section class="admin-welcome" aria-labelledby="page-title">
+    <p class="admin-eyebrow">Contact inquiry</p>
+    <h1 id="page-title" class="srca-heading--hunter"><%= contactName(i) %></h1>
+    <p class="admin-intro">
+      <%= TYPES[i.inquiry_type] %> · received <%= displayDate(i.submitted_at) %> · <%= STATUSES[i.status] %>
+      <% if (i.needs_reply) { %> <span class="review-chip review-chip--red">Needs a reply</span><% } %>
+      <% if (i.is_spam) { %> <span class="review-chip review-chip--yellow">Spam</span><% } %>
+    </p>
+    <p class="admin-intro"><a class="srca-link" href="/admin/inquiries">Back to inquiries</a></p>
   </section>
-  <% if (mayRespond && !inquiry.first_response_at) { %>
-    <form method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/responded">
-      <p>After replying to the sender, record your response here.</p>
-      <button type="submit" class="srca-button">Mark as responded</button>
-    </form>
+
+  <% if (message) { %>
+  <p class="srca-notice<%= message.type === 'error' ? ' srca-notice--error' : '' %>" role="<%= message.type === 'error' ? 'alert' : 'status' %>"><%= message.text %></p>
   <% } %>
+
+  <div class="crm-record">
+    <div class="crm-main">
+      <section class="admin-card" aria-labelledby="message-title">
+        <h2 id="message-title" class="crm-card-title">Message</h2>
+        <div class="crm-message"><%= i.message %></div>
+      </section>
+
+      <section class="admin-card admin-section" aria-labelledby="details-title">
+        <h2 id="details-title" class="crm-card-title">Inquiry details</h2>
+        <dl class="review-facts">
+          <dt>Email</dt><dd><a class="srca-link" href="mailto:<%= encodeURIComponent(i.email) %>"><%= i.email %></a></dd>
+          <% if (i.phone) { %><dt>Phone</dt><dd><%= i.phone %></dd><% } %>
+          <dt>Type</dt><dd><%= TYPES[i.inquiry_type] %></dd>
+          <% if (i.giving_range) { %><dt>Giving range</dt><dd><%= words(i.giving_range) %></dd><% } %>
+          <% if (i.university_program) { %><dt>University and program</dt><dd><%= i.university_program %></dd><% } %>
+          <dt>Pillars</dt><dd><%= i.pillars.length ? i.pillars.join(', ') : 'None chosen' %></dd>
+          <dt>Support</dt><dd><%= i.support.length ? i.support.map(words).join(', ') : 'None chosen' %></dd>
+          <dt>Region</dt><dd><%= [i.state_region, i.country_code && i.country_code.trim()].filter(Boolean).join(', ') || 'Not given' %></dd>
+          <dt>Source page</dt><dd><%= i.source_page %></dd>
+          <dt>Newsletter</dt><dd><%= i.unsubscribed_at ? `Unsubscribed ${displayDate(i.unsubscribed_at)}` : i.newsletter_opt_in ? 'Opted in' : 'Not opted in' %></dd>
+          <dt>Consent to contact</dt><dd><%= yesNo(i.consent_to_contact) %><%= i.consent_at ? `, given ${displayDate(i.consent_at)}` : '' %></dd>
+          <dt>Received</dt><dd><%= displayDate(i.submitted_at) %></dd>
+          <dt>First response</dt><dd><%= i.first_response_at ? displayDate(i.first_response_at) : `Not yet (${waiting(i)})` %></dd>
+        </dl>
+      </section>
+
+      <% if (locals.application) { %><%- include('university-panel') %><% } %>
+
+      <% if (canEdit) { %>
+      <section class="admin-card admin-section" aria-labelledby="write-reply-title">
+        <h2 id="write-reply-title" class="crm-card-title">Reply to <%= i.email %></h2>
+        <p class="srca-help">Nothing is sent until you choose <strong>Send</strong>. The AI only writes a first draft: check every sentence before you send it.</p>
+        <form method="post" action="/admin/inquiries/<%= i.inquiry_id %>/reply/draft">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button class="srca-button srca-button--secondary" type="submit"><%= draft ? 'Draft a new reply (replaces the text below)' : 'Draft a reply' %></button>
+        </form>
+        <form method="post" action="/admin/inquiries/<%= i.inquiry_id %>/reply/save" class="crm-reply-form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <% if (draft && draft.ai_drafted) { %><p class="srca-small">Drafted by AI<%= draft.status === 'failed' ? '. The last send failed; nothing reached them.' : '' %></p><% } else if (draft && draft.status === 'failed') { %><p class="srca-small">The last send failed; nothing reached them.</p><% } %>
+          <div class="srca-field">
+            <label class="srca-label" for="reply-subject">Subject</label>
+            <input class="srca-control" id="reply-subject" name="subject" type="text" maxlength="150" value="<%= typed('reply/send', 'subject', typed('reply/save', 'subject', draft ? draft.subject : 'Your inquiry to Solomon Rise and Care')) %>">
+          </div>
+          <div class="srca-field">
+            <label class="srca-label" for="reply-body">Reply</label>
+            <textarea class="srca-control" id="reply-body" name="body" rows="12" maxlength="10000"><%= typed('reply/send', 'body', typed('reply/save', 'body', draft ? draft.body_text : '')) %></textarea>
+          </div>
+          <div class="review-confirm-actions">
+            <button class="srca-button" type="submit" formaction="/admin/inquiries/<%= i.inquiry_id %>/reply/send">Send<span class="srca-visually-hidden"> reply to <%= i.email %></span></button>
+            <button class="srca-button srca-button--secondary" type="submit">Save draft</button>
+            <button class="srca-button srca-button--secondary" type="button" data-copy-target="reply-body" hidden>Copy</button>
+            <span class="srca-small" data-copy-status aria-live="polite"></span>
+          </div>
+        </form>
+      </section>
+      <% } %>
+
+      <section class="admin-section" aria-labelledby="timeline-title">
+        <h2 id="timeline-title" class="crm-card-title">Timeline</h2>
+        <p class="srca-help">Everything for <%= i.email %>, newest first<%= inquiryCount > 1 ? `: ${inquiryCount} inquiries from this address` : '' %>.</p>
+        <ol class="crm-timeline">
+          <% for (const t of timeline) { %>
+          <li class="crm-event">
+            <p class="crm-event-head">
+              <span class="crm-event-kind"><%= { inquiry: 'Inquiry', status: 'Status', note: 'Note', email: 'Email' }[t.kind] %></span>
+              <span class="crm-event-time"><%= t.at ? displayDate(t.at) : 'Not sent' %></span>
+            </p>
+            <% if (t.kind === 'inquiry') { %>
+              <p>
+                <% if (t.current) { %><strong><%= TYPES[t.inquiry_type] %> (this inquiry)</strong><% } else { %><a class="srca-link" href="/admin/inquiries/<%= t.inquiry_id %>"><%= TYPES[t.inquiry_type] %> inquiry</a><% } %>
+                <% if (t.is_spam) { %> <span class="review-chip review-chip--yellow">Spam</span><% } %>
+                · <%= t.first_response_at ? `responded ${displayDate(t.first_response_at)}` : 'no response yet' %>
+              </p>
+              <% if (!t.current) { %><p class="crm-quote"><%= t.message.length > 200 ? `${t.message.slice(0, 200)}…` : t.message %></p><% } %>
+            <% } else if (t.kind === 'status') { %>
+              <p><%= t.from_status ? `${STATUSES[t.from_status] || t.from_status} to ` : 'Set to ' %><strong><%= STATUSES[t.to_status] || t.to_status %></strong><%= t.by_name ? ` by ${t.by_name}` : '' %></p>
+            <% } else if (t.kind === 'note') { %>
+              <p class="crm-quote"><%= t.body %></p>
+              <p class="srca-small">by <%= t.author %></p>
+            <% } else { %>
+              <p><%= TEMPLATES[t.template] || words(t.template || 'Email') %>: <%= t.subject || '(no subject)' %> · <%= t.status %> · to <%= t.to_address %></p>
+            <% } %>
+          </li>
+          <% } %>
+        </ol>
+      </section>
+    </div>
+
+    <aside class="crm-side" aria-label="Manage this contact">
+      <section class="admin-card" aria-labelledby="manage-title">
+        <h2 id="manage-title" class="crm-card-title">Status and owner</h2>
+        <% if (canEdit) { %>
+        <form method="post" action="/admin/inquiries/<%= i.inquiry_id %>/contact">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="srca-field">
+            <label class="srca-label" for="status">Status</label>
+            <select class="srca-control" id="status" name="status">
+              <% for (const [k, label] of Object.entries(STATUSES)) { %><option value="<%= k %>"<%= typed('contact', 'status', i.status) === k ? ' selected' : '' %>><%= label %></option><% } %>
+            </select>
+          </div>
+          <div class="srca-field">
+            <label class="srca-label" for="owner">Owner</label>
+            <select class="srca-control" id="owner" name="owner">
+              <option value="">No owner</option>
+              <% for (const s of staff) { %><option value="<%= s.user_id %>"<%= String(typed('contact', 'owner', i.owner_user_id ?? '')) === String(s.user_id) ? ' selected' : '' %>><%= s.full_name %></option><% } %>
+            </select>
+          </div>
+          <button class="srca-button" type="submit">Save</button>
+        </form>
+        <% } %>
+        <% if (ownerEmail && ownerEmail.status === 'failed') { %>
+        <p class="srca-notice srca-notice--error crm-inline-notice">Couldn’t email the owner (<%= ownerEmail.to_address %>). Let them know yourself.</p>
+        <% } %>
+        <% if (!canEdit) { %>
+        <dl class="review-facts"><dt>Status</dt><dd><%= STATUSES[i.status] %></dd><dt>Owner</dt><dd><%= i.owner_name || 'No owner' %></dd></dl>
+        <p class="srca-help">You have read-only access.</p>
+        <% } %>
+      </section>
+
+      <section class="admin-card" aria-labelledby="triage-title">
+        <h2 id="triage-title" class="crm-card-title">AI triage</h2>
+        <% if (!triage) { %>
+        <p>Not triaged yet.</p>
+        <% } else if (triage.status === 'failed') { %>
+        <p class="srca-notice srca-notice--error crm-inline-notice">Untriaged: the AI was unavailable when this was checked. Nothing else is affected.</p>
+        <% } else { %>
+        <p class="srca-help">Suggestions from the AI (<%= triage.model_id %>, <%= displayDate(triage.created_at) %>)<%= triage.confidence != null ? `, confidence ${Math.round(triage.confidence * 100)}%` : '' %>. Nothing changes until you accept or change each one.</p>
+        <% if (triage.reason) { %><p class="crm-quote">“<%= triage.reason %>”</p><% } %>
+        <% for (const f of ['type', 'pillars', 'value', 'spam', 'owner']) { const d = triage.decisions[f]; %>
+        <div class="crm-suggestion">
+          <h3 class="crm-subtitle" id="ai-<%= f %>"><%= FIELD_LABELS[f] %></h3>
+          <p>AI: <strong><%= aiOf[f] === '' && f === 'owner' ? 'No suggestion' : show[f](aiOf[f]) %></strong><% if (now[f] !== null && now[f] !== aiOf[f]) { %> · now: <%= show[f](now[f]) %><% } %></p>
+          <% if (d) { %>
+          <p class="srca-small"><%= d.decision === 'changed' ? `Changed to ${show[f](d.staff_value)}` : 'Accepted' %> by <%= staffName(d.by) %>, <%= displayDate(d.at) %></p>
+          <% } else if (canEdit) { %>
+          <form method="post" action="/admin/inquiries/<%= i.inquiry_id %>/triage/<%= f %>" class="crm-suggestion-form">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <% if (!(f === 'owner' && aiOf[f] === '')) { %>
+            <button class="srca-button srca-button--secondary" type="submit" name="decision" value="accept">Accept<span class="srca-visually-hidden"> <%= FIELD_LABELS[f].toLowerCase() %></span></button>
+            <% } %>
+            <details class="crm-change">
+              <summary>Change<span class="srca-visually-hidden"> <%= FIELD_LABELS[f].toLowerCase() %></span></summary>
+              <% if (f === 'pillars') { %>
+              <fieldset class="crm-fieldset">
+                <legend class="srca-visually-hidden">Pillars</legend>
+                <% for (const p of pillars) { %>
+                <div class="review-inline-check">
+                  <input class="srca-checkbox" type="checkbox" id="ai-pillar-<%= p.slug %>" name="value" value="<%= p.slug %>"<%= triage.suggested_pillars.includes(p.slug) ? ' checked' : '' %>>
+                  <label class="srca-label" for="ai-pillar-<%= p.slug %>"><%= p.name %></label>
+                </div>
+                <% } %>
+              </fieldset>
+              <% } else { %>
+              <label class="srca-label" for="ai-value-<%= f %>">New <%= FIELD_LABELS[f].toLowerCase() %></label>
+              <select class="srca-control" id="ai-value-<%= f %>" name="value">
+                <% const opts = f === 'type' ? Object.entries(TYPES) : f === 'value' ? Object.entries(VALUE_LABELS) : f === 'spam' ? [['no', 'Not spam'], ['yes', 'Spam']] : [['', 'No owner'], ...staff.map((x) => [String(x.user_id), x.full_name])]; %>
+                <% for (const [k, label] of opts) { %><option value="<%= k %>"<%= k === aiOf[f] ? ' selected' : '' %>><%= label %></option><% } %>
+              </select>
+              <% } %>
+              <button class="srca-button srca-button--secondary" type="submit" name="decision" value="change">Save change<span class="srca-visually-hidden"> to <%= FIELD_LABELS[f].toLowerCase() %></span></button>
+            </details>
+          </form>
+          <% } %>
+        </div>
+        <% } %>
+        <% } %>
+        <% if (canEdit) { %>
+        <form method="post" action="/admin/inquiries/<%= i.inquiry_id %>/triage">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button class="srca-button srca-button--secondary" type="submit"><%= triage && triage.status === 'ok' ? 'Run triage again' : 'Run triage' %></button>
+        </form>
+        <% } %>
+      </section>
+
+      <section class="admin-card" aria-labelledby="reply-title">
+        <h2 id="reply-title" class="crm-card-title">Response</h2>
+        <% if (i.first_response_at) { %>
+        <p>Responded <%= displayDate(i.first_response_at) %>.</p>
+        <% } else { %>
+        <p><%= i.needs_reply ? 'Waiting more than 5 business days.' : `Waiting ${waiting(i).toLowerCase()}.` %></p>
+        <% if (canEdit) { %>
+        <form method="post" action="/admin/inquiries/<%= i.inquiry_id %>/responded">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <p class="srca-help" id="responded-help">After you reply to them (by email or phone), record it here.</p>
+          <button class="srca-button srca-button--secondary" type="submit" aria-describedby="responded-help">Mark responded</button>
+        </form>
+        <% } %>
+        <% } %>
+      </section>
+
+      <section class="admin-card" aria-labelledby="notes-title">
+        <h2 id="notes-title" class="crm-card-title">Notes</h2>
+        <% if (canEdit) { %>
+        <form method="post" action="/admin/inquiries/<%= i.inquiry_id %>/notes">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="srca-field">
+            <label class="srca-label" for="note-body">Add a note</label>
+            <textarea class="srca-control" id="note-body" name="body" rows="4" maxlength="4000" required<%= v.form === 'notes' ? ' aria-invalid=true' : '' %>><%= typed('notes', 'body', '') %></textarea>
+          </div>
+          <button class="srca-button srca-button--secondary" type="submit">Add note</button>
+        </form>
+        <% } %>
+        <% if (notes.length) { %>
+        <ul class="crm-notes">
+          <% for (const n of notes) { %>
+          <li><p class="crm-quote"><%= n.body %></p><p class="srca-small"><%= n.author %> · <%= displayDate(n.created_at) %></p></li>
+          <% } %>
+        </ul>
+        <% } else { %>
+        <p class="srca-help">No notes yet.</p>
+        <% } %>
+      </section>
+
+      <section class="admin-card" aria-labelledby="org-title">
+        <h2 id="org-title" class="crm-card-title">Organization</h2>
+        <% if (!i.org_id) { %>
+        <p>Not linked to an organization (they wrote as an individual).</p>
+        <% } else { %>
+        <p><strong><%= i.organization %></strong><%= i.role_title ? ` · ${i.role_title}` : '' %></p>
+        <h3 class="crm-subtitle">Other contacts here</h3>
+        <% if (orgContacts.length) { %>
+        <ul class="crm-notes">
+          <% for (const oc of orgContacts) { %>
+          <li>
+            <% if (oc.latest_inquiry_id) { %><a class="srca-link" href="/admin/inquiries/<%= oc.latest_inquiry_id %>"><%= contactName(oc) %></a><% } else { %><%= contactName(oc) %><% } %>
+            <span class="srca-small"><%= [oc.role_title, oc.email].filter(Boolean).join(' · ') %></span>
+          </li>
+          <% } %>
+        </ul>
+        <% } else { %>
+        <p class="srca-help">No one else yet.</p>
+        <% } %>
+        <% if (canEdit) { %>
+        <form method="post" action="/admin/inquiries/<%= i.inquiry_id %>/org-contacts">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <fieldset class="crm-fieldset">
+            <legend class="crm-subtitle">Add a contact at this organization</legend>
+            <% for (const [key, label, type, max, req] of [['name', 'Name', 'text', 120, true], ['email', 'Email', 'email', 254, true], ['role', 'Role (optional)', 'text', 100, false]]) { %>
+            <div class="srca-field">
+              <label class="srca-label" for="oc-<%= key %>"><%= label %></label>
+              <input class="srca-control" id="oc-<%= key %>" name="<%= key %>" type="<%= type %>" maxlength="<%= max %>"<%= req ? ' required' : '' %><%= errs[key] ? ' aria-invalid=true' : '' %> value="<%= typed('org-contacts', key, '') %>">
+            </div>
+            <% } %>
+            <button class="srca-button srca-button--secondary" type="submit">Add contact</button>
+          </fieldset>
+        </form>
+        <% } %>
+        <% } %>
+      </section>
+    </aside>
+  </div>
 </main>
-<%- include('field/foot') %>
+<script src="/js/crm-reply.js" defer></script>
+<%- include('field/shell-foot') %>

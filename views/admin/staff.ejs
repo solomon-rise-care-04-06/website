@@ -1,10 +1,7 @@
-<%- include('../partials/head') %>
+<%- include('../partials/head', { adminChrome: true }) %>
 <div class="admin-shell srca-typography">
   <header class="admin-header">
-    <a class="admin-brand" href="/admin" aria-label="Solomon Rise and Care staff dashboard">
-      <span class="admin-brand-mark" aria-hidden="true"><img src="/brand/03-symbol-only.svg" alt=""></span>
-      <span class="admin-brand-copy"><span class="admin-brand-name">Solomon Rise &amp; Care</span><span class="admin-brand-context">Staff workspace</span></span>
-    </a>
+    <%- include('brand', { brandHref: '/admin', brandDestination: 'staff dashboard' }) %>
     <%- include('navigation', { navClass: 'admin-nav srca-nav', activePage: 'staff', showFieldLinks: true, canManageStaff: true, canReadAudit: true }) %>
     <div class="admin-account">
       <div class="admin-account-copy"><span class="admin-account-name"><%= currentUser.email %></span><span class="admin-role">Admin</span></div>
@@ -15,7 +12,7 @@
   <main id="main" class="admin-main">
     <section class="admin-welcome" aria-labelledby="staff-title">
       <p class="admin-eyebrow">Access management</p>
-      <h1 id="staff-title" class="srca-heading--hunter">Staff and roles</h1>
+      <h1 id="staff-title" class="srca-heading--hunter">Staff</h1>
       <p class="admin-intro">Create staff accounts, assign a role, and disable access when someone leaves the team.</p>
     </section>
 
@@ -33,7 +30,7 @@
               <tr>
                 <th scope="row"><span><%= member.full_name %></span><br><span class="admin-staff-email"><%= member.email %></span></th>
                 <td><%= roleLabels[member.role] || member.role %></td>
-                <td><%= member.mfa_enabled ? 'Enabled' : 'Setup required' %></td>
+                <td><%= member.mfa_enabled ? 'On' : member.role === 'field' ? 'Not set up (optional)' : 'Not set up' %></td>
                 <td><%= member.is_active ? 'Active' : 'Disabled' %></td>
                 <td class="admin-staff-actions">
                   <form method="post" action="/admin/staff/<%= member.user_id %>/role" class="admin-inline-form">
@@ -70,7 +67,7 @@
         <div class="admin-form-field"><label for="new-full-name">Full name</label><input class="srca-control" id="new-full-name" name="full_name" type="text" autocomplete="name" required maxlength="100"></div>
         <div class="admin-form-field"><label for="new-email">Staff email</label><input class="srca-control" id="new-email" name="email" type="email" autocomplete="off" required maxlength="255"></div>
         <div class="admin-form-field"><label for="new-role">Role</label><select class="srca-control" id="new-role" name="role" required><% Object.entries(roleLabels).forEach(([role, label]) => { %><option value="<%= role %>" <%= role === 'viewer' ? 'selected' : '' %>><%= label %></option><% }); %></select></div>
-        <div class="admin-form-field admin-password-field"><label for="new-password">Temporary password</label><input class="srca-control" id="new-password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"><span class="srca-help">At least 12 characters. Share it with the teammate privately; they must set up MFA at first sign-in.</span></div>
+        <div class="admin-form-field admin-password-field"><label for="new-password">Temporary password</label><input class="srca-control" id="new-password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"><span class="srca-help">At least 12 characters. Share it with the teammate privately. Admins, editors and viewers must set up MFA at first sign-in; for field agents it's recommended, not required.</span></div>
         <div class="admin-form-field admin-password-field"><label for="confirm-password">Confirm temporary password</label><input class="srca-control" id="confirm-password" name="password_confirm" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"></div>
         <button class="srca-button" type="submit">Create account</button>
       </form>
@@ -90,4 +87,4 @@
     </section>
   </main>
 </div>
-<%- include('../partials/foot') %>
+<%- include('../partials/foot', { adminChrome: true }) %>

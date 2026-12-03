@@ -81,6 +81,20 @@ export async function loadMapLocations() {
   return { locations, asOf, unavailable: false };
 }
 
+export async function loadProjectReportDetails() {
+  if (!pool) return [];
+  const { rows } = await pool.query(`
+    SELECT 'project-' || p.project_id AS id, p.slug,
+           sum(e.people_served) AS "peopleServed",
+           to_char(max(e.entry_date), 'YYYY-MM-DD') AS "latestReport"
+    FROM public.project p
+    LEFT JOIN public.field_entry e ON e.project_id = p.project_id AND e.review_status = 'approved'
+    WHERE p.is_public
+    GROUP BY p.project_id
+  `);
+  return rows;
+}
+
 export async function loadFundingAllocations() {
   if (!pool) return [];
   const { rows } = await pool.query(`
@@ -105,17 +119,17 @@ export async function loadFundingAllocations() {
   return rows;
 }
 
-export async function loadBusinessProfiles() {
+export async function loadBusinessProfiles({ includeNonOperating = false } = {}) {
   if (!pool) return [];
   const { rows } = await pool.query(`
-    SELECT b.name, b.what_it_does AS description,
+    SELECT 'business-' || b.business_id AS id, b.name, b.what_it_does AS description,
            to_char(b.start_date, 'YYYY-MM-DD') AS "startDate",
            v.employee_count AS employees, v.progress_pct::float8 AS progress,
            to_char(v.as_of, 'YYYY-MM') AS "reportingMonth"
     FROM public.business b
     LEFT JOIN public.v_business_progress v USING (business_id)
-    WHERE b.is_public AND b.status = 'operating'
+    WHERE b.is_public AND ($1::boolean OR b.status = 'operating')
     ORDER BY b.name, b.business_id
-  `);
+  `, [includeNonOperating]);
   return rows;
 }

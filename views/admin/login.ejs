@@ -1,15 +1,12 @@
-<%- include('../partials/head') %>
+<%- include('auth-head') %>
 <main id="main" class="admin-auth-page srca-typography">
-  <section class="admin-auth-card" aria-labelledby="login-title">
-    <div class="admin-auth-brand"><span class="admin-auth-mark" aria-hidden="true"><img src="/brand/03-symbol-only.svg" alt=""></span><span><strong>Solomon Rise &amp; Care</strong><small>Staff workspace</small></span></div>
-    <p class="admin-eyebrow">Staff workspace</p>
+  <section class="admin-auth-content" aria-labelledby="login-title">
     <h1 id="login-title">Sign in</h1>
-    <p class="admin-auth-intro">Use your staff email and password. You’ll confirm your identity with your authenticator app next.</p>
     <% if (error) { %><p class="admin-auth-error" role="alert"><%= error %></p><% } %>
     <form method="post" action="/admin/login" class="admin-auth-form">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <input type="hidden" name="next" value="<%= next %>">
-      <label for="email">Staff email</label>
+      <label for="email">Email</label>
       <input class="srca-control" id="email" name="email" type="email" autocomplete="username" required maxlength="255">
       <label for="password">Password</label>
       <input class="srca-control" id="password" name="password" type="password" autocomplete="current-password" required maxlength="1024">
@@ -17,4 +14,4 @@
     </form>
   </section>
 </main>
-<%- include('../partials/foot') %>
+<%- include('../partials/foot', { adminChrome: true }) %>

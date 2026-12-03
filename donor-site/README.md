@@ -1,6 +1,7 @@
 # SR&C donor site
 
-This folder contains the public donor website that runs on Elastic Beanstalk.
+This folder contains the public donor website. The repository-root app serves
+these same pages alongside the staff and field apps on Elastic Beanstalk.
 
 Run these commands from the repository root to preview changes locally:
 
@@ -12,9 +13,10 @@ npm run dev
 
 Open [the local preview](http://localhost:3000/home). The map needs a configured
 database to display locations. Local edits are reviewed in a GitHub pull request.
-To release a reviewed version, upload a ZIP of the contents of this folder to
-the existing `Srca-prod` environment. Keep `package.json` at the root of the
-ZIP and leave out `node_modules` and local environment files.
+To release a reviewed version to `Srca-prod`, create the deployment ZIP from
+the repository root. Include the root and workspace package metadata and let
+Beanstalk install dependencies. Leave out `node_modules` and local environment
+files.
 
 ## Public impact data
 
@@ -47,6 +49,14 @@ mode to `published` in Beanstalk. The chart then uses the latest published publi
 report with allocations. The read-only login needs access to the queried
 columns in `fund_allocation`, `governance_document`, and `pillar`. The labeled
 example remains available if the report has no data or the database query fails.
+
+## Giving
+
+The `/give` page links to the inquiry form with **Giving** selected. Once
+SR&C confirms an official hosted checkout URL for donations to the
+association, set that HTTPS URL as `DONATION_CHECKOUT_URL` in the app
+environment. This adds the checkout link to the Donate page. The giving
+inquiry remains available.
 
 ## Contact inquiries
 

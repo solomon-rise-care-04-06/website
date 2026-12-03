@@ -12,6 +12,10 @@ import app from '../app.js';
 import poolModule from '../db/pool.js';
 import { toWireEntryWithHash } from '../public/field/js/payload.js';
 import staffSession from './helpers/staff-session.js';
+import fs from 'fs';
+import path from 'path';
+import conflictsLib from '../lib/conflicts.js';
+import aiLib from '../lib/ai.js';
 
 const { pool, query } = poolModule;
 const { createStaffSession } = staffSession;
@@ -27,7 +31,7 @@ describeDb('/admin/conflicts', () => {
   const agents = {};
   let month = 0;
   // A fresh month per pair, so pairs from different tests never meet.
-  const nextMonth = () => `2025-${String(++month).padStart(2, '0')}-01`;
+  const nextMonth = () => { month += 1; return `${2020 + Math.floor((month - 1) / 12)}-${String(((month - 1) % 12) + 1).padStart(2, '0')}-01`; };
 
   // ---- phone side ---------------------------------------------------------
   const signIn = async (email) => {
@@ -175,21 +179,30 @@ describeDb('/admin/conflicts', () => {
 
     const d1 = await get(`/admin/conflicts/${se.conflictId}`);
     expect(d1.status).toBe(200);
-    expect(d1.text).toContain('2 of 4 fields differ');            // people_served + note
-    expect(d1.text).toContain('Server copy (version 2)');
-    expect(d1.text).toContain('the server copy (left) stays in place');
+    expect(d1.text).toContain('2 fields differ: People served (10 vs 15) and Note.');
+    expect(d1.text).toContain('Copy A');
+    expect(d1.text).toContain('the server copy (A) stays in place');
+    expect(d1.text).toContain('A reviewer edited the server copy (A) in the admin pages.');
+    expect(d1.text).toContain('B was edited from version 1, so it doesn’t include the changes in version 2 on the server.');
     expect(d1.text).toMatch(/id="pick_note_left" name="pick_note" value="left" checked/);
-    expect(d1.text).toMatch(/<label for="pick_note_right">\s*<span class="srca-visually-hidden">Note: keep the right value, <\/span>Phone edit/);
+    expect(d1.text).toMatch(/<label for="pick_note_right">Keep B<\/label>/);
     expect(d1.text).not.toContain('name="pick_entry_date"');     // same on both sides: no radio
+    expect(d1.text).toContain('Show 2 matching fields');         // entry date + location
+    expect(d1.text).toContain(`href="/admin/review/${se.entryId}"`);
+    expect(d1.text).toContain('Suggest a merge');
 
     const d2 = await get(`/admin/conflicts/${pair.conflictId}`);
-    expect(d2.text).toContain('Entry A: already on the server');
-    expect(d2.text).toContain('both entries stay in the review queue');
+    expect(d2.text).toContain(`Two ${new Intl.DateTimeFormat('en-AU', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(`${pair.month}T00:00:00Z`))} reports for Test Conflict Shop`);
+    expect(d2.text).toContain('Report A');
+    expect(d2.text).toContain('both reports stay in the review queue');
     expect(d2.text).toContain('name="keep" value="left" checked');
-    expect(d2.text).toContain('name="pick_revenue_sbd"');
-    expect(d2.text).toContain('name="pick_note"');
+    expect(d2.text).toContain('Keep this report');
+    expect(d2.text).toContain('Revenue (SBD 1,000 vs SBD 1,500)');
+    expect(d2.text).not.toContain('name="pick_revenue_sbd"');     // one choice per report, not per field
     expect(d2.text).not.toContain('name="pick_reporting_month"');
-    expect(d2.text).toContain('Roadblocks (internal only)');
+    expect(d2.text).toContain('Roadblocks (internal only)');      // matching (both empty): under "Show N matching fields"
+    expect(d2.text).toContain(`href="/admin/review/${pair.a.entry_id}"`);
+    expect(d2.text).toContain(`href="/admin/review/${pair.b.entry_id}"`);
 
     // Clean up so later count checks start from zero open here.
     expect((await resolve(se.conflictId, { action: 'all_left' })).status).toBe(303);
@@ -443,11 +456,220 @@ describeDb('/admin/conflicts', () => {
         const res = await request(app).get(path);
         expect(imgSrc(res)).not.toContain('amazonaws.com');
       }
-      expect(imgSrc(await request(app).get('/'))).toBe("img-src 'self' data: https://*.tile.openstreetmap.org");
+      // The public site's own img-src (map tiles etc.) is the donor site's
+      // business (#31 added tile.openstreetmap.org); what matters here is
+      // that the bucket never appears on it.
+      expect(imgSrc(await request(app).get('/'))).not.toContain('demo-bucket');
     } finally {
       for (const [k, v] of [['STORAGE_DRIVER', saved.d], ['S3_BUCKET', saved.b], ['AWS_REGION', saved.r]]) {
         if (v === undefined) delete process.env[k]; else process.env[k] = v;
       }
     }
+  });
+  // =========================================================================
+  // db/seed.sql conflicts 1 and 2: full snapshots, rendered right
+  // =========================================================================
+  // The two rows' JSON, read from db/seed.sql itself.
+  const seedConflicts = () => {
+    const sql = fs.readFileSync(path.join(__dirname, '..', 'db', 'seed.sql'), 'utf8');
+    const block = sql.slice(sql.indexOf('INSERT INTO sync_conflict'), sql.indexOf(';\n', sql.indexOf('INSERT INTO sync_conflict')));
+    const json = [...block.matchAll(/'((?:[^']|'')*)'/g)].map((m) => m[1].replace(/''/g, "'")).filter((t) => t.startsWith('{'));
+    expect(json).toHaveLength(4);
+    const [s1, i1, s2, i2] = json.map((t) => JSON.parse(t));
+    return { c1: { server: s1, incoming: i1 }, c2: { server: s2, incoming: i2 } };
+  };
+  // A resolved conflict row with the given snapshots, on this test's entries.
+  const storedConflict = async ({ type, entryId, otherId = null, server, incoming, resolution = 'kept_incoming' }) => (await query(
+    `INSERT INTO sync_conflict (conflict_type, entry_id, other_entry_id, server_version, incoming_version, incoming_from, resolution, resolved_by, resolved_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now()) RETURNING conflict_id`,
+    [type, entryId, otherId, server, incoming, ids.agent, resolution, ids.editor])).rows[0].conflict_id;
+
+  it('the seed snapshots have every field the app saves (same keys as real conflicts)', async () => {
+    const seed = seedConflicts();
+    const se = await sameEntryConflict();
+    const real = await conflictRow(se.conflictId);
+    expect(Object.keys(seed.c1.server).sort()).toEqual(Object.keys(real.server_version).sort());
+    expect(Object.keys(seed.c1.incoming).sort()).toEqual(Object.keys(real.incoming_version).sort());
+    const pair = await pairConflict();
+    const realPair = await conflictRow(pair.conflictId);
+    for (const k of ['server', 'incoming']) {
+      expect(Object.keys(seed.c2[k]).sort()).toEqual(Object.keys(realPair.server_version).sort());
+      expect(Object.keys(seed.c2[k].metrics).sort()).toEqual(Object.keys(realPair.server_version.metrics).sort());
+    }
+    await resolve(se.conflictId, { action: 'all_left' });
+    await resolve(pair.conflictId, { action: 'all_left' });
+  });
+
+  it('seed conflict 1 shows People served 175 vs 180 and Note; conflict 2 the business numbers; links come from the conflict row', async () => {
+    const seed = seedConflicts();
+    const e = await makeEntry();
+    expect((await syncOne('a', e)).status).toBe('accepted');
+    const id1 = await storedConflict({ type: 'same_entry', entryId: e.entry_id, server: seed.c1.server, incoming: seed.c1.incoming });
+    const p1 = await get(`/admin/conflicts/${id1}`);
+    expect(p1.status).toBe(200);
+    expect(p1.text).toContain('2 fields differ: People served (175 vs 180) and Note.');
+    expect(p1.text).toContain('Show 2 matching fields');
+    expect(p1.text).toContain(`href="/admin/review/${e.entry_id}"`);
+    expect(p1.text).not.toContain(', version<');
+    expect(p1.text).not.toContain('Not recorded in this copy');
+    expect(p1.text).toContain('Resolved');
+    expect(p1.text).toMatch(/Copy B<span class="conflict-side-role">: Sent later from a phone<\/span>\s*<span class="review-chip review-chip--kept">Kept<\/span>/);
+    expect(p1.text).not.toContain('name="pick_');                // resolved: read only
+
+    const a = await bizEntry({ reporting_month: nextMonth() }); const b = await bizEntry({ reporting_month: nextMonth() });
+    expect((await syncOne('a', a)).status).toBe('accepted');
+    expect((await syncOne('b', b)).status).toBe('accepted');
+    const id2 = await storedConflict({ type: 'same_business_month', entryId: b.entry_id, otherId: a.entry_id, server: seed.c2.server, incoming: seed.c2.incoming });
+    const p2 = await get(`/admin/conflicts/${id2}`);
+    expect(p2.text).toContain('Two August 2026 reports for Test Conflict Shop');
+    for (const t of ['Hours worked (500 vs 520)', 'Revenue (SBD 7,450 vs SBD 7,600)', 'Cost of goods (SBD 3,000 vs SBD 3,100)', 'Roadblocks (internal only)', 'Location (16 m apart)']) {
+      expect(p2.text).toContain(t);
+    }
+    expect(p2.text).toContain('Show 4 matching fields');         // people served, employees, wages, other costs
+    expect(p2.text).toContain(`href="/admin/review/${a.entry_id}"`);   // A = other_entry_id
+    expect(p2.text).toContain(`href="/admin/review/${b.entry_id}"`);   // B = entry_id
+  });
+
+  it('old partial snapshots: "Not recorded in this copy", a pair still shows the metrics, and never "0 fields differ"', async () => {
+    const e = await makeEntry();
+    expect((await syncOne('a', e)).status).toBe('accepted');
+    const id = await storedConflict({ type: 'same_entry', entryId: e.entry_id, server: { people_served: 175, version: 2 }, incoming: { people_served: 180, version: 1 } });
+    const p = await get(`/admin/conflicts/${id}`);
+    expect(p.text).toContain('1 field differs: People served (175 vs 180).');
+    expect(p.text).toContain('Not recorded in this copy');
+    expect(p.text).not.toMatch(/\b0 (of \d+ )?fields? differ/);
+    expect(p.text).not.toContain('>—<');
+    expect(p.text).not.toMatch(/<dd>—<\/dd>/);
+
+    const id2 = await storedConflict({ type: 'same_entry', entryId: e.entry_id, server: { version: 2 }, incoming: { version: 1 } });
+    const p2 = await get(`/admin/conflicts/${id2}`);
+    expect(p2.text).toContain('No differences in the fields both copies have.');
+    expect(p2.text).not.toMatch(/\b0 (of \d+ )?fields? differ/);
+
+    const a = await bizEntry({ reporting_month: nextMonth() }); const b = await bizEntry({ reporting_month: nextMonth() });
+    await syncOne('a', a); await syncOne('b', b);
+    const id3 = await storedConflict({ type: 'same_business_month', entryId: b.entry_id, otherId: a.entry_id,
+      server: { note: 'Only a note' }, incoming: seedConflicts().c2.incoming });
+    const p3 = await get(`/admin/conflicts/${id3}`);
+    for (const label of ['Employees', 'Hours worked', 'Revenue', 'Cost of goods', 'Wages', 'Other costs']) expect(p3.text).toContain(label);
+    expect(p3.text).not.toMatch(/\b0 (of \d+ )?fields? differ/);
+  });
+
+  // =========================================================================
+  // AI merge suggestion
+  // =========================================================================
+  const suggest = (conflictId, who = 'editor', form = {}) => post(`/admin/conflicts/${conflictId}/suggest`, form, who);
+  const aiRows = async () => (await query(`SELECT status FROM ai_call_log WHERE feature = 'conflict_merge' ORDER BY call_id`)).rows.map((r) => r.status);
+
+  it('Suggest a merge (fake AI): shows the suggestion and hints, logs the call, stores and resolves nothing', async () => {
+    const se = await sameEntryConflict();
+    const before = await entryRow(se.entryId);
+    const calls = (await aiRows()).length;
+    const res = await suggest(se.conflictId);
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('Suggestion only. You decide.');
+    expect(res.text).toContain('Fake suggestion: B is newer');
+    expect(res.text).toContain('People served: keep B (15)');
+    expect(res.text).toContain('name="use_people_served" value="B"');
+    expect(res.text).toContain('name="use_note" value="B"');
+    expect(res.text).not.toContain('name="use_entry_date"');     // the fake picks it, but it doesn't differ
+    expect(res.text).toContain('What the app noticed');
+    expect(await aiRows()).toHaveLength(calls + 1);
+    expect((await aiRows()).at(-1)).toBe('ok');
+    expect((await conflictRow(se.conflictId)).resolved_at).toBeNull();
+    expect((await entryRow(se.entryId)).version).toBe(before.version);
+    // Nothing about the suggestion is kept: a fresh GET shows the button again.
+    expect((await get(`/admin/conflicts/${se.conflictId}`)).text).not.toContain('Fake suggestion');
+    await resolve(se.conflictId, { action: 'all_left' });
+  });
+
+  it('"Use suggestion" only pre-fills the radios; nothing resolves until Resolve is pressed', async () => {
+    const se = await sameEntryConflict();
+    const page = await get(`/admin/conflicts/${se.conflictId}?use_people_served=B&use_note=B&use_entry_date=B&use_bogus=B&use_location=X`);
+    expect(page.status).toBe(200);
+    expect(page.text).toContain('Nothing has been saved.');
+    expect(page.text).toMatch(/id="pick_people_served_right" name="pick_people_served" value="right" checked/);
+    expect(page.text).toMatch(/id="pick_note_right" name="pick_note" value="right" checked/);
+    expect(page.text).not.toMatch(/id="pick_note_left"[^>]* checked/);
+    expect((await conflictRow(se.conflictId)).resolved_at).toBeNull();
+    expect(await entryRow(se.entryId)).toMatchObject({ note: 'Reviewer fix', people_served: 10, version: 2 });
+    // Then staff press Resolve with those choices.
+    expect((await resolve(se.conflictId, { action: 'choices', pick_people_served: 'right', pick_note: 'right' })).status).toBe(303);
+    expect(await entryRow(se.entryId)).toMatchObject({ note: 'Phone edit', people_served: 15, version: 3 });
+
+    // A pair: the suggestion picks the report to keep.
+    const pair = await pairConflict();
+    const s = await suggest(pair.conflictId);
+    expect(s.text).toContain('Suggested: keep report B.');
+    expect(s.text).toContain('name="use_keep" value="B"');
+    const pre = await get(`/admin/conflicts/${pair.conflictId}?use_keep=B`);
+    expect(pre.text).toContain('name="keep" value="right" checked');
+    expect((await conflictRow(pair.conflictId)).resolved_at).toBeNull();
+    // Keeping B with no per-field picks keeps B's numbers (not A's).
+    expect((await resolve(pair.conflictId, { action: 'choices', keep: 'right' })).status).toBe(303);
+    expect(await conflictRow(pair.conflictId)).toMatchObject({ resolution: 'kept_incoming' });
+    expect(await entryRow(pair.b.entry_id)).toMatchObject({ revenue: 1500, review_status: 'pending' });
+    expect(await entryRow(pair.a.entry_id)).toMatchObject({ review_status: 'rejected' });
+  });
+
+  it('AI down or timing out: "No suggestion available. Choose manually." and the hints; the page still works', async () => {
+    const se = await sameEntryConflict();
+    const saved = process.env.AI_FAKE_FAIL;
+    try {
+      for (const fail of ['conflict_merge', 'timeout']) {
+        process.env.AI_FAKE_FAIL = fail;
+        const res = await suggest(se.conflictId);
+        expect(res.status).toBe(200);
+        expect(res.text).toContain('No suggestion available. Choose manually.');
+        expect(res.text).toContain('A reviewer edited the server copy (A) in the admin pages.');
+        expect(res.text).toContain('name="pick_note"');
+      }
+      expect((await aiRows()).slice(-2)).toEqual(['error', 'timeout']);
+    } finally {
+      process.env.AI_FAKE_FAIL = saved;
+    }
+    await resolve(se.conflictId, { action: 'all_left' });
+  });
+
+  it('a bad, partial or refused AI reply is ignored safely', async () => {
+    const se = await sameEntryConflict();
+    const stub = (text) => () => ({ complete: async () => ({ text }) });
+    expect((await conflictsLib.suggestMerge({ conflictId: se.conflictId, makeAi: stub('Sure! Keep B.') })).status).toBe('unavailable');
+    expect((await conflictsLib.suggestMerge({ conflictId: se.conflictId, makeAi: stub('{"summary": 5}') })).status).toBe('unavailable');
+    const ok = await conflictsLib.suggestMerge({ conflictId: se.conflictId,
+      makeAi: stub('{"summary":"Keep the reviewer’s count.","picks":{"people_served":"A","note":"maybe","entry_date":"B"}}') });
+    expect(ok).toMatchObject({ status: 'ok', summary: 'Keep the reviewer’s count.', picks: { people_served: 'left' } });
+    const refused = () => ({ complete: async () => { throw new aiLib.AiUnavailableError('refusal', null, { refused: true }); } });
+    expect((await conflictsLib.suggestMerge({ conflictId: se.conflictId, makeAi: refused })).status).toBe('unavailable');
+    const broken = () => ({ complete: async () => { throw new TypeError('boom'); } });
+    expect((await conflictsLib.suggestMerge({ conflictId: se.conflictId, makeAi: broken })).status).toBe('unavailable');
+    // What the stub was asked never names anyone.
+    let sent;
+    await conflictsLib.suggestMerge({ conflictId: se.conflictId, makeAi: () => ({ complete: async (a) => { sent = a; return { text: '{}' }; } }) });
+    expect(sent.feature).toBe('conflict_merge');
+    expect(sent.prompt).toContain('Agent A');
+    for (const name of ['Test Field Agent', 'Test Editor', 'Test Conflict', '-9.43', '159.95']) expect(sent.prompt).not.toContain(name);
+    expect((await conflictRow(se.conflictId)).resolved_at).toBeNull();
+    await resolve(se.conflictId, { action: 'all_left' });
+  });
+
+  it('viewer cannot request a suggestion; missing CSRF and a foreign origin are refused; resolved conflicts get none', async () => {
+    const se = await sameEntryConflict();
+    const calls = (await aiRows()).length;
+    const viewerPage = await get(`/admin/conflicts/${se.conflictId}`, 'viewer');
+    expect(viewerPage.text).not.toContain('Suggest a merge');
+    expect((await suggest(se.conflictId, 'viewer')).status).toBe(403);
+    const noCsrf = await request(app).post(`/admin/conflicts/${se.conflictId}/suggest`).set('Host', HOST).set('Origin', ORIGIN)
+      .set('Cookie', cookies.editor).type('form').send({});
+    expect(noCsrf.status).toBe(403);
+    const foreign = await request(app).post(`/admin/conflicts/${se.conflictId}/suggest`).set('Host', HOST).set('Origin', 'https://evil.example')
+      .set('Cookie', cookies.editor).type('form').send({ _csrf: csrf.editor });
+    expect(foreign.status).toBe(403);
+    expect(await aiRows()).toHaveLength(calls);                  // no AI call was made
+    await resolve(se.conflictId, { action: 'all_left' });
+    const late = await suggest(se.conflictId);
+    expect(late.status).toBe(409);
+    expect(late.text).toContain('Already resolved');
+    expect(await aiRows()).toHaveLength(calls);
   });
 });

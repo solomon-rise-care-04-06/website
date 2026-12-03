@@ -5,20 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#fbfaf2">
     <meta name="description" content="Learn about Solomon Rise and Care Association and its work in the Solomon Islands.">
-    <title>{{title}} | Solomon Rise and Care</title>
-    <link rel="icon" href="/brand/03-symbol-only.svg" type="image/svg+xml">
-    <link rel="preload" href="/brand/NunitoSans-300-350.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/css/tokens.css">
-    <link rel="stylesheet" href="/css/components.css">
-    <link rel="stylesheet" href="/styles.css">
-    <script type="module" src="/home.js"></script>
-    <script type="module" src="/impact-count.js"></script>
+    <title>{{title}}</title>
+    <link rel="icon" href="/donor-assets/brand/03-symbol-only.svg" type="image/svg+xml">
+    <link rel="preload" href="/donor-assets/brand/NunitoSans-300-350.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/donor-assets/css/tokens.css">
+    <link rel="stylesheet" href="/donor-assets/css/components.css">
+    <link rel="stylesheet" href="/donor-assets/styles.css">
+    <script type="module" src="/donor-assets/home.js"></script>
+    <script type="module" src="/donor-assets/impact-count.js"></script>
   </head>
   <body>
     <header class="site-header">
       <div class="site-header-inner site-width">
         <a class="header-logo" href="/home" aria-label="Solomon Rise and Care Home">
-          <img src="/brand/03-symbol-only.svg" alt="" width="900" height="810">
+          <img src="/donor-assets/brand/03-symbol-only.svg" alt="" width="900" height="810">
           <span>SR&amp;C</span>
         </a>
         <nav class="site-nav" aria-label="Main navigation">
@@ -32,9 +32,10 @@
               <li><a href="/our-work/job-creation">Job Creation</a></li>
             </ul>
           </details>
-          <a href="/our-work/impact-map">Impact Map</a>
+          <a href="/our-work/impact-map">Businesses &amp; Projects</a>
           <a href="/news">News</a>
           <a href="/accountability">Accountability</a>
+          {{staffLogin}}
         </nav>
         <a class="srca-button site-contact" href="/contact">Contact</a>
       </div>
@@ -43,5 +44,25 @@
     <main class="site-width page-content srca-typography">
       {{content}}
     </main>
+
+    <footer class="srca-footer site-footer" id="site-footer">
+      <div class="site-width site-footer-inner">
+        <div class="site-footer-identity">
+          <a class="site-footer-brand" href="/home" aria-label="Solomon Rise and Care Home">
+            <img src="/donor-assets/brand/03-symbol-only.svg" alt="" width="900" height="810" loading="lazy">
+            <span>SR&amp;C</span>
+          </a>
+          <p class="site-footer-slogan">Rising Together, Caring Forever</p>
+        </div>
+
+        <nav class="site-footer-actions" aria-label="Footer navigation">
+          <a href="/give">Donate</a>
+          <a href="/contact">Contact</a>
+          <a href="https://www.facebook.com/people/Solomon-RISE-and-CARE/61594738306090/"
+             aria-label="Solomon Rise and Care on Facebook">Facebook</a>
+          <a href="/accountability#data-privacy">Privacy</a>
+        </nav>
+      </div>
+    </footer>
   </body>
 </html>

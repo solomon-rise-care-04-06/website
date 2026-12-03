@@ -1,7 +1,10 @@
-<%- include('head') %>
-<main id="main" class="review-main">
-  <h1>Field phones</h1>
-  <p>Phones that are signed in to the field app and can still sync. If a phone is lost or stolen, sign it out: its next sync goes to the sign-in screen. Entries it hadn’t sent yet stay on that phone.</p>
+<%- include('shell-head') %>
+<main id="main" class="admin-main">
+  <section class="admin-welcome" aria-labelledby="page-title">
+    <p class="admin-eyebrow">Field team</p>
+    <h1 id="page-title" class="srca-heading--hunter">Field phones</h1>
+    <p class="admin-intro">Phones that are signed in to the field app and can still sync. If a phone is lost or stolen, sign it out: its next sync goes to the sign-in screen. Entries it hadn’t sent yet stay on that phone.</p>
+  </section>
 
   <% if (flash) { %>
   <p class="srca-notice<%= flash.type === 'error' ? ' srca-notice--error' : '' %>" role="<%= flash.type === 'error' ? 'alert' : 'status' %>"><%= flash.text %></p>
@@ -11,7 +14,7 @@
   <p>No phones are signed in.</p>
   <% } else { %>
   <div class="srca-table-wrap">
-    <table class="srca-table">
+    <table class="srca-table admin-cards">
       <caption>Signed-in phones (<%= devices.length %>), by agent</caption>
       <thead>
         <tr><th scope="col">Agent</th><th scope="col">Phone</th><th scope="col">Signed in</th><th scope="col">Last seen</th><th scope="col"><span class="srca-visually-hidden">Action</span></th></tr>
@@ -20,9 +23,9 @@
         <% for (const d of devices) { %>
         <tr>
           <th scope="row"><%= d.full_name %><br><span class="srca-small"><%= d.email %></span></th>
-          <td><%= d.device_label || 'Unnamed phone' %></td>
-          <td><%= fmtTime(d.created_at) %></td>
-          <td><%= d.last_seen_at ? fmtTime(d.last_seen_at) : 'Not since signing in' %></td>
+          <td data-label="Phone"><%= d.device_label || 'Unnamed phone' %></td>
+          <td data-label="Signed in"><%= fmtTime(d.created_at) %></td>
+          <td data-label="Last seen"><%= d.last_seen_at ? fmtTime(d.last_seen_at) : 'Not since signing in' %></td>
           <td>
             <form method="post" action="/admin/field-devices/<%= d.session_id %>/sign-out">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -35,6 +38,6 @@
     </table>
   </div>
   <% } %>
-  <p class="srca-small">To stop someone using the app altogether, pause their account on the staff page; that signs out all their phones.</p>
+  <p class="admin-section srca-small">To stop someone using the app altogether, pause their account on the staff page; that signs out all their phones.</p>
 </main>
-<%- include('foot') %>
+<%- include('shell-foot') %>

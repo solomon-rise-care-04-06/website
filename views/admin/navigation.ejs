@@ -1,17 +1,21 @@
 <nav class="<%= navClass %>" aria-label="Staff navigation">
-  <% if (typeof canViewDashboard === 'undefined' || canViewDashboard) { %><a href="/admin"<% if (activePage === 'overview') { %> aria-current="page"<% } %>>Overview</a><% } %>
+  <% if (locals.navDashboard) { %><a href="/admin"<% if (activePage === 'overview') { %> aria-current="page"<% } %>>Overview</a><% } %>
   <% if (showFieldLinks) { %>
-    <a href="/admin/content"<% if (activePage === 'content') { %> aria-current="page"<% } %>>Public content</a>
-  <% } %>
-  <% if (showFieldLinks) { %>
-    <% if (typeof canFieldReview === 'undefined' || canFieldReview) { %>
+    <% if (locals.navFieldReview) { %>
     <a href="/admin/review"<% if (activePage === 'review') { %> aria-current="page"<% } %>>Field review</a>
-    <a href="/admin/conflicts"<% if (activePage === 'conflicts') { %> aria-current="page"<% } %>>Sync conflicts</a>
-    <a href="/admin/inquiries"<% if (activePage === 'inquiries') { %> aria-current="page"<% } %>>Contact inquiries</a>
     <% } %>
+    <% if (locals.navConflicts) { %>
+    <a href="/admin/conflicts"<% if (activePage === 'conflicts') { %> aria-current="page"<% } %>>Sync conflicts</a>
+    <% } %>
+    <% if (locals.navFieldDevices) { %><a href="/admin/field-devices"<% if (activePage === 'field-devices') { %> aria-current="page"<% } %>>Field phones</a><% } %>
+    <% if (locals.navPlaybook) { %><a href="/admin/playbook"<% if (activePage === 'playbook') { %> aria-current="page"<% } %>>Playbook</a><% } %>
+    <% if (locals.navNewsletter) { %><a href="/admin/newsletters"<% if (activePage === 'newsletters') { %> aria-current="page"<% } %>>Newsletter</a><% } %>
+    <% if (locals.navInquiries) { %><a href="/admin/inquiries"<% if (activePage === 'inquiries') { %> aria-current="page"<% } %>>Contact inquiries</a><% } %>
+    <% if (locals.navProjects) { %><a href="/admin/projects"<% if (activePage === 'projects') { %> aria-current="page"<% } %>>Uni projects</a><% } %>
+    <% if (locals.navContent) { %><a href="/admin/content"<% if (activePage === 'content') { %> aria-current="page"<% } %>>Site content</a><% } %>
   <% } %>
   <% if (canManageStaff) { %>
-    <a href="/admin/staff"<% if (activePage === 'staff') { %> aria-current="page"<% } %>>Field staff</a>
+    <a href="/admin/staff"<% if (activePage === 'staff') { %> aria-current="page"<% } %>>Staff</a>
   <% } %>
   <% if (canReadAudit) { %>
     <a href="/admin/audit"<% if (activePage === 'audit') { %> aria-current="page"<% } %>>Audit log</a>

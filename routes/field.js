@@ -16,12 +16,17 @@ const { createStorage, verifyLocalPhotoUrl, keyFor, MAX_UPLOAD_BYTES } = require
 
 const router = express.Router();
 
+// The worker caches the shell for offline use. Direct requests revalidate
+// these files so a fresh stylesheet can't be paired with yesterday's script.
+const SHELL_PATH = /^\/(?:index\.html|field\.css|sw\.js|manifest\.webmanifest|(?:js|vendor)\/[^/]+\.js)?$/i;
+
 // Why stricter than the site-wide CSP: the phone keeps its bearer token in
 // IndexedDB, where any script on the page could read it (plan §3.2). So:
 // no inline scripts, no third-party scripts, no inline <style>. The only
 // network destinations are our own origin and (Phase 2) the S3 bucket the
 // phone uploads photos to. blob: is for photo previews made on the phone.
 function securityHeaders(req, res, next) {
+  if (SHELL_PATH.test(req.path)) res.set('Cache-Control', 'no-cache');
   const connect = ["'self'"];
   if (process.env.STORAGE_DRIVER === 's3' && process.env.S3_BUCKET) {
     connect.push(`https://${process.env.S3_BUCKET}.s3.${process.env.AWS_REGION || 'us-west-2'}.amazonaws.com`);

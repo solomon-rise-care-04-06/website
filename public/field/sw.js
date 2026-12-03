@@ -17,7 +17,7 @@
 import { syncNow } from './js/sync-engine.js';
 import * as store from './js/db.js';
 
-const CACHE_VERSION = 'srca-field-v15';
+const CACHE_VERSION = 'srca-field-v42';
 
 const SHELL = [
   '/field/',
@@ -38,11 +38,13 @@ const SHELL = [
   '/field/js/app.js',
   '/field/js/api.js',
   '/field/js/canonical.js',
+  '/field/js/card-format.js',
   '/field/js/coach.js',
   '/field/js/coach-match.js',
   '/field/js/payload.js',
   '/field/js/consent.js',
   '/field/js/db.js',
+  '/field/js/diagnose.js',
   '/field/js/forms.js',
   '/field/js/gps.js',
   '/field/js/photo.js',
@@ -63,9 +65,8 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE_VERSION);
-      // cache: 'reload' skips the browser's HTTP cache. express.static sends
-      // max-age=1 day, so without this a new worker could cache yesterday's
-      // copy of a file under today's version.
+      // Skip the HTTP cache when precaching so each shell version includes
+      // the current shared styles and other assets.
       await cache.addAll(SHELL.map((url) => new Request(url, { cache: 'reload' })));
       await Promise.all(
         OPTIONAL.map((url) =>
@@ -101,15 +102,13 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/field/api/')) return; // network-only
 
-  // Every page navigation inside the app gets the one cached index.html;
-  // the hash (#/new, #/me...) picks the screen on the phone.
-  if (req.mode === 'navigate' && url.pathname.startsWith('/field')) {
-    event.respondWith(caches.match('/field/').then((hit) => hit || fetch(req)));
-    return;
-  }
-
+  // Read only this worker's cache. A waiting update can have a second
+  // shell ready, and its styles and scripts need to stay together.
+  const key = req.mode === 'navigate' && url.pathname.startsWith('/field') ? '/field/' : req;
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req))
+    caches.open(CACHE_VERSION)
+      .then((cache) => cache.match(key, { ignoreSearch: true, ignoreVary: true }))
+      .then((hit) => hit || fetch(req))
   );
 });
 

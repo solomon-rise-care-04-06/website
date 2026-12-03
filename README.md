@@ -64,17 +64,14 @@ After the database is initialized, create the first admin interactively with
 will enroll its authenticator app at first sign-in. Admins can then create staff
 accounts under **Staff and access**; share initial passwords privately.
 
-Server-side permissions define four roles: **Admin** manages staff, roles,
-account status, and audit records; **Editor** can review field entries and
-publish public content but cannot manage staff or access audit/export
-functions; **Viewer** can read staff-facing information and content history
-but cannot make changes; **Field** can edit and save public content drafts but
-cannot publish. Public content drafts and version history are available at
-`/admin/content`; only Editors and Admins can publish. Field users can sign in
-there with their staff password and MFA, while their Field app sign-in remains
-available separately. Newly created staff must enroll MFA before they can use
-the admin site. Role and active status are rechecked on each admin request, so
-access changes take effect immediately.
+Server-side permissions define three roles: **Admin** manages staff, roles,
+account status, and audit records; **Editor** is authorized for review and
+content workflows but cannot manage staff or access audit/export functions;
+**Viewer** can read staff-facing information but cannot make changes. Newly
+created staff must enroll MFA before they can use the admin site. Role and
+active status are rechecked on each admin request, so access changes take
+effect immediately. Field review is available at `/admin/review`; content
+workflows can use the same permission checks as those pages are added.
 
 The additive `db/admin_auth_migration.sql` extends the existing `app_user`
 password hash column for scrypt hashes, adds MFA replay protection, and creates
@@ -91,9 +88,15 @@ staff from verifying their authenticator codes.
 An offline-first phone app for SRCA field agents in the Solomon Islands: record visits, people served, business numbers and stories with photos and consent, with no signal; sync later. A small Coach answers business questions from playbook cards and, when the phone syncs, from Claude. Staff review what arrives at `/admin/review` and `/admin/conflicts`.
 
 Docs:
+- [Handoff: the whole site](docs/handoff.md): why SRCA can trust it, threat model, build vs buy, running costs and the accounts SRCA must own
+- [AI disclosure statement](docs/ai-disclosure.md): how the team used AI tools to build this (teammates' sections are drafts for them to confirm)
 - [Staff guide: reviewing field entries](docs/admin-guide-field.md) (for SRCA staff)
+- [Staff guide: university projects](docs/admin-guide-projects.md) (for SRCA staff): scoring, approving and paying university applications
 - [Runbook](docs/runbook.md): sync stuck, photo uploads, Coach, keys, lost phones, RDS scripts
+- [University board: what Ash adds to the public site](docs/university-board-for-ash.md) (section 5: staff-edited page text)
+- [Staff guide: site content](docs/admin-guide-content.md) (for SRCA staff): drafting and publishing business profiles and page text
 - [Threat model, AI disclosure, known issues and quality checks](docs/field-app-handoff.md)
+- [AI triage accuracy](docs/ai-accuracy.md): how often the AI's inquiry suggestions were right on 34 test inquiries, every miss, and what staff should watch for
 - [Design plan](docs/field-app-plan.md): how sync, photos and the Coach work, and why
 
 ### Run it locally
@@ -104,7 +107,7 @@ Docs:
    - `SESSION_SECRET=` any long random string
    - `FIELD_STUB_PASSWORD=` a made-up password (see below)
 3. `npm install`, then `npm run db:init` against the **local** database only, then `npm run dev` and open http://localhost:8080/field/.
-4. Sign in on the phone screen with any field user's email, the stub password, and code `000000`.
+4. Sign in on the phone screen with any field user's email and the stub password. If the app asks for an authenticator code, enter `000000`.
 5. Tests: `npx vitest run` (unit and API, about 10 s) and `npx playwright test` (browser, about 20 s). Both use the test database, which they rebuild, and start and stop their own server.
 
 ### Settings for the field app
@@ -117,11 +120,15 @@ Docs:
 | `STORAGE_DRIVER` | `local` (photos on disk under `UPLOAD_DIR`, for development and tests) or `s3` |
 | `S3_BUCKET`, `AWS_REGION` | The private photo bucket and its Region, with `STORAGE_DRIVER=s3`. The phone uploads straight to S3 with a short-lived presigned POST. |
 | `MFA_ENCRYPTION_KEY` | 64 hex characters. Encrypts staff authenticator secrets (Heidi's login). On AWS it lives in Secrets Manager as `srca/mfa-encryption-key`. Changing or losing it means resetting every staff authenticator. |
-| `FIELD_STUB_PASSWORD` | **Development and tests only.** Lets any field user sign in with this password and code `000000`. The app ignores it unless `NODE_ENV` is `development` or `test`, so it can't work in production. |
+| `FIELD_STUB_PASSWORD` | **Development and tests only.** Lets any field user sign in with this password (and code `000000` where a code is required). The app ignores it unless `NODE_ENV` is `development` or `test`, so it can't work in production. |
+
+### Requirement changes
+
+- **Dec 2026: MFA is recommended, not required, for field agents.** Admins, editors and viewers still always need an authenticator code. A field agent may choose **Skip for now** at first sign-in and then signs in to `/field` with their password alone; once they set one up, the code is always required. Approved by Heidi. Why, and the compensating controls (PIN, 30-day device session, device sign-out, rate limit and a 10-failures-in-15-minutes lockout, audit log): the threat model row "Field agents: authenticator optional" in [docs/field-app-handoff.md](docs/field-app-handoff.md).
 
 ### Never run `npm run db:init` against RDS
 
-`db:init` applies `db/schema.sql` and Frankie's **demo** data (`db/seed.sql`). On the production database that would clash with or overwrite real records. On RDS, run only the three repeatable scripts as `srca_owner` from the jump box: `db/admin_auth_migration.sql`, `db/seed/playbook_cards.sql`, and `db/public_content_migration.sql`. Exact steps are in the [runbook](docs/runbook.md#run-the-admin-auth-migration-playbook-cards-and-public-content-migration-on-rds).
+`db:init` applies `db/schema.sql` and Frankie's **demo** data (`db/seed.sql`). On the production database that would clash with or overwrite real records. On RDS, run only the two scripts that are safe to repeat, as `postgres` from `srca-rds-shell`: `db/admin_auth_migration.sql` and `db/seed/playbook_cards.sql`. Exact steps are in the [runbook](docs/runbook.md#run-the-admin-auth-migration-and-playbook-cards-on-rds).
 
 ### Updating the phone app
 

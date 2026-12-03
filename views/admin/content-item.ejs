@@ -1,0 +1,95 @@
+<%# /admin/businesses/:id and /admin/pages/:id: one item's live text, its
+    draft (with a preview and Publish), and every older version (Restore puts
+    it back as a draft, it never publishes). Forms only for editors and
+    admins; viewers see the same page read-only. The text is plain: the
+    preview shows it in paragraphs, escaped, as the public site will. %>
+<%- include('field/shell-head') %>
+<% const base = `/admin/${segment}/${item.id}`; %>
+<main id="main" class="admin-main">
+  <section class="admin-welcome" aria-labelledby="page-title">
+    <p class="admin-eyebrow"><%= item.kindLabel %></p>
+    <h1 id="page-title" class="srca-heading--hunter"><%= item.name %></h1>
+    <p class="admin-intro"><a class="srca-link" href="/admin/content">All site content</a></p>
+  </section>
+
+  <% if (message) { %>
+  <p class="srca-notice<%= message.type === 'error' ? ' srca-notice--error' : '' %>" role="<%= message.type === 'error' ? 'alert' : 'status' %>"><%= message.text %></p>
+  <% } %>
+
+  <section class="admin-section" aria-labelledby="live-title">
+    <div class="admin-section-heading"><h2 id="live-title">Live now</h2></div>
+    <div class="admin-card">
+      <% if (item.live) { %>
+        <% for (const p of paragraphs(item.live)) { %><p><%= p %></p><% } %>
+        <% if (item.published_at) { %><p class="srca-small">Published <%= showWhen(item.published_at) %><%= item.published_by ? ` by ${item.published_by}` : '' %>.</p><% } %>
+      <% } else { %>
+        <p><%= segment === 'pages' ? 'Nothing published yet: the page shows its built-in wording.' : 'Nothing published yet.' %></p>
+      <% } %>
+    </div>
+  </section>
+
+  <section class="admin-section" aria-labelledby="draft-title">
+    <div class="admin-section-heading"><h2 id="draft-title">Draft</h2></div>
+    <% if (item.draft) { %>
+    <p>Saved <%= showWhen(item.draft_at) %><%= item.draft_by ? ` by ${item.draft_by}` : '' %>. Preview, as the public site will show it:</p>
+    <div class="admin-card" id="draft-preview">
+      <% for (const p of paragraphs(item.draft)) { %><p><%= p %></p><% } %>
+    </div>
+    <% } else { %>
+    <p>No draft. <%= canEditContent ? 'Change the text below and save it as a draft.' : '' %></p>
+    <% } %>
+
+    <% if (canEditContent) { %>
+    <form method="post" action="<%= base %>/draft" class="admin-card" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="srca-field">
+        <label class="srca-label" for="text">Text</label>
+        <p id="text-help" class="srca-help">Plain text, up to <%= item.maxLength %> characters. Leave a blank line between paragraphs.</p>
+        <textarea class="srca-control" id="text" name="text" rows="<%= item.maxLength > 400 ? 8 : 4 %>" maxlength="<%= item.maxLength %>" aria-describedby="text-help"<% if (message && message.type === 'error') { %> aria-invalid="true"<% } %>><%= draftText %></textarea>
+      </div>
+      <button class="srca-button" type="submit">Save draft</button>
+    </form>
+    <% if (item.draft && canPublishContent) { %>
+    <form method="post" action="<%= base %>/publish" class="admin-card">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <p>Publishing replaces the live text straight away. The current live text is kept in the history below.</p>
+      <button class="srca-button" type="submit">Publish draft</button>
+    </form>
+    <% } %>
+    <% } %>
+  </section>
+
+  <section class="admin-section" aria-labelledby="history-title">
+    <div class="admin-section-heading"><h2 id="history-title">History</h2></div>
+    <% if (!item.history.length) { %>
+    <p>No versions yet.</p>
+    <% } else { %>
+    <div class="srca-table-wrap">
+      <table class="srca-table crm-table admin-cards">
+        <caption class="srca-visually-hidden">Every version, newest first</caption>
+        <thead><tr><th scope="col">Version</th><th scope="col">Text</th><th scope="col">Who and when</th><% if (canEditContent) { %><th scope="col"><span class="srca-visually-hidden">Actions</span></th><% } %></tr></thead>
+        <tbody>
+          <% item.history.forEach((v, i) => { %>
+          <tr>
+            <th scope="row"><%= STATUS_LABELS[v.status] %></th>
+            <td data-label="Text"><%= v.text %></td>
+            <td data-label="Who and when"><%= v.published_at ? `Published ${showWhen(v.published_at)}${v.published_by ? ` by ${v.published_by}` : ''}` : `Written ${showWhen(v.created_at)}${v.created_by ? ` by ${v.created_by}` : ''}` %></td>
+            <% if (canEditContent) { %>
+            <td data-label="Actions">
+              <% if (v.status === 'archived') { %>
+              <form method="post" action="<%= base %>/restore/<%= v.version_id %>">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="srca-button srca-button--secondary" type="submit" aria-label="Restore as draft: the version from <%= showWhen(v.published_at || v.created_at) %>">Restore as draft</button>
+              </form>
+              <% } %>
+            </td>
+            <% } %>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+  </section>
+</main>
+<%- include('field/shell-foot') %>

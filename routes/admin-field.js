@@ -75,14 +75,28 @@ function adminNavigation(user) {
   };
 }
 
+// Every /admin page (Heidi's too): whether the shared navigation
+// (views/admin/navigation.ejs) shows our Field phones, Playbook and
+// Newsletter links. Same rules as the routes: Field phones for
+// admin/editor, Playbook with playbook:edit, Newsletter for every staff role. Only sets template variables; never blocks anything.
+router.use((req, res, next) => {
+  const user = req.session && req.session.user;
+  res.locals.navFieldDevices = Boolean(user && WRITE_ROLES.includes(user.role));
+  res.locals.navPlaybook = Boolean(user && hasPermission(user.role, 'playbook:edit'));
+  res.locals.navNewsletter = Boolean(user && READ_ROLES.includes(user.role));
+  next();
+});
+
+// /admin/newsletters (donor updates, routes/admin-newsletter.js). Mounted
+// here so app.js stays as it is; it sets its own headers and checks.
+router.use(require('./admin-newsletter'));
+
 router.use(PAGES, (req, res, next) => {
   const user = req.session && req.session.user;
   res.locals.entryTypes = ENTRY_TYPES;
   res.locals.fmtTime = fmtTime;
   res.locals.fmtNum = fmtNum;
   res.locals.canWrite = Boolean(user && WRITE_ROLES.includes(user.role));
-  // Links in our header to the Phase 6b pages, for those who may use them.
-  res.locals.canEditPlaybook = Boolean(user && hasPermission(user.role, 'playbook:edit'));
   // Heidi's CSRF token (middleware/csrf.js), the same one her own forms use:
   // a hidden _csrf field in every form here, checked by requireCsrf on every
   // POST. And the account area from her dashboard (email, role, Log out).
@@ -263,12 +277,27 @@ router.get('/conflicts', canRead, async (req, res, next) => {
   }
 });
 
-async function renderConflict(req, res, conflictId, { status = 200, message = null } = {}) {
-  const detail = await conflicts.getConflictDetail(conflictId);
-  if (!detail) return notFound(res);
+// "Use suggestion" is a plain GET form (?use_<field>=A|B, ?use_keep=A|B for a
+// pair): it only pre-checks radios on this page. Nothing is saved until
+// staff press Resolve. Anything that isn't a differing field is ignored.
+function prefillFrom(q, detail) {
+  if (detail.conflict.resolved_at) return null;
+  const side = (v) => (v === 'A' ? 'left' : v === 'B' ? 'right' : null);
+  const picks = {};
+  for (const r of detail.rows) {
+    const s = r.state === 'differs' ? side(q[`use_${r.key}`]) : null;
+    if (s) picks[r.key] = s;
+  }
+  const keep = detail.conflict.conflict_type === 'same_business_month' ? side(q.use_keep) : null;
+  return Object.keys(picks).length || keep ? { picks, keep } : null;
+}
+
+async function renderConflict(req, res, conflictId, { status = 200, message = null, suggestion = null, detail = null } = {}) {
+  const d = detail || await conflicts.getConflictDetail(conflictId);
+  if (!d) return notFound(res);
   res.status(status).render('admin/conflict-detail', {
-    title: `Conflict ${conflictId}`, navCurrent: 'conflicts', ...detail, ...adminNavigation(req.session.user),
-    message: message || takeFlash(req),
+    title: `Conflict ${conflictId}`, navCurrent: 'conflicts', ...d, ...adminNavigation(req.session.user),
+    message: message || takeFlash(req), suggestion, prefill: prefillFrom(req.query || {}, d),
   });
 }
 
@@ -276,6 +305,25 @@ router.get('/conflicts/:conflictId', canRead, async (req, res, next) => {
   try {
     if (!CONFLICT_ID_RE.test(req.params.conflictId)) return notFound(res);
     await renderConflict(req, res, Number(req.params.conflictId));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// One AI call (lib/conflicts.js suggestMerge, 10 s cap). The answer is shown
+// on this response only: it isn't stored, and it never resolves anything.
+// Same gates as Resolve: admin/editor, same-origin, Heidi's CSRF token.
+router.post('/conflicts/:conflictId/suggest', canWrite, requireSameOrigin, requireCsrf, async (req, res, next) => {
+  try {
+    if (!CONFLICT_ID_RE.test(req.params.conflictId)) return notFound(res);
+    const conflictId = Number(req.params.conflictId);
+    const out = await conflicts.suggestMerge({ conflictId });
+    if (!out) return notFound(res);
+    if (out.status === 'resolved') {
+      return renderConflict(req, res, conflictId, { status: 409, detail: out.detail, message: { type: 'error', text: 'Already resolved. There’s nothing to suggest.' } });
+    }
+    const { detail, ...suggestion } = out;
+    await renderConflict(req, res, conflictId, { detail, suggestion });
   } catch (err) {
     next(err);
   }
@@ -300,7 +348,7 @@ router.post('/conflicts/:conflictId/resolve', canWrite, requireSameOrigin, requi
     if (out.result === 'invalid') {
       return renderConflict(req, res, conflictId, { status: 400, message: { type: 'error', text: out.error } });
     }
-    const words = { kept_server: 'kept the left copy', kept_incoming: 'kept the right copy', merged: 'merged the two copies' };
+    const words = { kept_server: 'kept A', kept_incoming: 'kept B', merged: 'merged A and B' };
     req.session.reviewFlash = {
       type: 'success',
       text: `Conflict resolved: ${words[out.resolution]}. The entry is back in the review queue as version ${out.version}.`,

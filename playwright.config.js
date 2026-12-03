@@ -54,6 +54,9 @@ module.exports = {
       AI_DRIVER: 'fake',
       ANTHROPIC_API_KEY: '', // a real key in .env never reaches a browser test
       FIELD_STUB_PASSWORD: 'test-only-password',
+      // The suite signs in to /field more than 10 times from one IP
+      // (routes/field-api.js). Production stays at 10 per 15 minutes.
+      FIELD_LOGIN_RATE_LIMIT: '50',
       SESSION_SECRET: 'e2e-only-secret',
       MFA_ENCRYPTION_KEY,
     },

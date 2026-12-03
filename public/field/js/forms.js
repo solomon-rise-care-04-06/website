@@ -17,7 +17,8 @@ import { pickConsents } from './consent.js';
 import { ENTRY_TYPES, MAX_PHOTOS, validateEntry, needsRevenueConfirm, localToday } from './validate.js';
 
 // keep: what "Add another here" carries over (place, date, location, type
-// and the people who gave consent this visit).
+// and the people who gave consent this visit), or what a Coach card's
+// "Record the commitment" starts with (type visit, the business, a note).
 export async function entryForm({ user, entryId = null, keep = null }) {
   const [projects, businesses] = await Promise.all([store.getRef('projects'), store.getRef('businesses')]);
   if (!projects.length) {
@@ -166,9 +167,9 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   const chip = h('div', { class: 'row', id: 'f-location' }, h('span', { class: 'chip' }, chipText), retryBtn);
   function updateLocationChip() {
     const loc = state.location;
-    if (!loc || loc.state === 'waiting') chipText.textContent = '⌛ Finding location…';
-    else if (loc.state === 'ok') chipText.textContent = `✓ Location ±${loc.accuracy} m`;
-    else chipText.textContent = `≈ Using ${place().b ? 'business' : 'project'} location (approximate)`;
+    if (!loc || loc.state === 'waiting') chipText.textContent = 'Finding location…';
+    else if (loc.state === 'ok') chipText.textContent = `Location ±${loc.accuracy} m`;
+    else chipText.textContent = `Using ${place().b ? 'business' : 'project'} location (approximate)`;
     retryBtn.hidden = loc?.state === 'ok' || loc?.state === 'waiting' || !loc;
   }
   let gps;
@@ -242,7 +243,7 @@ export async function entryForm({ user, entryId = null, keep = null }) {
         },
       }, 'Choose people named')));
 
-  const noteInput = h('textarea', { maxlength: 4000 }, v.note || '');
+  const noteInput = h('textarea', { maxlength: 4000 }, v.note || keep?.note || '');
   const noteLabel = h('span', {});
   const noteField = field({ id: 'f-note', label: '', input: noteInput });
   noteField.querySelector('label').append(noteLabel);
@@ -251,7 +252,7 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   const photoList = h('div', { class: 'photos', id: 'f-photos', tabindex: '-1' });
   const cameraInput = h('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'file-input', tabindex: '-1', 'aria-hidden': 'true', onchange: (e) => addPhoto(e.target) });
   const galleryInput = h('input', { type: 'file', accept: 'image/*', class: 'file-input', tabindex: '-1', 'aria-hidden': 'true', onchange: (e) => addPhoto(e.target) });
-  const takeBtn = h('button', { type: 'button', class: 'srca-button', onclick: () => cameraInput.click() }, '📷 Take photo');
+  const takeBtn = h('button', { type: 'button', class: 'srca-button', onclick: () => cameraInput.click() }, 'Take photo');
   const galleryBtn = h('button', { type: 'button', class: 'srca-button srca-button--secondary', onclick: () => galleryInput.click() }, 'Choose from gallery');
   const photoCount = h('p', { class: 'srca-help' });
 
@@ -361,7 +362,7 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   placeSelect.after(placeSummary);
   placeSelect.setAttribute('aria-describedby', `${placeSelect.getAttribute('aria-describedby')} f-place-summary`);
   filterInput.setAttribute('aria-describedby', `${filterInput.getAttribute('aria-describedby')} f-filter-status`);
-  const form = h('form', { novalidate: true, onsubmit: (e) => { e.preventDefault(); save(); } },
+  const form = h('form', { class: 'field-entry-form', novalidate: true, onsubmit: (e) => { e.preventDefault(); save(); } },
     card('fc-place', 'Place', {},
       filterField,
       filterStatus,
@@ -481,7 +482,9 @@ export async function entryForm({ user, entryId = null, keep = null }) {
 
   // Unsaved changes: anything the agent typed, chose or photographed. The
   // "Find a place" search box alone doesn't count; it only filters.
-  let dirty = false;
+  // A note filled in by a Coach card ("Record the commitment") counts as
+  // unsaved too: leaving would lose it.
+  let dirty = Boolean(!existing && keep?.note);
   form.addEventListener('input', (e) => { if (e.target !== filterInput) dirty = true; });
   form.addEventListener('change', (e) => { if (e.target !== filterInput) dirty = true; });
   const isDirty = () => dirty || state.photos.some((x) => x.isNew) || state.removedPhotoIds.length > 0;
@@ -504,7 +507,7 @@ export async function entryForm({ user, entryId = null, keep = null }) {
 
   function savedScreen({ entry, keep: next }) {
     render(
-      h('h1', {}, '✓ Saved on this phone'),
+      h('h1', {}, 'Saved on this phone'),
       h('p', {}, `${ENTRY_TYPES[entry.entry_type]} for ${formatDate(entry.entry_date)}. It will be sent when the phone has signal.`),
       h('div', { class: 'stack' },
         h('button', { type: 'button', class: 'srca-button big', onclick: () => entryForm({ user, keep: next }) }, 'Add another here'),

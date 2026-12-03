@@ -25,18 +25,31 @@ router.use((req, res, next) => {
 });
 
 // ---------------------------------------------------------------------------
-// POST /field/api/login  { email, password, code, device_id, device_label }
+// POST /field/api/login  { email, password, code, prompt_for_code, device_id, device_label }
 // ---------------------------------------------------------------------------
 
 // Brute-force protection: 10 attempts per IP per 15 minutes. Generous enough
 // for a training day where several agents sign in from one office Wi-Fi
 // (one public IP), strict enough to make guessing a 6-digit code hopeless.
+// FIELD_LOGIN_RATE_LIMIT raises it for the browser test server only (one
+// IP signs in more than 10 times in a full run). With NODE_ENV=production
+// the variable is ignored and the limit is always 10
+// (test/field-mfa-optional.test.js proves it).
+const FIELD_LOGIN_LIMIT = 10;
+function fieldLoginRateLimit(env = process.env) {
+  if (env.NODE_ENV === 'production') return FIELD_LOGIN_LIMIT;
+  const configured = Number(env.FIELD_LOGIN_RATE_LIMIT);
+  return Number.isInteger(configured) && configured > 0 ? configured : FIELD_LOGIN_LIMIT;
+}
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 10,
+  limit: fieldLoginRateLimit(),
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { error: 'Too many sign-in attempts. Wait 15 minutes and try again.', code: 'rate_limited' },
+  // A verified password prompt and its code submission form one sign-in.
+  skipSuccessfulRequests: true,
+  requestWasSuccessful: (_req, res) => res.statusCode === 202,
 });
 
 // zod checks the shape before anything touches the database. (Python
@@ -45,7 +58,11 @@ const loginLimiter = rateLimit({
 const LoginBody = z.object({
   email: z.string().trim().email().max(255),
   password: z.string().min(1).max(200),
-  code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code from your authenticator app'),
+  // Optional: field agents without an authenticator sign in with their
+  // password alone (lib/auth.js, MFA policy). Everyone else needs it, and
+  // lib/auth.js refuses them without it.
+  code: z.union([z.literal(''), z.string().regex(/^\d{6}$/, 'Enter the 6-digit code from your authenticator app')]).optional(),
+  prompt_for_code: z.boolean().optional(),
   device_id: z.string().uuid(),
   device_label: z.string().max(60).optional(),
 });
@@ -54,15 +71,16 @@ router.post('/login', loginLimiter, async (req, res, next) => {
   try {
     const parsed = LoginBody.safeParse(req.body);
     if (!parsed.success) return res.status(400).json(validationError(parsed.error));
-    const { email, password, code, device_id, device_label } = parsed.data;
+    const { email, password, code, prompt_for_code, device_id, device_label } = parsed.data;
 
-    const user = await verifyPasswordAndTotp(email, password, code);
-    // One message for every failure, so the response can't be used to find
-    // out which emails have accounts.
+    const user = await verifyPasswordAndTotp(email, password, code, { ip: req.ip, promptForCode: prompt_for_code });
+    // Credential failures share a response. Only a verified password can
+    // receive the authenticator prompt, and the prompt carries no session.
     if (!user) return res.status(401).json({ error: 'Email, password or code is not right.', code: 'bad_credentials' });
     if (!FIELD_ROLES.includes(user.role)) {
       return res.status(403).json({ error: 'This account cannot use the field app.', code: 'role' });
     }
+    if (user.codeRequired) return res.status(202).json({ code_required: true });
 
     const session = await createFieldSession({ userId: user.user_id, deviceId: device_id, deviceLabel: device_label });
     await query(`UPDATE app_user SET last_login_at = now() WHERE user_id = $1`, [user.user_id]);
@@ -72,7 +90,8 @@ router.post('/login', loginLimiter, async (req, res, next) => {
       token: session.token,
       session_id: session.sessionId,
       expires_at: session.expiresAt,
-      user: { user_id: user.user_id, full_name: user.full_name, role: user.role },
+      // mfa_enabled: the Me tab recommends an authenticator when it's false.
+      user: { user_id: user.user_id, full_name: user.full_name, role: user.role, mfa_enabled: user.mfa_enabled },
     });
   } catch (err) {
     next(err);
@@ -354,3 +373,5 @@ async function audit(userId, action, table, recordId, details, ip) {
 }
 
 module.exports = router;
+
+module.exports.fieldLoginRateLimit = fieldLoginRateLimit;

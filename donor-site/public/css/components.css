@@ -1,5 +1,5 @@
-/* Shared opt-in components. Load tokens.css first. No fonts are downloaded by
-   this file. These classes do not change existing pages until added to markup.
+/* Shared components and form focus styles. Load tokens.css first. No fonts
+   are downloaded by this file. Component classes are opt-in.
    Use real HTML elements and labels; CSS alone does not implement interactions. */
 
 .srca-component:focus-visible, .srca-component :focus-visible {
@@ -43,7 +43,7 @@
   cursor: pointer;
 }
 .srca-button:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--navy); color: var(--white); }
-.srca-button:focus-visible, .srca-control:focus-visible, .srca-checkbox:focus-visible {
+.srca-button:focus-visible, .srca-checkbox:focus-visible {
   outline: var(--focus-ring); outline-offset: var(--focus-offset);
 }
 .srca-button:disabled, .srca-button[aria-disabled='true'] {
@@ -76,6 +76,30 @@
 textarea.srca-control { min-block-size: 8rem; resize: vertical; }
 .srca-control::placeholder { color: var(--placeholder-text); opacity: 1; }
 .srca-control[aria-invalid='true'] { border-color: var(--error); }
+/* Click, touch, and keyboard focus share the same inside-the-field indicator. */
+:is(
+  .srca-control,
+  select,
+  textarea,
+  input:where(
+    :not([type]), [type="text"], [type="email"], [type="password"], [type="search"],
+    [type="tel"], [type="url"], [type="number"], [type="date"], [type="datetime-local"],
+    [type="month"], [type="week"], [type="time"]
+  )
+):focus {
+  outline: none;
+  box-shadow: inset 0 -2px var(--navy);
+
+  /* Native dropdowns may suppress inset shadows. */
+  &:where(select) {
+    box-shadow: none;
+    border-block-end: 2px solid var(--navy);
+  }
+
+  @media (forced-colors: active) {
+    border-block-end: 4px solid Highlight;
+  }
+}
 .srca-help, .srca-error { margin: 0; font-size: var(--text-small); }
 .srca-help { color: var(--navy); }
 .srca-error { color: var(--error); }

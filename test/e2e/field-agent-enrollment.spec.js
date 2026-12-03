@@ -12,22 +12,34 @@ const fieldPassword = 'Browser-test field password 456';
 
 async function submitPassword(page, email, password, next = '') {
   await page.goto('/admin/login' + next);
-  await page.getByLabel('Staff email').fill(email);
+  await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).toHaveURL(/\/admin\/enroll-mfa$/);
 }
 
 async function submitEnrollment(page) {
-  const secret = await page.locator('.admin-secret code').innerText();
+  const content = page.locator('.admin-auth-content');
+  await expect(content).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(content).toHaveCSS('box-shadow', 'none');
+  await expect(page.locator('.admin-mfa-qr img')).toHaveAttribute('src', /^data:image\/png;base64,/);
+  const setupKey = page.locator('.admin-secret code');
+  await expect(setupKey).toBeHidden();
+  const disclosure = page.getByText('QR code not working?', { exact: true });
+  await expect(page.getByRole('link', { name: 'Go back to sign-in' })).toHaveAttribute('href', '/admin/login');
+  await disclosure.press('Enter');
+  await expect(setupKey).toBeVisible();
+  const secret = await setupKey.innerText();
+  await disclosure.click();
+  await expect(setupKey).toBeHidden();
   const step = Math.floor(Date.now() / 30_000);
   const code = totpCode(secret, step);
-  await page.getByLabel('Enter the code from your authenticator app').fill(code);
-  await page.getByRole('button', { name: 'Confirm setup and sign in' }).click();
+  await page.getByLabel('Authenticator code', { exact: true }).fill(code);
+  await page.getByRole('button', { name: 'Confirm and sign in' }).click();
   return { secret, step, code };
 }
 
-test('admin creates a field agent who enrolls, skips admin access, and signs into the field app', async ({ page }) => {
+test('admin creates a field agent who enrolls, gets content-only staff access, and signs into the field app', async ({ page }) => {
   const db = new Client({ connectionString: process.env.DATABASE_URL_TEST });
   await db.connect();
   try {
@@ -50,10 +62,11 @@ test('admin creates a field agent who enrolls, skips admin access, and signs int
 
     await submitPassword(page, fieldEmail, fieldPassword, '?next=%2Fadmin%2Fstaff');
     const enrolled = await submitEnrollment(page);
-    await expect(page.getByRole('heading', { name: 'You’re set up.' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Open the field app' })).toHaveAttribute('href', '/field');
+    await expect(page).toHaveURL(/\/admin\/content$/);
+    await expect(page.getByRole('heading', { name: 'Site content' })).toBeVisible();
     await page.goto('/admin');
-    await expect(page).toHaveURL(/\/admin\/login\?next=%2Fadmin$/);
+    await expect(page).toHaveURL(/\/admin$/);
+    await expect(page.getByText('You do not have permission')).toBeVisible();
 
     const credentials = { email: fieldEmail, password: fieldPassword, device_id: randomUUID(), device_label: 'Test phone' };
     const replay = await page.request.post('/field/api/login', { data: { ...credentials, code: enrolled.code } });

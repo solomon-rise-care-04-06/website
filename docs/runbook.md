@@ -1,18 +1,172 @@
 # Runbook
 
-Common tasks for keeping the SRCA app running. Fill these in as the infrastructure is built.
+Common tasks for keeping the SRCA app running. AWS details: environment `Srca-prod`, application `srca`, region `ap-southeast-2`, database `srca-db-4-06`, site `https://www.solomonrisecare.com`.
 
 ## Deploy a new version
-TODO
+
+Environment **`Srca-prod`**, application **`srca`**, region **`ap-southeast-2`** (Sydney). The site is `https://www.solomonrisecare.com`.
+
+**Before you deploy**
+1. The change is merged to `main`, and `npx vitest run` passes on your machine.
+2. If the pull request lists a database migration, apply it first (the migration sections below), unless its PR says otherwise. New code that reads a new column fails without it.
+3. Pick a quiet time. A deploy replaces the app on each server in turn, so the site stays up, but anyone mid-way through a form may have to resend it.
+
+**Deploy with the EB CLI** (from the repo root, on `main`, with `.elasticbeanstalk/config.yml` pointing at `srca` / `Srca-prod`):
+
+```sh
+git checkout main && git pull
+eb deploy Srca-prod --label "$(git rev-parse --short HEAD)" --message "what changed"
+```
+
+**Or in the console:** make a zip with `git archive -o srca-$(git rev-parse --short HEAD).zip HEAD` (it leaves out `.env`, `node_modules` and anything git ignores), then Elastic Beanstalk → Environments → `Srca-prod` → **Upload and deploy**. Use the short commit id as the version label.
+
+**After the deploy**
+1. Events shows "Environment update completed successfully" and Health goes back to **Ok** (green).
+2. Run the three `curl` checks in "Check application health" below.
+3. Open the public home page, sign in at `/admin/login`, and open the page the change was about.
+
+**If it goes wrong:** Elastic Beanstalk → Applications → `srca` → **Application versions** → tick the previous version → **Deploy** to `Srca-prod`. A migration is not undone by this, so new columns stay; the older code ignores them.
 
 ## Check application health
-TODO (Beanstalk console > Health; `/healthz` should return `ok`)
+
+**In the Beanstalk console** (`Srca-prod`):
+- **Health:** each server's status and the share of requests that failed (4xx and 5xx). Ok is green; Warning or Degraded means some requests are failing or a server isn't answering its health check.
+- **Events:** deploys, restarts, servers added or replaced, and health changes, newest first. Start here after anything unexpected.
+- **Logs:** **Request logs → Last 100 lines** for a quick look, **Full logs** for everything. The app's own messages are in `web.stdout.log`; nginx's (the proxy in front of the app) are in `nginx/error.log`.
+
+**From any terminal:**
+
+```sh
+curl -sI http://www.solomonrisecare.com/ | head -3      # expect 301, Location: https://www.solomonrisecare.com/
+curl -s  https://www.solomonrisecare.com/healthz         # expect: ok
+curl -s  https://www.solomonrisecare.com/healthz/db      # expect: {"db":"ok"}
+```
+
+`/healthz` is what the load balancer checks: it only asks "is the app running?" and never touches the database, so a database problem can't make the load balancer take every server out at once. `/healthz/db` runs `SELECT 1` with a 2-second limit (cached for 10 seconds). Only people and monitoring use it, and it only answers over HTTPS. Read them together:
+
+| `/healthz` | `/healthz/db` | What it means | Where to look |
+|---|---|---|---|
+| `ok` | `{"db":"ok"}` | All fine | — |
+| `ok` | `{"db":"down"}` (503) | The app runs but can't reach the database | RDS console: is `srca-db-4-06` **Available**? Events for a restart or maintenance. Then the `srca/db-app` secret (was the password just changed?) and the database security group |
+| no answer, 502 or 503 | anything | The app itself isn't answering | Beanstalk Health, Events and `web.stdout.log` |
+
+**What the load balancer's errors mean:**
+- **502 Bad Gateway:** the load balancer reached a server, but the app didn't answer properly. Usually the Node process crashed or is still starting, so nginx had nothing to pass the request to. Look in `web.stdout.log` for the crash, and in Events for a deploy that just happened.
+- **503 Service Unavailable** with the load balancer's own plain page: no server is passing the health check, or none is running. Look at Health and Events (servers being replaced, a failed deploy).
+- A **503 from our app** is different: it has our own text, such as `{"db":"down"}` or "temporarily unavailable" on a public page. Those mean the database didn't answer; see the table above.
 
 ## Restore the database from a backup
-TODO (test one restore before launch)
+
+The database is **`srca-db-4-06`** (PostgreSQL 18.3, `db.t4g.micro`, Single-AZ, `ap-southeast-2`). RDS keeps automatic backups for the retention period set on the instance (RDS → `srca-db-4-06` → **Maintenance & backups**), and can restore to any second in that window. A restore always makes a **new** instance; it never overwrites the old one. Run the commands from `srca-rds-shell`.
+
+**1. Restore to a new instance.** Use a time just before the problem (UTC), or `--use-latest-restorable-time` for a test:
+
+```sh
+aws rds restore-db-instance-to-point-in-time --region ap-southeast-2 \
+  --source-db-instance-identifier srca-db-4-06 \
+  --target-db-instance-identifier srca-db-restore-test \
+  --restore-time 2026-12-03T01:00:00Z \
+  --db-instance-class db.t4g.micro --no-multi-az --no-publicly-accessible \
+  --db-subnet-group-name <same subnet group as srca-db-4-06> \
+  --vpc-security-group-ids <same security group as srca-db-4-06>
+aws rds wait db-instance-available --region ap-southeast-2 --db-instance-identifier srca-db-restore-test
+```
+
+Copy the subnet group and security group from `srca-db-4-06` → **Connectivity & security**, so the app and `srca-rds-shell` can reach the copy and nothing else can. It takes about 10–20 minutes.
+
+**2. Check the row counts** on both instances (same query, two hosts) and compare. For a restore to an earlier time, the copy should have the same or slightly fewer rows:
+
+```sql
+SELECT 'app_user' AS t, count(*) FROM app_user UNION ALL
+SELECT 'contact', count(*) FROM contact UNION ALL
+SELECT 'inquiry', count(*) FROM inquiry UNION ALL
+SELECT 'field_entry', count(*) FROM field_entry UNION ALL
+SELECT 'photo', count(*) FROM photo UNION ALL
+SELECT 'consent_record', count(*) FROM consent_record UNION ALL
+SELECT 'story', count(*) FROM story UNION ALL
+SELECT 'business', count(*) FROM business UNION ALL
+SELECT 'newsletter', count(*) FROM newsletter UNION ALL
+SELECT 'email_log', count(*) FROM email_log UNION ALL
+SELECT 'audit_log', count(*) FROM audit_log
+ORDER BY 1;
+```
+
+```sh
+psql "host=<endpoint> port=5432 dbname=srca user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" -f counts.sql
+```
+
+Also open one recent inquiry and one recent field entry on the copy to see that the data looks right.
+
+**3. Then do one of these:**
+- **The whole database is lost or broken: switch the app to the copy.** In Secrets Manager, edit `srca/db-app` and change `host` to the copy's endpoint. If `RDS_HOSTNAME` is set as an environment property on `Srca-prod`, change it there too. Then **Restart app server(s)** (see "Rotate the database password" for why a restart is needed) and run the health checks. The copy is now production: rename it in RDS, or keep it and delete the old instance only once you're sure.
+- **Only some rows were lost or changed: copy them back.** Export just those tables from the copy and load them into `srca-db-4-06`, e.g. `pg_dump --data-only --table=<table>` from the copy into a file, check it, then `psql -f` into production inside a transaction. Ask the developer team first, because foreign keys decide the order.
+
+**4. Delete the test instance** when you're done (a restore test, or after copying rows back), or it keeps costing money:
+
+```sh
+aws rds delete-db-instance --region ap-southeast-2 --db-instance-identifier srca-db-restore-test --skip-final-snapshot
+```
+
+Restore tested on: ____ by ____ (restored to ____, row counts matched: ____)
+
+## Prepare the staff session table
+
+Fresh databases get `public.session` from `db/schema.sql`. Before deploying to an
+existing database or a restored backup, connect to `srca` as the database owner
+and run the SQL below. Apply the grant on fresh databases too, if `srca_app` has
+been created as a separate login. The app reads and writes sessions without
+creating tables at runtime.
+
+```sql
+BEGIN;
+CREATE TABLE IF NOT EXISTS public."session" (
+    sid varchar PRIMARY KEY,
+    sess json NOT NULL,
+    expire timestamp(6) NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "IDX_session_expire" ON public."session" (expire);
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."session" TO srca_app;
+COMMIT;
+```
+
+If an older release already failed to create the table, restart the Beanstalk
+app servers after applying the SQL. Verify by signing in, loading the
+authenticator screen or staff dashboard, and opening the public homepage in
+the same browser session.
 
 ## Rotate the database password
-TODO (Secrets Manager)
+
+The app signs in to the database as `srca_app`. Its password lives in the Secrets Manager secret **`srca/db-app`** (region `ap-southeast-2`). Both halves of the app read it when they start:
+- the staff app and field API: `npm start` (`scripts/start-app.js`) fetches `srca/db-app` itself, through `DB_SECRET_ARN`;
+- the public site: `RDS_USERNAME` and `RDS_PASSWORD`, which Beanstalk fills from the same secret.
+
+Neither notices a new password until the app restarts. **Restart app server(s)** covers both: it restarts the Node process (so `npm start` fetches the secret again), and AWS's docs say a restart, or an environment update, makes Beanstalk fetch secret values again ([Fetching secrets to Elastic Beanstalk environment variables](https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/AWSHowTo.secrets.env-vars.html), checked 3 Dec 2026). Beanstalk only does that if the instance role has **`secretsmanager:DescribeSecret`** as well as `GetSecretValue` on the secret. Check the role (IAM → the Beanstalk instance profile) before you start. If it's missing, use an environment update instead (Configuration → any setting → **Apply**, or a redeploy of the current version), which re-launches the app with fresh values.
+
+Between steps 3 and 4 the database already has the new password but the app still has the old one. Connections already open keep working, but new ones fail, so do steps 3 and 4 back to back, at a quiet time.
+
+1. **Make a new password** (letters and numbers only, so it needs no escaping anywhere): `openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c1-32`.
+2. **Update the secret.** Secrets Manager → `srca/db-app` → **Retrieve secret value → Edit** → change `password` only → **Save**. The old value is kept automatically as the `AWSPREVIOUS` version.
+3. **Change it in the database.** From `srca-rds-shell`, sign in as `postgres` and run `\password srca_app`, entering the same value twice. (`\password` doesn't put the password in your shell history or the server log, unlike `ALTER ROLE srca_app PASSWORD '…'`.)
+4. **Restart the app.** Elastic Beanstalk → `Srca-prod` → **Actions → Restart app server(s)**, or:
+   ```sh
+   aws elasticbeanstalk restart-app-server --region ap-southeast-2 --environment-name Srca-prod
+   ```
+5. **Check that it worked.** Wait for Events to show the restart finished, then:
+   - `curl -s https://www.solomonrisecare.com/healthz/db` returns `{"db":"ok"}` (HTTP 200);
+   - a staff member signs in at `https://www.solomonrisecare.com/admin/login` and the dashboard loads.
+
+   If `/healthz/db` says `down`, look in `web.stdout.log` for `password authentication failed`.
+
+**Roll back** (if the checks fail and you can't see why):
+1. Secrets Manager → `srca/db-app` → **Versions**: note the `AWSPREVIOUS` version id, then make it current again:
+   ```sh
+   aws secretsmanager update-secret-version-stage --region ap-southeast-2 --secret-id srca/db-app \
+     --version-stage AWSCURRENT --move-to-version-id <AWSPREVIOUS id> --remove-from-version-id <current id>
+   ```
+2. In `srca-rds-shell` as `postgres`, `\password srca_app` with the **old** value (read it from that version in Secrets Manager).
+3. **Restart app server(s)** again and repeat the checks in step 5.
+
+Never paste the password into a chat, ticket or file. If it may have leaked, rotate it again at once.
 
 ## Anthropic API key (the Coach)
 The Coach calls Claude through the Anthropic API. The key is never in code or git.
@@ -32,11 +186,11 @@ The Coach calls Claude through the Anthropic API. The key is never in code or gi
 
 # Field app
 
-Run every SQL below on RDS from the jump box (see the last section for how to connect). Replace values in `<angle brackets>`. Read queries (`SELECT`) are always safe; the `UPDATE`s change real data, so check the `SELECT` first.
+Run every SQL below on RDS from `srca-rds-shell`, as `postgres` (see the RDS sections below for how to connect). Replace values in `<angle brackets>`. Read queries (`SELECT`) are always safe; the `UPDATE`s change real data, so check the `SELECT` first.
 
 ## An agent says entries won't sync
 
-1. **Is the phone signed out?** The app says "This phone was signed out by an admin" when its session was revoked or the user was paused. Check:
+1. **Is the phone signed out?** The app says "This phone was signed out by an admin" when its session was revoked or the user was disabled on `/admin/staff`. Check:
    ```sql
    SELECT s.session_id, s.device_label, s.created_at, s.expires_at, s.revoked_at, u.is_active
      FROM field_session s JOIN app_user u USING (user_id)
@@ -97,7 +251,7 @@ Check who signed out what:
 SELECT a.created_at, u.email AS by_staff, a.details FROM audit_log a JOIN app_user u USING (user_id)
  WHERE a.action = 'device_signed_out' ORDER BY a.created_at DESC LIMIT 20;
 ```
-The page lists only phones that can still sync (not revoked, not expired, agent active). To stop the person entirely, pause the account on `/admin/staff`. Entries that hadn't synced are only on the lost phone and can't be recovered.
+The page lists only phones that can still sync (not revoked, not expired, agent active). To stop the person entirely, choose **Disable** for them on `/admin/staff`. Entries that hadn't synced are only on the lost phone and can't be recovered.
 
 ## Withdrawing consent or a photo
 
@@ -120,30 +274,205 @@ Deleting a key that's already gone is harmless.
 
 ## Approving a Pijin playbook card
 
-Staff with `playbook:edit` (Admin, Editor) do this on **Playbook Pijin text** (`/admin/playbook`) → **Approve Pijin text**. It strips the "(DRAFT, needs SRCA review.)" marker from the `pis` title, bumps `playbook_card.updated_at` and `version` (phones only fetch cards whose `updated_at` moved), and writes an `audit_log` row (`pis_card_approved`). There's still no editor for the card text itself: corrections are SQL updates to `playbook_card_text`, followed by `UPDATE playbook_card SET updated_at = now(), version = version + 1 WHERE card_code = '<code>';` so phones pick them up.
+Staff with `playbook:edit` (Admin, Editor) do this on **Playbook Pijin text** (`/admin/playbook`) → **Approve Pijin text**. It strips the "(DRAFT, needs SRCA review.)" marker from the `pis` title, bumps `playbook_card.updated_at` and `version` (phones only fetch cards whose `updated_at` moved), sets `updated_by`, and writes an `audit_log` row (`pis_card_approved`). There's still no editor for the card text itself: corrections are SQL updates to `playbook_card_text`, followed by `UPDATE playbook_card SET updated_at = now(), version = version + 1, updated_by = <your user_id> WHERE card_code = '<code>';` so phones pick them up. **Always set `updated_by`:** `db/seed/playbook_cards_v2.sql` only rewrites cards where it is NULL, so that's what keeps a correction from being overwritten if the file runs again.
+
+**Card text layout (cards v2).** Each text column starts its lines with fixed English labels, in both languages, and the phone lays the card out by them (`public/field/js/card-format.js`): `problem_signs` = `You'll see:` then `Ask first:` and one question per line; `what_to_say` = `Say:`, `Check:`, optional `Local example:`; `exercise` = `Needs: a, b, c`, `Do it together now:` and numbered steps, `They commit to:`, `Next visit, check:`, `Next card: <code>`. Keep the labels when correcting text. A `Local example:` left as `[add one from a real SRCA visit]` (or empty, `TBC`, `-`) is hidden on the phone. A card without the labels still shows, as plain text. The text of record is `db/seed/playbook-cards-v2.js`; after changing it, run `node db/seed/build-playbook-sql.js` and commit the two SQL files it writes.
 
 ## Creating a field agent account
 
-Not possible from `/admin/staff` yet: that page manages only Admin, Editor and Viewer accounts, and a field agent can't enrol an authenticator there. In production a field agent needs a password and an enrolled authenticator (the development-only `FIELD_STUB_PASSWORD` is ignored when `NODE_ENV=production`). This needs a change to the staff page (Heidi's); it's listed in `docs/field-app-handoff.md` under known issues.
+Admins do this themselves on `/admin/staff` (since #26); steps for staff are in `docs/admin-guide-field.md` §7. In short:
 
-## Run the admin auth migration, playbook cards, and public content migration on RDS
+1. **Create:** `/admin/staff` → Create staff account → Role **Field agent**, temporary password (12+ characters).
+2. **First sign-in at `/admin/login`** uses the email and temporary password. On **Set up an authenticator (recommended)**, scan the QR code and enter the code from the app. **QR code not working?** reveals the manual setup key. Field agents can choose **Skip for now**, which records `mfa_skip`. Either path opens the restricted **Site content** page. They can read history and save or restore drafts, but can't publish or open other staff pages. An agent who skipped signs in to `/field` with their password alone. An agent who enrolled also needs the code. A field account locked after 10 failed sign-ins in 15 minutes unlocks after the window (`field_lockout` in `audit_log`).
+3. **Sign in at `/field`:** same email and password, and the **next** code. `mfa_last_used_step` blocks reusing the enrolment code, so `/field/api/login` answers 401 for it.
 
-All three scripts are safe to run twice: the auth migration only adds what's missing, the cards script skips cards that already exist, and the public content migration only updates exact original demo text. It preserves content that staff have edited. **Never run `npm run db:init` on RDS**: it loads demo data.
+Audit rows: `mfa_enroll` at setup, `mfa_verify` on each later staff-site sign-in by a field agent.
 
-1. Connect to the jump box (Frankie's set-up in `infra/`), and get the three files there, e.g. `git clone` the repo or copy `db/admin_auth_migration.sql`, `db/seed/playbook_cards.sql`, and `db/public_content_migration.sql`.
-2. Get the `srca_owner` password from Secrets Manager (the database owner secret, not the app's), and the RDS CA bundle (`global-bundle.pem`; never commit it).
-3. Run, as `srca_owner`:
+**Problems:**
+- *"That code was not accepted" / 401 on the phone right after setup:* they reused the setup code, or the phone's clock is off. Wait for a new code; check the phone's time is set automatically.
+- *Lost or replaced authenticator:* `/admin/staff` → **Reset MFA** (sets `mfa_enabled = false` and clears the secret, audit `mfa_reset`), then the agent enrols again from step 2. Reset MFA does **not** revoke field sessions: for a lost phone also use **Sign out this phone** on `/admin/field-devices`.
+- *Agent leaves:* **Disable** on `/admin/staff` (`is_active = false`, audit `status_change`). Every field session is refused at once (401 `revoked`).
+- `FIELD_STUB_PASSWORD` is never the way in production: the app ignores it unless `NODE_ENV` is `development` or `test`.
+
+## Run the admin auth migration and playbook cards on RDS
+
+Both scripts are safe to run twice: the migration only adds what's missing, and the cards script skips cards that already exist, so it never overwrites a card staff have edited. **Never run `npm run db:init` on RDS**: it loads demo data.
+
+1. Open `srca-rds-shell` (the shell that reaches RDS), and get the two files there, e.g. `git clone` the repo or copy `db/admin_auth_migration.sql` and `db/seed/playbook_cards.sql`.
+2. Get the `postgres` password from Secrets Manager (the database owner login, not the app's), and the RDS CA bundle (`global-bundle.pem`; never commit it).
+3. Run, as `postgres`:
    ```bash
-   export PGPASSWORD='<srca_owner password>'   # or use a ~/.pgpass file
-   psql "host=<rds endpoint> port=5432 dbname=<db name> user=srca_owner sslmode=verify-full sslrootcert=global-bundle.pem" \
+   export PGPASSWORD='<postgres password>'   # or use a ~/.pgpass file
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
         -v ON_ERROR_STOP=1 -f db/admin_auth_migration.sql
-   psql "host=<rds endpoint> port=5432 dbname=<db name> user=srca_owner sslmode=verify-full sslrootcert=global-bundle.pem" \
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
         -v ON_ERROR_STOP=1 -f db/seed/playbook_cards.sql
-   psql "host=<rds endpoint> port=5432 dbname=<db name> user=srca_owner sslmode=verify-full sslrootcert=global-bundle.pem" \
-        -v ON_ERROR_STOP=1 -f db/public_content_migration.sql
    unset PGPASSWORD
    ```
-4. Check: `SELECT count(*) FROM playbook_card WHERE card_code LIKE 'PB-%';` returns 24, and `\d admin_auth_rate_limit` shows the table.
+4. Check: `SELECT count(*) FROM playbook_card WHERE card_code LIKE 'PB-%';` returns 30 (24 before cards v2; a database that already has the 24 gets the v2 text from the next section instead), and `\d admin_auth_rate_limit` shows the table.
+
+## Coach cards v2 on RDS (`db/seed/playbook_cards_v2.sql`)
+
+Rewrites the 24 existing cards into the numbered-step layout and adds six new ones (`PB-VIS-01`..`04` visit flow, `PB-GRP-01`..`02` group sessions). No schema change.
+
+What it does, in one transaction:
+- adds the six new cards (and any of the 24 that are missing), skipping codes that exist;
+- rewrites English and Pijin text **only** on `PB-` cards with `updated_by IS NULL`. A card a staff member edited or approved (approving sets `updated_by`) is never touched, and the two old demo cards (`PRICE-01`, `CASH-02`) aren't in the file;
+- bumps `version` and `updated_at` on each card whose text changed, so phones download it on their next sync.
+
+**Safe to run twice:** the second run finds nothing different and changes nothing (tested in `test/playbook-cards-v2-sql.test.js`). **Order:** deploy the app first (service worker `srca-field-v17`), then run this. The old app shows v2 text with its labels as plain lines (readable, not pretty); the new app shows old text as before.
+
+1. Open `srca-rds-shell` and get the file there: `git pull` in the repo clone (or copy `db/seed/playbook_cards_v2.sql`).
+2. Run it as the owner login, `postgres` (its password from Secrets Manager; `global-bundle.pem` for TLS, never committed):
+   ```bash
+   export PGPASSWORD='<postgres password>'   # or use a ~/.pgpass file
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
+        -v ON_ERROR_STOP=1 -f db/seed/playbook_cards_v2.sql
+   unset PGPASSWORD
+   ```
+   It ends with `COMMIT`. Any error stops it and nothing changes.
+3. Check, in the same `psql` connection string with `-c`:
+   ```sql
+   SELECT count(*) FROM playbook_card WHERE card_code LIKE 'PB-%';                -- 30
+   SELECT card_code, version, updated_by FROM playbook_card
+    WHERE card_code LIKE 'PB-%' AND updated_by IS NOT NULL;                       -- staff-edited cards: left as they were
+   SELECT count(*) FROM playbook_card_text t JOIN playbook_card c USING (card_id)
+    WHERE c.card_code LIKE 'PB-%' AND t.exercise LIKE 'Needs:%';                  -- 60 minus 2 per staff-edited card
+   ```
+4. On a phone: sync, open Coach, open a card: it shows four numbered steps. A staff-edited card still shows its old text, as plain text.
+
+There's no undo script. The v1 text of every card is in `test/fixtures/playbook_cards_v1.sql` if one needs restoring by hand (an `UPDATE` as in "Approving a Pijin playbook card" above, with `updated_by` set).
+
+## Apply migration 001 (newsletter and the /news page) on RDS
+
+**Do this BEFORE deploying the code that has the newsletter** (PR "Newsletter / donor update -> public /news"). That code reads columns and a view that only this migration creates; deployed first, `/admin/newsletters` and `/news` return errors until the migration runs. The migration only adds things, so the code already running keeps working after it.
+
+`db/migrations/001_newsletter_news_page.sql` adds seven columns to `newsletter` (`slug`, `summary`, `recipient_count`, `web_published_at`, `web_hidden_at`, `web_hidden_by`, `web_hidden_reason`), four constraints, and the `v_public_newsletters` view. It's one transaction: if anything fails, nothing changes. **Run it once.** A second run stops at the first `ADD COLUMN` ("already exists") and changes nothing. `npm run db:init` never runs it (fresh databases get the same from `db/schema.sql`), and **never run `npm run db:init` on RDS**.
+
+1. In `srca-rds-shell` (as above), get the file: `git pull` in the repo clone, or copy `db/migrations/001_newsletter_news_page.sql` there.
+2. Get the `postgres` password from Secrets Manager and `global-bundle.pem` (never commit it).
+3. Check first that no two existing newsletter rows share a period (the migration makes the period unique). This must return no rows:
+   ```bash
+   export PGPASSWORD='<postgres password>'
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
+        -c "SELECT period_start, period_end, count(*) FROM newsletter GROUP BY 1, 2 HAVING count(*) > 1;"
+   ```
+   If it returns rows, stop and ask Michael (one of each pair has to be removed or have its dates changed).
+4. Run the migration, as `postgres`:
+   ```bash
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
+        -v ON_ERROR_STOP=1 -f db/migrations/001_newsletter_news_page.sql
+   unset PGPASSWORD
+   ```
+   Expected output ends with `CREATE VIEW` and `COMMIT`.
+5. Check: `\d newsletter` lists `web_published_at` and the constraint `newsletter_period_unique`, and `SELECT count(*) FROM v_public_newsletters;` returns 0.
+6. If the app connects with its own database role rather than `postgres`, give it read access to the view: `GRANT SELECT ON v_public_newsletters TO <app role>;` (it already has the `newsletter` table).
+7. Now deploy the code. Then open `/news` (it shows "Newsletter issues will appear here as they’re published.") and `/admin/newsletters` signed in.
+
+## Newsletter issues
+
+Staff make, check, publish and hide issues on **Newsletter** (`/admin/newsletters`); steps in `docs/admin-guide-field.md` §8. Each create, approve-and-publish, hide and delete writes an `audit_log` row (`newsletter_create`, `newsletter_publish`, `newsletter_hide`, `newsletter_delete`, `table_name = 'newsletter'`).
+
+- **The draft came from the template, not the AI.** The AI was down, slower than 15 seconds, or wrote a number itself (not allowed: every number must come from the database). The `newsletter_create` audit row's `details.fallback_reason` says which; `ai_call_log` (`feature = 'newsletter_draft'`) has the call. Nothing to fix: the template has the same figures. If it keeps happening, check the Anthropic key (above).
+- **Showing a hidden issue again.** There's no button. Only if a staff member asks for it:
+  ```sql
+  UPDATE newsletter SET web_hidden_at = NULL, web_hidden_by = NULL, web_hidden_reason = NULL WHERE slug = '<slug>';
+  ```
+- **A story or photo disappeared from a published issue.** Expected when someone's consent was withdrawn or the photo was removed: the page re-checks consent every time it's shown.
+- **Email sending** isn't built yet; it waits for SES production access (handoff, Known issues).
+
+## Apply migration 002 (AI conflict merge suggestion) on RDS
+
+Run this **before** deploying the version with **Suggest a merge**. Until it runs, every suggestion still works, but its `ai_call_log` row is refused by the old CHECK, so its cost isn't recorded (the app logs `[ai] could not write ai_call_log`). The migration adds `'conflict_merge'` to the CHECK on `ai_call_log.feature`. It runs in one transaction, so a failure changes nothing, and running it twice is harmless. **Never run `npm run db:init` on RDS**; it doesn't run migrations anyway.
+
+1. In `srca-rds-shell`, get `db/migrations/002_ai_conflict_merge.sql` (e.g. `git pull` in the repo there), the `postgres` password from Secrets Manager and `global-bundle.pem` (never commit it).
+2. Run, as `postgres`:
+   ```bash
+   export PGPASSWORD='<postgres password>'
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
+        -v ON_ERROR_STOP=1 -f db/migrations/002_ai_conflict_merge.sql
+   unset PGPASSWORD
+   ```
+   It prints `BEGIN`, `ALTER TABLE`, `ALTER TABLE`, `COMMIT`.
+3. Check: `SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'ai_call_log_feature_check';` includes `conflict_merge`.
+4. Deploy. After the first suggestion: `SELECT status, cost_usd FROM ai_call_log WHERE feature = 'conflict_merge' ORDER BY call_id DESC LIMIT 5;`
+
+## Apply migration 003 (CRM AI triage and replies) on RDS
+
+Run this **before** deploying the version with **Run triage** and **Draft a reply**: the new code reads the new columns, so inquiry pages would fail without it. It adds five columns to `ai_triage` (`suggested_pillar_ids`, `status`, `call_id`, `reason`, `decisions`), `ai_value` to `ai_override`, and the `staff_pillar_focus` table, and grants `srca_app` access to that table if the role exists. One transaction: a failure changes nothing. Running it twice is harmless (`IF NOT EXISTS`). **Never run `npm run db:init` on RDS.**
+
+1. In `srca-rds-shell`, get `db/migrations/003_crm_ai.sql`, the `postgres` password from Secrets Manager and `global-bundle.pem` (never commit it).
+2. Run, as `postgres`:
+   ```bash
+   export PGPASSWORD='<postgres password>'
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
+        -v ON_ERROR_STOP=1 -f db/migrations/003_crm_ai.sql
+   unset PGPASSWORD
+   ```
+   It prints `BEGIN`, several `ALTER TABLE`, `CREATE TABLE`, `DO`, `COMMIT`.
+3. Check: `\d ai_triage` lists `decisions jsonb`, and `\d staff_pillar_focus` exists.
+4. Set the new environment setting on Beanstalk: **`ADMIN_BASE_URL`** = the public address, e.g. `https://solomonrisecare.com` (no trailing slash). Owner-assignment emails link to `<ADMIN_BASE_URL>/admin/inquiries/<id>`. Without it they use the address the saving page was opened on.
+5. Deploy. Nothing else is new: emails use the inquiry form's existing `INQUIRY_FROM_EMAIL`, `INQUIRY_REPLY_TO_EMAIL` and `AWS_REGION`, and the AI uses the existing `AI_DRIVER` / `ANTHROPIC_*` settings.
+6. After the first new inquiry: `SELECT status, suggested_type, suggested_value FROM ai_triage ORDER BY created_at DESC LIMIT 5;` and `SELECT status, cost_usd FROM ai_call_log WHERE feature IN ('triage', 'draft_reply') ORDER BY call_id DESC LIMIT 5;`
+7. An admin sets **Pillar focus for AI triage** at the bottom of `/admin/inquiries`, so owner suggestions have something to go on.
+
+**Triage isn't happening** (inquiries stay "Untriaged"): check `ai_call_log` for `feature = 'triage'` with `status` `error` or `timeout` and follow "Coach answers not arriving" (same key and service). Staff can press **Run triage** once it's fixed.
+
+**SES sandbox:** until SES has production access it only sends to verified addresses, so replies to the public fail (the page says so and keeps the text). Owner emails to verified staff addresses work.
+
+## Apply migration 004 (university project board) on RDS
+
+Run this **before** deploying the version with **Uni projects** in the staff menu: the new pages read the new columns. It changes the university tables only:
+- old status words become the new ones (`university_project` `in_progress` → `funded`, `milestone` `paid` → `released`), then CHECKs allow only project `open | closed | funded`, application `submitted | approved | rejected | withdrawn`, milestone `open | reported | approved | released`;
+- `university_application` gets `inquiry_id` (the contact-form inquiry it came with; nullable, one application per inquiry) and `decided_by`, `decided_at`, `decision_note`; `milestone` gets `report_approved_at`;
+- two rubric criteria are added (Fit with SRCA's pillars, Sustainability after handoff; 5 points each);
+- `srca_app` gets `SELECT, INSERT, UPDATE` on the four university tables, `SELECT` on `rubric_criterion` and their sequences, if the role exists.
+
+Nothing is deleted. One transaction: a failure changes nothing. If it stops on a CHECK, some row has a status word other than the two above: look at it with `SELECT uproject_id, status FROM university_project;` (or `milestone`), fix it by hand, and run the file again. Running it twice is harmless. **Never run `npm run db:init` on RDS.**
+
+1. In `srca-rds-shell`, get `db/migrations/004_university_board.sql`, the `postgres` password from Secrets Manager and `global-bundle.pem` (never commit it).
+2. Run, as `postgres`:
+   ```bash
+   export PGPASSWORD='<postgres password>'
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
+        -v ON_ERROR_STOP=1 -f db/migrations/004_university_board.sql
+   unset PGPASSWORD
+   ```
+   It prints `BEGIN`, two `UPDATE`, several `ALTER TABLE`, `INSERT 0 2`, `DO`, `COMMIT`.
+3. Check: `\d university_application` lists `inquiry_id`, and `SELECT name, max_points FROM rubric_criterion;` shows five criteria.
+4. Deploy, then open **Uni projects** in the staff menu. Any applications already in the database have no inquiry linked, so they show on their project with "(no inquiry linked)"; new ones come in through the public form once Ash adds it ([docs/university-board-for-ash.md](university-board-for-ash.md)).
+
+## Apply migration 005 (site content: drafts and publishing) on RDS
+
+Run this **before** deploying the version with **Site content** in the staff menu. It can run before or after 004. It changes the three version tables only:
+- if any business, page text block or story has more than one draft, or more than one published version, the newest is kept and the others are set to `archived` (nothing is deleted, so the history stays);
+- unique indexes then allow at most **one draft and one published version** per item, so two staff publishing at the same moment can't leave two live versions;
+- `srca_app` gets `SELECT` on `content_block`, `SELECT, UPDATE` on `business`, `SELECT, INSERT, UPDATE` on `business_version`, `content_version` and `story_version`, and their sequences, if the role exists.
+
+One transaction: a failure changes nothing. Running it twice is harmless. **Never run `npm run db:init` on RDS.**
+
+1. In `srca-rds-shell`, get `db/migrations/005_site_versions.sql`, the `postgres` password from Secrets Manager and `global-bundle.pem` (never commit it).
+2. Run, as `postgres`:
+   ```bash
+   export PGPASSWORD='<postgres password>'
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
+        -v ON_ERROR_STOP=1 -f db/migrations/005_site_versions.sql
+   unset PGPASSWORD
+   ```
+   It prints `BEGIN`, six `UPDATE` (usually `UPDATE 0`), six `CREATE INDEX`, `DO`, `COMMIT`.
+3. Check: `\di *_one_*` lists six indexes.
+4. Deploy, then open **Site content** in the staff menu.
+
+## Apply migration 006 (corrected demo page copy) on RDS
+
+This updates only the three original published demo text values, and only if they still match the old seeded wording. Staff edits are preserved. Run it after 005:
+
+```bash
+psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
+     -v ON_ERROR_STOP=1 -f db/migrations/006_public_content_copy.sql
+```
+
+It is safe to run more than once. It prints `BEGIN`, three `UPDATE` statements, and `COMMIT`.
 
 ## MFA_ENCRYPTION_KEY
 

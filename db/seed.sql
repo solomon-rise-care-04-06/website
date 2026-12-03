@@ -17,7 +17,9 @@ INSERT INTO ai_call_log (call_id, feature, model_id, input_tokens, output_tokens
 INSERT INTO content_block (block_id, page_key, block_key, label, max_length) VALUES
   (1, 'home', 'hero_title', 'Home: hero title', 80),
   (2, 'about', 'history', 'About: our history', 1200),
-  (3, 'contact', 'intro', 'Contact: intro text', 300);
+  (3, 'contact', 'intro', 'Contact: intro text', 300),
+  (4, 'home', 'mission', 'Home: mission line', 200),
+  (5, 'give', 'intro', 'Donate: intro text', 400);
 
 INSERT INTO team_member (team_member_id, full_name, title, bio, photo_s3_key, is_board, is_named_contact, contact_for_type, public_email, sort_order) VALUES
   (1, 'Daniel Kelly', 'Founder and Board Chair', 'Co-founded SRCA in 2025 after serving a mission in Honiara.', 'team/daniel.jpg', true, true, 'funder', 'daniel@srca.org', 1),
@@ -51,7 +53,7 @@ INSERT INTO project (project_id, pillar_id, name, slug, summary, province_id, la
   (4, 3, 'Honiara Business Incubator', 'honiara-business-incubator', 'Training and start-up support for SRCA businesses.', 1, -9.4319, 159.9556, '2025-07-01', 'active', true, '2025-07-01 09:00', '2025-07-01 09:00');
 
 INSERT INTO university_project (uproject_id, pillar_id, title, problem_statement, skills_needed, funding_usd, apply_by, status, created_at, updated_at) VALUES
-  (1, 2, 'Offline Water Tank Monitor', 'Field staff can''t tell when a tank runs low without visiting.', 'IoT, React, low-power design', 3000, '2026-09-30', 'in_progress', '2026-08-15 09:00', '2026-09-09 10:00'),
+  (1, 2, 'Offline Water Tank Monitor', 'Field staff can''t tell when a tank runs low without visiting.', 'IoT, React, low-power design', 3000, '2026-09-30', 'funded', '2026-08-15 09:00', '2026-09-09 10:00'),
   (2, 3, 'Bakery Inventory App', 'The bakery runs out of flour without warning.', 'Mobile web, offline sync', 2000, '2026-10-15', 'open', '2026-08-15 09:00', '2026-09-09 10:00');
 
 INSERT INTO audit_log (audit_id, user_id, action, table_name, record_id, details, ip_address, created_at) VALUES
@@ -76,7 +78,8 @@ INSERT INTO contact (contact_id, email, first_name, last_name, phone, org_id, ro
   (2, 'maya.patel@pacifichope.org', 'Maya', 'Patel', '+1 415-555-0198', 1, 'Grants Director', 'US', 'California', 'funder', 'in_conversation', 1, true, '2026-09-05 16:20', false, NULL, '414fc2ae-de76-5b95-90b2-87943ff7b215', true, '2026-09-05 16:20', '2026-09-05 16:20'),
   (3, 'tlarsen@wasatch.edu', 'Thomas', 'Larsen', '+1 801-555-0177', 2, 'Professor', 'US', 'Utah', 'university', 'partner_donor', 2, true, '2026-09-06 13:02', true, NULL, '45265384-a1ff-50c0-b820-8f83ea1b207f', true, '2026-09-06 13:02', '2026-09-06 13:02'),
   (4, 'tom@reedlogistics.com', 'Tom', 'Reed', '+1 512-555-0110', 3, 'Owner', 'US', 'Texas', 'business', 'new', 1, true, '2026-09-10 11:45', false, NULL, '4341624c-f66a-55d3-8e11-277461619e69', false, '2026-09-10 11:45', '2026-09-10 11:45'),
-  (5, 'winbig@promo-blast.net', 'Ray', 'Smith', NULL, NULL, NULL, 'US', 'Florida', 'other', 'closed', NULL, true, '2026-09-11 03:12', false, NULL, '6d6412d6-3e7c-5769-8bf2-51f29aa3ad34', false, '2026-09-11 03:12', '2026-09-11 03:12');
+  (5, 'winbig@promo-blast.net', 'Ray', 'Smith', NULL, NULL, NULL, 'US', 'Florida', 'other', 'closed', NULL, true, '2026-09-11 03:12', false, NULL, '6d6412d6-3e7c-5769-8bf2-51f29aa3ad34', false, '2026-09-11 03:12', '2026-09-11 03:12'),
+  (6, 'ana.fifita@wasatch.edu', 'Ana', 'Fifita', NULL, 2, 'Student team lead', 'US', 'Utah', 'university', 'new', 2, true, '2026-09-18 09:20', false, NULL, '8b0f3c61-2d4e-5a7b-9c1d-3e5f7a9b1c2d', false, '2026-09-18 09:20', '2026-09-18 09:20');
 ALTER TABLE contact ENABLE TRIGGER contact_status_log;
 
 INSERT INTO alert (alert_id, rule_id, entity_type, entity_id, message, created_at, resolved_at, resolved_by) VALUES
@@ -94,10 +97,12 @@ INSERT INTO newsletter (newsletter_id, period_start, period_end, subject, body_h
   (2, '2026-09-15', '2026-09-28', 'SRCA update: September 15-28', '<p>12 Gizo roofs measured for cyclone repairs.</p>', 'draft', true, NULL, NULL, NULL, '2026-09-29 09:00');
 
 INSERT INTO content_version (version_id, block_id, body, status, created_by, created_at, published_by, published_at) VALUES
-  (1, 1, 'Our Mission', 'published', 2, '2026-08-30 10:00', 1, '2026-08-30 12:00'),
+  (1, 1, 'Rising together in the Solomon Islands', 'published', 2, '2026-08-30 10:00', 1, '2026-08-30 12:00'),
   (2, 1, 'Rise and care, together', 'draft', 2, '2026-09-12 15:00', NULL, NULL),
-  (3, 2, 'Corey and Janis Lindley founded Solomon Rise and Care Association in 2025 with support from Solomon Islanders. While serving an 18-month mission for The Church of Jesus Christ of Latter-day Saints, they saw needs in education, housing, and livelihoods that the association was established to address.', 'published', 2, '2026-09-01 09:00', 2, '2026-09-03 11:20'),
-  (4, 3, 'Get in touch with the Honiara team to ask about giving, propose a partnership, or learn more about our work.', 'published', 2, '2026-08-28 10:00', 2, '2026-08-28 10:30');
+  (3, 2, 'Founded in 2025 by Daniel and Ruth Kelly while serving a mission in Honiara.', 'published', 2, '2026-09-01 09:00', 2, '2026-09-03 11:20'),
+  (4, 3, 'Questions? Reach a named person below.', 'published', 2, '2026-08-28 10:00', 2, '2026-08-28 10:30'),
+  (5, 4, 'We work alongside Solomon Islanders on education, healthcare, small businesses and safe homes.', 'published', 1, '2026-08-30 10:05', 1, '2026-08-30 12:00'),
+  (6, 5, 'Every gift goes to a named project. We report what it paid for, with photos, every quarter.', 'published', 2, '2026-09-02 09:00', 1, '2026-09-02 12:00');
 
 INSERT INTO governance_document (document_id, title, doc_type, fiscal_year, s3_key, file_bytes, is_public, uploaded_by, published_at) VALUES
   (1, '2025 Annual Report', 'annual_report', 2025, 'docs/annual-2025.pdf', 2400000, true, 1, '2026-02-15 10:00'),
@@ -155,11 +160,16 @@ INSERT INTO inquiry (inquiry_id, contact_id, inquiry_type, giving_range, univers
   (3, 2, 'funder', '$25k+', NULL, 'Our foundation funds clean-water projects in Melanesia. Please send a proposal.', '/get-involved/funders', false, '7b21d0f4', '2026-09-05 16:20', '2026-09-05 16:20', '2026-09-07 09:00'),
   (4, 3, 'university', NULL, 'Wasatch University - Information Systems', 'Our capstone teams want to apply for the water-tank monitor project.', '/get-involved/universities', false, 'c94e8a37', '2026-09-06 13:02', '2026-09-06 13:02', '2026-09-08 15:30'),
   (5, 4, 'business', NULL, NULL, 'We can ship donated sewing machines to Honiara.', '/get-involved/businesses', false, 'e5d1b9a2', '2026-09-10 11:45', '2026-09-10 11:45', NULL),
-  (6, 5, 'other', NULL, NULL, 'Cheap SEO backlinks!!! Click here', '/contact', true, '0f7c3e9d', '2026-09-11 03:12', NULL, NULL);
+  (6, 5, 'other', NULL, NULL, 'Cheap SEO backlinks!!! Click here', '/contact', true, '0f7c3e9d', '2026-09-11 03:12', NULL, NULL),
+  (7, 3, 'university', NULL, 'Wasatch University - Information Systems', 'A second team would like the bakery inventory project.', '/contact', false, 'c94e8a37', '2026-09-14 15:00', '2026-09-14 15:00', NULL),
+  (8, 6, 'university', NULL, 'Wasatch University - Computer Science', 'Our team of five has built offline-first apps before and would love the bakery project.', '/contact', false, 'b2a71e05', '2026-09-18 09:20', '2026-09-18 09:20', NULL);
 
-INSERT INTO university_application (application_id, uproject_id, contact_id, team_size, proposal, status, submitted_at) VALUES
-  (1, 1, 3, 4, 'Solar-powered level sensor that sends SMS alerts.', 'approved', '2026-09-09 10:00'),
-  (2, 2, 3, 3, 'Offline stock counter built as a PWA.', 'submitted', '2026-09-14 15:00');
+-- Each application is linked to the contact-form inquiry it came in with
+-- (migration 004), so staff review it on /admin/inquiries/:id.
+INSERT INTO university_application (application_id, uproject_id, contact_id, team_size, proposal, status, submitted_at, inquiry_id, decided_by, decided_at, decision_note) VALUES
+  (1, 1, 3, 4, 'Solar-powered level sensor that sends SMS alerts.', 'approved', '2026-09-09 10:00', 4, 1, '2026-09-14 09:00', 'Highest score; the team has built sensors before.'),
+  (2, 2, 3, 3, 'Offline stock counter built as a PWA.', 'submitted', '2026-09-14 15:00', 7, NULL, NULL, NULL),
+  (3, 2, 6, 5, 'A phone app that counts flour and sugar with a barcode scan and warns two weeks before stock runs out, working offline.', 'submitted', '2026-09-18 09:20', 8, NULL, NULL, NULL);
 
 INSERT INTO application_score (score_id, application_id, criterion_id, reviewer_id, score, comment, scored_at) VALUES
   (1, 1, 1, 2, 8, 'Tight but doable.', '2026-09-12 14:00'),
@@ -170,12 +180,34 @@ INSERT INTO application_score (score_id, application_id, criterion_id, reviewer_
   (6, 1, 3, 1, 5, NULL, '2026-09-13 10:00'),
   (7, 2, 1, 2, 7, NULL, '2026-09-16 11:00'),
   (8, 2, 2, 2, 8, NULL, '2026-09-16 11:00'),
-  (9, 2, 3, 2, 4, NULL, '2026-09-16 11:00');
+  (9, 2, 3, 2, 4, NULL, '2026-09-16 11:00'),
+  -- The two newer criteria (4 Fit with SRCA's pillars, 5 Sustainability).
+  (10, 1, 4, 2, 5, NULL, '2026-09-12 14:00'),
+  (11, 1, 5, 2, 4, NULL, '2026-09-12 14:00'),
+  (12, 1, 4, 1, 5, NULL, '2026-09-13 10:00'),
+  (13, 1, 5, 1, 4, NULL, '2026-09-13 10:00'),
+  (14, 2, 4, 2, 4, NULL, '2026-09-16 11:00'),
+  (15, 2, 5, 2, 3, 'Who maintains it after?', '2026-09-16 11:00'),
+  (16, 2, 1, 1, 6, NULL, '2026-09-17 10:00'),
+  (17, 2, 2, 1, 7, NULL, '2026-09-17 10:00'),
+  (18, 2, 3, 1, 3, NULL, '2026-09-17 10:00'),
+  (19, 2, 4, 1, 4, NULL, '2026-09-17 10:00'),
+  (20, 2, 5, 1, 3, NULL, '2026-09-17 10:00'),
+  (21, 3, 1, 2, 8, NULL, '2026-09-19 11:00'),
+  (22, 3, 2, 2, 9, 'Two-week warning is exactly what the bakery asked for.', '2026-09-19 11:00'),
+  (23, 3, 3, 2, 5, NULL, '2026-09-19 11:00'),
+  (24, 3, 4, 2, 5, NULL, '2026-09-19 11:00'),
+  (25, 3, 5, 2, 4, NULL, '2026-09-19 11:00'),
+  (26, 3, 1, 1, 8, NULL, '2026-09-20 09:30'),
+  (27, 3, 2, 1, 8, NULL, '2026-09-20 09:30'),
+  (28, 3, 3, 1, 5, NULL, '2026-09-20 09:30'),
+  (29, 3, 4, 1, 4, NULL, '2026-09-20 09:30'),
+  (30, 3, 5, 1, 4, 'Plan a training day for bakery staff.', '2026-09-20 09:30');
 
-INSERT INTO milestone (milestone_id, application_id, milestone_no, title, due_date, funding_usd, status, funds_released_at, released_by, progress_report, report_submitted_at, report_approved_by) VALUES
-  (1, 1, 1, 'Project plan and parts list', '2026-09-20', 500, 'paid', '2026-09-21 09:00', 1, 'Plan and parts list submitted.', '2026-09-19 17:00', 2),
-  (2, 1, 2, 'Working prototype', '2026-10-31', 1500, 'open', NULL, NULL, NULL, NULL, NULL),
-  (3, 1, 3, 'Field test in Auki', '2026-12-15', 1000, 'open', NULL, NULL, NULL, NULL, NULL);
+INSERT INTO milestone (milestone_id, application_id, milestone_no, title, due_date, funding_usd, status, funds_released_at, released_by, progress_report, report_submitted_at, report_approved_by, report_approved_at) VALUES
+  (1, 1, 1, 'Project plan and parts list', '2026-09-20', 500, 'released', '2026-09-21 09:00', 1, 'Plan and parts list submitted.', '2026-09-19 17:00', 2, '2026-09-20 10:00'),
+  (2, 1, 2, 'Working prototype', '2026-10-31', 1500, 'open', NULL, NULL, NULL, NULL, NULL, NULL),
+  (3, 1, 3, 'Field test in Auki', '2026-12-15', 1000, 'open', NULL, NULL, NULL, NULL, NULL, NULL);
 
 INSERT INTO fund_allocation (allocation_id, fiscal_year, category, pillar_id, amount_usd, source_document_id) VALUES
   (1, 2025, 'program', 1, 42000, 1),
@@ -208,7 +240,9 @@ INSERT INTO inquiry_pillar (inquiry_id, pillar_id) VALUES
   (4, 1),
   (4, 3),
   (5, 3),
-  (6, 1);
+  (6, 1),
+  (7, 3),
+  (8, 3);
 
 INSERT INTO inquiry_support_type (inquiry_id, support_type_id) VALUES
   (1, 1),
@@ -234,9 +268,17 @@ INSERT INTO business_metric (entry_id, reporting_month, employee_count, hours_wo
   ('7c1e4a2b-3d5f-4a81-9b2c-0e1f2a3b4c04', '2026-08-01', 4, 520, 7600, 3100, 2800, 400, 'Generator fuel costs went up.'),
   ('7c1e4a2b-3d5f-4a81-9b2c-0e1f2a3b4c05', '2026-08-01', 4, 500, 7450, 3000, 2800, 400, NULL);
 
+-- server_version / incoming_version are full snapshots in the shape the app
+-- saves (lib/sync.js entrySnapshot; the phone copy is the synced payload).
 INSERT INTO sync_conflict (conflict_id, conflict_type, entry_id, other_entry_id, server_version, incoming_version, incoming_from, detected_at, resolution, resolved_by, resolved_at) VALUES
-  (1, 'same_entry', '7c1e4a2b-3d5f-4a81-9b2c-0e1f2a3b4c03', NULL, '{"people_served":175,"version":2}', '{"people_served":180,"version":1}', 5, '2026-09-11 19:21', 'kept_incoming', 2, '2026-09-12 09:45'),
-  (2, 'same_business_month', '7c1e4a2b-3d5f-4a81-9b2c-0e1f2a3b4c04', '7c1e4a2b-3d5f-4a81-9b2c-0e1f2a3b4c05', '{"revenue_sbd":7450}', '{"revenue_sbd":7600}', 5, '2026-09-11 19:21', 'kept_incoming', 2, '2026-09-12 10:00');
+  (1, 'same_entry', '7c1e4a2b-3d5f-4a81-9b2c-0e1f2a3b4c03', NULL,
+   '{"entry_id": "7c1e4a2b-3d5f-4a81-9b2c-0e1f2a3b4c03", "entry_type": "people_served", "project_id": 2, "business_id": null, "entry_date": "2026-09-10", "people_served": 175, "latitude": -8.769, "longitude": 160.705, "gps_accuracy_m": 15, "location_source": "gps", "note": "Tank 3 installed at Gwaunaru''u village. Count checked against the village register.", "recorded_at": "2026-09-10T11:15:00+00:00", "recorded_by": 5, "review_status": "pending", "review_note": null, "version": 2, "payload_sha256": "1b4f0e98", "metrics": null, "story": null, "photos": [{"photo_id": "b9d10a7e-2f43-4c1d-8e5a-6f7b8c9d0e03", "has_people": false, "alt_text": "New 5,000-litre tank beside the church", "width_px": 1280, "height_px": 960, "file_bytes": 171500, "sha256": "a1f3039c", "upload_status": "uploaded", "consent_ids": []}]}',
+   '{"entry_id": "7c1e4a2b-3d5f-4a81-9b2c-0e1f2a3b4c03", "base_version": 1, "entry_type": "people_served", "project_id": 2, "business_id": null, "entry_date": "2026-09-10", "people_served": 180, "latitude": -8.769, "longitude": 160.705, "gps_accuracy_m": 15, "location_source": "gps", "note": "Tank 3 installed at Gwaunaru''u village.", "recorded_at": "2026-09-10T11:15:00+00:00", "metrics": null, "story": null, "photos": [{"photo_id": "b9d10a7e-2f43-4c1d-8e5a-6f7b8c9d0e03", "width_px": 1280, "height_px": 960, "file_bytes": 171500, "sha256": "a1f3039c", "has_people": false, "alt_text": "New 5,000-litre tank beside the church", "consent_ids": []}], "payload_sha256": "2c26b46b"}',
+   5, '2026-09-11 19:21', 'kept_incoming', 2, '2026-09-12 09:45'),
+  (2, 'same_business_month', '7c1e4a2b-3d5f-4a81-9b2c-0e1f2a3b4c04', '7c1e4a2b-3d5f-4a81-9b2c-0e1f2a3b4c05',
+   '{"entry_id": "7c1e4a2b-3d5f-4a81-9b2c-0e1f2a3b4c05", "entry_type": "business_metrics", "project_id": null, "business_id": 2, "entry_date": "2026-09-09", "people_served": null, "latitude": -8.7703, "longitude": 160.7002, "gps_accuracy_m": 250, "location_source": "gps", "note": "Recorded during training visit.", "recorded_at": "2026-09-09T15:00:00+00:00", "recorded_by": 4, "review_status": "pending", "review_note": null, "version": 1, "payload_sha256": "9f86d081", "metrics": {"reporting_month": "2026-08-01", "employee_count": 4, "hours_worked": 500, "revenue_sbd": 7450, "cogs_sbd": 3000, "wages_sbd": 2800, "other_costs_sbd": 400, "roadblocks": null}, "story": null, "photos": []}',
+   '{"entry_id": "7c1e4a2b-3d5f-4a81-9b2c-0e1f2a3b4c04", "entry_type": "business_metrics", "project_id": null, "business_id": 2, "entry_date": "2026-09-11", "people_served": null, "latitude": -8.7702, "longitude": 160.7001, "gps_accuracy_m": 30, "location_source": "gps", "note": "August sales.", "recorded_at": "2026-09-11T08:00:00+00:00", "recorded_by": 5, "review_status": "pending", "review_note": null, "version": 1, "payload_sha256": "fcde2b2e", "metrics": {"reporting_month": "2026-08-01", "employee_count": 4, "hours_worked": 520, "revenue_sbd": 7600, "cogs_sbd": 3100, "wages_sbd": 2800, "other_costs_sbd": 400, "roadblocks": "Generator fuel costs went up."}, "story": null, "photos": []}',
+   5, '2026-09-11 19:21', 'kept_incoming', 2, '2026-09-12 10:00');
 
 INSERT INTO photo (photo_id, entry_id, s3_key, thumb_s3_key, width_px, height_px, sha256, has_people, file_bytes, alt_text, upload_status, is_withdrawn, withdrawn_at, withdrawn_by, created_at) VALUES
   ('b9d10a7e-2f43-4c1d-8e5a-6f7b8c9d0e01', '7c1e4a2b-3d5f-4a81-9b2c-0e1f2a3b4c01', 'field/2026/09/01.jpg', 'field/2026/09/01_t.jpg', 1280, 960, 'a1f3019c', true, 184320, 'Agnes Bora reads with students in the new library', 'uploaded', false, NULL, NULL, '2026-09-08 10:31'),

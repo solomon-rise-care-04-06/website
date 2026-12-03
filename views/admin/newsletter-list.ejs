@@ -1,0 +1,66 @@
+<%# /admin/newsletters: every issue, and the "New draft" form (admin and
+    editor). Inside Heidi's shell, like the review pages. %>
+<%- include('field/shell-head') %>
+<main id="main" class="admin-main">
+  <section class="admin-welcome" aria-labelledby="page-title">
+    <p class="admin-eyebrow">Donor updates</p>
+    <h1 id="page-title" class="srca-heading--hunter">Newsletter</h1>
+    <p class="admin-intro">Turn approved field entries and stories into a donor update. Every figure comes from the database and links back to its entries. Nothing reaches the public until an Admin or Editor approves it.</p>
+  </section>
+
+  <% if (flash) { %>
+  <p class="srca-notice<%= flash.type === 'error' ? ' srca-notice--error' : '' %>" role="status"><%= flash.text %></p>
+  <% } %>
+  <% if (error) { %>
+  <p class="srca-notice srca-notice--error" role="alert"><%= error %></p>
+  <% } %>
+
+  <% if (canWrite) { %>
+  <section class="admin-section" aria-labelledby="new-title">
+    <div class="admin-section-heading"><h2 id="new-title">New draft</h2></div>
+    <form method="post" action="/admin/newsletters" class="admin-card">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <p id="period-help" class="srca-help">Uses approved entries dated in this period (Honiara dates), their published stories, and photos everyone in them agreed can go in the newsletter. Takes up to 15 seconds.</p>
+      <div class="review-edit-grid">
+        <div class="srca-field">
+          <label class="srca-label" for="period_start">Period start</label>
+          <input class="srca-control" type="date" id="period_start" name="period_start" value="<%= period.start %>" required aria-describedby="period-help">
+        </div>
+        <div class="srca-field">
+          <label class="srca-label" for="period_end">Period end</label>
+          <input class="srca-control" type="date" id="period_end" name="period_end" value="<%= period.end %>" required>
+        </div>
+      </div>
+      <button class="srca-button" type="submit">New draft</button>
+    </form>
+  </section>
+  <% } %>
+
+  <section class="admin-section" aria-labelledby="issues-title">
+    <div class="admin-section-heading"><h2 id="issues-title">Issues</h2></div>
+    <% if (!issues.length) { %>
+    <p>No issues yet.</p>
+    <% } else { %>
+    <div class="srca-table-wrap">
+      <table class="srca-table admin-cards">
+        <caption>Newsletter issues, newest period first</caption>
+        <thead><tr><th scope="col">Period</th><th scope="col">Subject</th><th scope="col">Status</th><th scope="col">Written by</th></tr></thead>
+        <tbody>
+          <% for (const n of issues) { %>
+          <tr>
+            <th scope="row"><a class="srca-link" href="/admin/newsletters/<%= n.newsletter_id %>"><%= n.periodLabel %></a></th>
+            <td data-label="Subject"><%= n.subject || '(no subject yet)' %></td>
+            <td data-label="Status"><% if (n.state.chip) { %><span class="review-chip <%= n.state.chip %>"><%= n.state.text %></span><% } else { %><%= n.state.text %><% } %></td>
+            <td data-label="Written by"><%= n.ai_generated ? 'AI draft' : 'Template' %></td>
+            <td class="admin-cards-action"><a class="srca-link" href="/admin/newsletters/<%= n.newsletter_id %>">Open issue<span class="srca-visually-hidden">: <%= n.periodLabel %></span></a></td>
+          </tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+  </section>
+
+  <p class="admin-section srca-small">Sending by email isn’t switched on yet. It turns on after SRCA’s email service (Amazon SES) gets production access; until then, issues go on the public News page only.</p>
+</main>
+<%- include('field/shell-foot') %>

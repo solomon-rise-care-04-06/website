@@ -9,6 +9,10 @@
 // Keyword overlap is enough for ~30 short cards (plan §7). No embeddings, no
 // network, and it works the same in English and Pijin. (Python equivalent: a
 // bag-of-words score with a stop-word list.)
+//
+// The v2 cards' line labels ("Say:", "Check:", "Next card:", ...) are left
+// out (card-format.js stripLabels), or every card would match "check".
+import { stripLabels } from './card-format.js';
 
 // Pijin drafts carry this marker in their title until an SRCA staff member
 // has checked them (plan §7). The phone shows it as a badge; removing it from
@@ -57,7 +61,7 @@ export function scoreCard(qTokens, card, lang = 'en') {
     if (!t) continue;
     const weight = l === lang ? 1 : 0.5;
     const title = tokens(splitDraft(t.title).title);
-    const body = tokens(`${t.problem_signs || ''} ${t.what_to_say || ''} ${t.exercise || ''}`);
+    const body = tokens(stripLabels(`${t.problem_signs || ''}\n${t.what_to_say || ''}\n${t.exercise || ''}`));
     for (const w of qTokens) {
       if (title.has(w)) score += 3 * weight;
       else if (body.has(w)) score += 1 * weight;
@@ -83,11 +87,15 @@ export function matchCards(question, cards, { lang = 'en', n = 3 } = {}) {
 // Offline playbook search box: every word typed must appear somewhere in the
 // card (title, body or topic, either language), so typing more narrows it.
 export function searchCards(query, cards) {
-  const q = tokens(query);
   const active = cards.filter((c) => c.is_active !== false);
+  // A card code ("PB-VIS", "pb-csh-01") finds cards by code: its parts are
+  // too short to be search words.
+  const code = String(query || '').trim().toUpperCase();
+  if (/^[A-Z]{1,6}-[A-Z0-9-]*$/.test(code)) return active.filter((c) => String(c.card_code || '').startsWith(code));
+  const q = tokens(query);
   if (!q.size) return active;
   return active.filter((c) => {
-    const all = tokens([c.topic, ...Object.values(c.texts || {}).flatMap((t) => t ? [t.title, t.problem_signs, t.what_to_say, t.exercise] : [])].join(' ').replace(/_/g, ' '));
+    const all = tokens([c.card_code, c.topic, ...Object.values(c.texts || {}).flatMap((t) => t ? [t.title, stripLabels(t.problem_signs), stripLabels(t.what_to_say), stripLabels(t.exercise)] : [])].join('\n').replace(/_/g, ' '));
     return [...q].every((w) => all.has(w) || [...all].some((a) => a.startsWith(w)));
   });
 }

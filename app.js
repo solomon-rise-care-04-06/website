@@ -19,6 +19,7 @@ const { pool } = require('./db/pool');
 const requireHttps = require('./middleware/requireHttps');
 
 const app = express();
+app.locals.showDonorStaffLogin = true;
 
 // Beanstalk puts an Application Load Balancer in front of the app. Trusting the
 // first proxy lets req.secure and req.ip reflect the real client, which the HTTPS
@@ -29,21 +30,22 @@ app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
 // helmet sets safe default security headers (part of our threat model).
-// The CSP is relaxed for the Leaflet map tiles; tighten it as pages are built.
+// Allow the two Impact Map tile providers.
 app.use(
   helmet({
     contentSecurityPolicy: {
       directives: {
         ...helmet.contentSecurityPolicy.getDefaultDirectives(),
-        'img-src': ["'self'", 'data:', 'https://*.tile.openstreetmap.org'],
+        'img-src': ["'self'", 'data:', 'https://tile.openstreetmap.org', 'https://*.tile.openstreetmap.org', 'https://tiles.maps.eox.at'],
+        // Local HTTP previews have no TLS endpoint for upgraded asset requests.
+        ...(process.env.NODE_ENV === 'production' ? {} : { 'upgrade-insecure-requests': null }),
       },
     },
   })
 );
 
 app.use(requireHttps);
-app.use(express.urlencoded({ extended: false }));
-app.use(express.json({ limit: '1mb' }));
+app.use(['/admin', '/field'], express.urlencoded({ extended: false }), express.json({ limit: '1mb' }));
 
 // The field app has a stricter CSP than the rest of the site (see
 // routes/field.js). It has to run before express.static, which serves the
@@ -57,7 +59,7 @@ app.use('/field', require('./routes/field').securityHeaders);
 // text responses only (compression's default filter).
 app.use(['/field', '/css'], require('compression')());
 
-// Static files are cached for a day: field staff pay for every byte they download.
+// Static files are cached for a day unless a route has set its own cache policy.
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1d' }));
 
 // Sessions live in Postgres (connect-pg-simple) so a logged-in user stays logged
@@ -82,7 +84,7 @@ if (process.env.NODE_ENV === 'production' && !/^[a-f0-9]{64}$/i.test(process.env
 }
 if (pool) {
   const PgStore = require('connect-pg-simple')(session);
-  sessionOptions.store = new PgStore({ pool, createTableIfMissing: true });
+  sessionOptions.store = new PgStore({ pool, createTableIfMissing: false });
 }
 app.use(session(sessionOptions));
 
@@ -91,10 +93,30 @@ app.use(session(sessionOptions));
 // every instance at once.
 app.get('/healthz', (req, res) => res.status(200).send('ok'));
 
+// For people and monitoring only, never the load balancer: is the database
+// answering? 200 {"db":"ok"} or 503 {"db":"down"}. Why it's separate from
+// /healthz: lib/db-health.js.
+const { createDbHealth, dbHealthHandler } = require('./lib/db-health');
+app.get('/healthz/db', dbHealthHandler(createDbHealth({ getPool: () => require('./db/pool').pool })));
+
 // Michael's review queue (and Phase 4 conflicts) goes first so its paths are
 // answered there; everything else under /admin falls through to Heidi's router.
+// Nav links that depend on the signed-in role, for every /admin page
+// (views/admin/navigation.ejs reads them from res.locals).
+app.use('/admin', (req, res, next) => {
+  const role = req.session?.user?.role;
+  const { hasPermission } = require('./middleware/permissions');
+  res.locals.navDashboard = Boolean(role && hasPermission(role, 'dashboard:view'));
+  res.locals.navFieldReview = Boolean(role && hasPermission(role, 'field:read'));
+  res.locals.navConflicts = Boolean(role && hasPermission(role, 'conflicts:resolve'));
+  res.locals.navInquiries = Boolean(role && hasPermission(role, 'crm:read'));
+  res.locals.navProjects = Boolean(role && hasPermission(role, 'projects:read'));
+  res.locals.navContent = Boolean(role && hasPermission(role, 'content:read'));
+  next();
+});
 app.use('/admin', require('./routes/admin-field'));
 app.use('/admin', require('./routes/admin-inquiries'));
+app.use('/admin', require('./routes/admin-projects'));
 app.use('/admin', require('./routes/admin-content'));
 app.use('/admin', require('./routes/admin'));
 app.use('/field', require('./routes/field'));

@@ -23,6 +23,10 @@ Start here for the logo, brand guide, website design reference, and CSS. The fil
 - [Public website styles](../../public/css/public-site.css).
 - [Instructions for using the shared CSS](../shared-brand-css.md).
 
+### Form field focus
+
+On the donor site, admin site, and field app, focused text fields, text areas, and dropdowns keep their resting background and use a 2 px navy underline inside the control. Use a heavier bottom border in forced-colors mode.
+
 The CSS in `public/css` is the code used by the project. The original `srca-brand-system.css` and `website-css` folder here are handoff copies kept for reference, not a second source of truth.
 
 ## Other handoff notes

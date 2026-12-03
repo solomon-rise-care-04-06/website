@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-02T21:52:04.906Z",
+  "generated_at": "2026-12-03T07:52:23.038Z",
   "tags": [
     "wcag2a",
     "wcag2aa",
@@ -25,7 +25,12 @@
     },
     {
       "page": "field: Coach",
-      "passes": 28,
+      "passes": 29,
+      "violations": []
+    },
+    {
+      "page": "field: Me with authenticator note",
+      "passes": 27,
       "violations": []
     },
     {
@@ -39,8 +44,58 @@
       "violations": []
     },
     {
-      "page": "admin: review list",
+      "page": "field: Coach home, no signal",
+      "passes": 29,
+      "violations": []
+    },
+    {
+      "page": "field: Coach home, Pijin",
+      "passes": 29,
+      "violations": []
+    },
+    {
+      "page": "field: Find the right card: question",
+      "passes": 22,
+      "violations": []
+    },
+    {
+      "page": "field: Find the right card: no match",
       "passes": 21,
+      "violations": []
+    },
+    {
+      "page": "field: card (v2)",
+      "passes": 29,
+      "violations": []
+    },
+    {
+      "page": "field: card (old free text)",
+      "passes": 27,
+      "violations": []
+    },
+    {
+      "page": "field: visit pre-filled from a card",
+      "passes": 26,
+      "violations": []
+    },
+    {
+      "page": "sign-in: staff sign in",
+      "passes": 21,
+      "violations": []
+    },
+    {
+      "page": "sign-in: set up an authenticator (recommended)",
+      "passes": 21,
+      "violations": []
+    },
+    {
+      "page": "sign-in: you’re set up (skipped)",
+      "passes": 16,
+      "violations": []
+    },
+    {
+      "page": "admin: review list",
+      "passes": 22,
       "violations": []
     },
     {
@@ -55,7 +110,22 @@
     },
     {
       "page": "admin: conflict detail",
-      "passes": 24,
+      "passes": 27,
+      "violations": []
+    },
+    {
+      "page": "admin: conflict detail with a suggestion",
+      "passes": 27,
+      "violations": []
+    },
+    {
+      "page": "admin: conflict detail, pre-filled",
+      "passes": 30,
+      "violations": []
+    },
+    {
+      "page": "admin: conflict detail at phone width",
+      "passes": 30,
       "violations": []
     },
     {
@@ -70,22 +140,92 @@
     },
     {
       "page": "admin: remove photo confirm",
-      "passes": 17,
+      "passes": 18,
       "violations": []
     },
     {
       "page": "admin: field phones",
-      "passes": 19,
+      "passes": 20,
       "violations": []
     },
     {
       "page": "admin: playbook",
       "passes": 21,
       "violations": []
+    },
+    {
+      "page": "admin: newsletter list",
+      "passes": 22,
+      "violations": []
+    },
+    {
+      "page": "admin: newsletter draft",
+      "passes": 26,
+      "violations": []
+    },
+    {
+      "page": "admin: newsletter published",
+      "passes": 26,
+      "violations": []
+    },
+    {
+      "page": "admin: newsletter delete confirm",
+      "passes": 18,
+      "violations": []
+    },
+    {
+      "page": "public (main only): /news",
+      "passes": 9,
+      "violations": []
+    },
+    {
+      "page": "public (main only): /news/<slug>",
+      "passes": 10,
+      "violations": []
+    },
+    {
+      "page": "admin: inquiry list",
+      "passes": 26,
+      "violations": []
+    },
+    {
+      "page": "admin: inquiry list, filtered",
+      "passes": 26,
+      "violations": []
+    },
+    {
+      "page": "admin: inquiry list, empty",
+      "passes": 24,
+      "violations": []
+    },
+    {
+      "page": "admin: inquiry record",
+      "passes": 26,
+      "violations": []
+    },
+    {
+      "page": "admin: inquiry record with AI triage and a reply draft",
+      "passes": 30,
+      "violations": []
+    },
+    {
+      "page": "admin: inquiry list at phone width",
+      "passes": 26,
+      "violations": []
+    },
+    {
+      "page": "admin: inquiry record at phone width",
+      "passes": 27,
+      "violations": []
+    },
+    {
+      "page": "admin: inquiry record (viewer)",
+      "passes": 23,
+      "violations": []
     }
   ],
   "summary": {
-    "pages": 15,
+    "pages": 43,
     "violations_ours": 0,
     "violations_teammates": 0
   }

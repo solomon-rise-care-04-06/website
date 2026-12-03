@@ -1,7 +1,7 @@
 <section id="inquiry" class="content-section" aria-labelledby="inquiry-title">
   <h2 class="srca-heading--hunter" id="inquiry-title">Send an inquiry</h2>
   {{inquiryStatus}}
-  <form class="inquiry-form" method="post" action="/inquiries#inquiry">
+  <form class="inquiry-form" method="post" action="/inquiries#inquiry" {{formHidden}}>
     <label for="inquiryType">Inquiry type</label>
     <select id="inquiryType" name="inquiryType" required>
       <option value="">Select an inquiry type</option>
@@ -39,8 +39,8 @@
     <div data-inquiry-university><label for="universityProgram">University and program (for university inquiries)</label><input id="universityProgram" name="university_program" class="srca-control" maxlength="150" value="{{university_program}}"></div>
     <label for="message">Message</label>
     <textarea id="message" name="message" class="srca-control" maxlength="4000" required>{{message}}</textarea>
-    <p class="inquiry-privacy">SR&amp;C uses the information you submit to review and respond to your inquiry. Newsletter updates are optional.</p>
-    <label><input type="checkbox" name="newsletter_opt_in" {{newsletterChecked}}> I would like to receive newsletter updates</label>
+    <p class="inquiry-privacy">SR&amp;C uses the information you submit to review and respond to your inquiry. <a href="/accountability#data-privacy">Read our data privacy notice</a>.</p>
+    <label><input type="checkbox" name="newsletter_opt_in" {{newsletterChecked}}> I’m interested in future newsletter emails</label>
     <label><input type="checkbox" name="consent" {{consentChecked}} required> I agree that Solomon Rise and Care may contact me about this inquiry.</label>
     <input type="hidden" name="source_page" value="{{source_page}}">
     <div hidden><label for="inquiryWebsite">Leave this blank</label><input id="inquiryWebsite" name="website" tabindex="-1" autocomplete="off"></div>
@@ -48,4 +48,4 @@
   </form>
 </section>
 
-<script type="module" src="/contact-form.js"></script>
+<script type="module" src="/donor-assets/contact-form.js"></script>

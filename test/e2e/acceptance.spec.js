@@ -41,12 +41,11 @@ test('10 entries with photos made offline arrive exactly once', async ({ page, c
   await page.goto('/field/');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill('test-only-password');
-  await page.getByLabel('6-digit code').fill('000000');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByLabel('Choose a 4-number PIN').fill('1357');
   await page.getByLabel('Type the PIN again').fill('1357');
   await page.getByRole('button', { name: 'Set PIN' }).click();
-  await expect(page.locator('#sync-banner-text')).toHaveText('All synced ✓');
+  await expect(page.locator('#sync-banner-text')).toHaveText('All synced');
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
 
   // ---------- 2. airplane mode ----------
@@ -73,14 +72,14 @@ test('10 entries with photos made offline arrive exactly once', async ({ page, c
     photoCount += 1;
   }
   async function newEntry(type, place) {
-    await page.getByRole('link', { name: '＋ New entry' }).click();
+    await page.getByRole('link', { name: 'New entry' }).click();
     await expect(page.getByRole('heading', { name: 'New entry' })).toBeVisible();
     if (type !== 'Visit') await page.locator('#f-type').getByText(type, { exact: true }).click();
     await page.getByLabel('Project or business').selectOption({ label: place });
   }
   async function save() {
     await page.getByRole('button', { name: 'Save on this phone' }).click();
-    await expect(page.getByRole('heading', { name: '✓ Saved on this phone' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Saved on this phone' })).toBeVisible();
     await page.getByRole('link', { name: 'Done' }).click();
   }
 
@@ -124,7 +123,7 @@ test('10 entries with photos made offline arrive exactly once', async ({ page, c
 
   // ---------- 4. back online ----------
   await context.setOffline(false);
-  await expect(page.locator('#sync-banner-text')).toHaveText('All synced ✓', { timeout: 90_000 });
+  await expect(page.locator('#sync-banner-text')).toHaveText('All synced', { timeout: 90_000 });
   await expect(page.locator('.entry-list .pill', { hasText: 'Sent' })).toHaveCount(10);
 
   // ---------- 5. the database ----------
@@ -161,7 +160,7 @@ test('10 entries with photos made offline arrive exactly once', async ({ page, c
 
   // ---------- 6. second sync: still exactly 10 ----------
   await page.getByRole('button', { name: 'Sync now' }).click();
-  await expect(page.locator('#sync-banner-text')).toHaveText('All synced ✓');
+  await expect(page.locator('#sync-banner-text')).toHaveText('All synced');
   expect(await q(entriesSql, [EMAIL])).toHaveLength(10);
 
   // And the case the hash exists for: the server saved the batch but the
@@ -176,9 +175,9 @@ test('10 entries with photos made offline arrive exactly once', async ({ page, c
     await new Promise((res) => { tx.oncomplete = res; });
   });
   await page.reload();
-  await page.getByLabel('PIN', { exact: true }).fill('1357');
-  await page.getByRole('button', { name: 'Unlock' }).click();
-  await expect(page.locator('#sync-banner-text')).toHaveText('All synced ✓', { timeout: 60_000 });
+  await page.getByLabel('Enter your PIN to open the app.').fill('1357');
+  await page.getByRole('button', { name: 'Enter', exact: true }).click();
+  await expect(page.locator('#sync-banner-text')).toHaveText('All synced', { timeout: 60_000 });
   expect(await q(entriesSql, [EMAIL])).toHaveLength(10);
   const [retry] = await q(logsSql, [EMAIL]);
   expect(retry).toMatchObject({ entries_received: 10, entries_new: 0, entries_duplicate: 10 });
@@ -199,7 +198,7 @@ test('10 entries with photos made offline arrive exactly once', async ({ page, c
   const rows = admin.getByRole('table').locator('tbody tr').filter({ hasText: 'Acceptance Agent' });
   await expect(rows).toHaveCount(10);
   // Each row links to its detail page, which opens for the editor.
-  await rows.first().getByRole('link').click();
+  await rows.first().getByRole('rowheader').getByRole('link').click();
   await expect(admin.getByRole('button', { name: 'Approve' })).toBeVisible();
   await admin.close();
 
