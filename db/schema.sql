@@ -75,7 +75,7 @@ CREATE TABLE organization (
 -- ai_call_log: call_id replaces (Feature, Call At).
 CREATE TABLE ai_call_log (
     call_id                BIGSERIAL PRIMARY KEY,
-    feature                VARCHAR(16) NOT NULL CHECK (feature IN ('triage', 'draft_reply', 'entry_summary', 'supporter_email', 'weekly_digest', 'newsletter_draft', 'coach_answer')),
+    feature                VARCHAR(16) NOT NULL CHECK (feature IN ('triage', 'draft_reply', 'entry_summary', 'supporter_email', 'weekly_digest', 'newsletter_draft', 'coach_answer', 'conflict_merge')),
     model_id               VARCHAR(80) NOT NULL,
     input_tokens           INT,
     output_tokens          INT,

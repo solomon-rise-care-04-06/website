@@ -1,6 +1,7 @@
 // axe accessibility scan (Phase 6 B): the field screens on the target phone
 // (sign in, PIN, home, new entry, Coach, sync status) and our two admin page
-// trees (review list + detail, conflicts list + detail) on a desktop.
+// trees (review list + detail, conflicts list + detail, with a merge
+// suggestion and pre-filled, and at phone width) on a desktop.
 // WCAG 2.0/2.1/2.2 A and AA rules. Every finding is written to
 // A11Y_OUT (default test-results/axe.json) with the page it was on.
 //
@@ -152,6 +153,14 @@ test.describe('admin pages (desktop)', () => {
     const { rows: [c] } = await db.query(`SELECT conflict_id FROM sync_conflict WHERE entry_id = $1`, [entryId]);
     await page.goto(`/admin/conflicts/${c.conflict_id}`);
     await check('conflict detail');
+    await page.getByRole('button', { name: 'Suggest a merge' }).click();      // fake AI (playwright.config.js)
+    await expect(page.getByText('Suggestion only. You decide.')).toBeVisible();
+    await check('conflict detail with a suggestion');
+    await page.getByRole('button', { name: 'Use suggestion' }).click();
+    await check('conflict detail, pre-filled');
+    await page.setViewportSize({ width: 390, height: 844 });                  // columns stack on a phone
+    await check('conflict detail at phone width');
+    await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`/admin/review/${peopleEntry}`);
     await expect(page.getByRole('heading', { level: 2, name: 'People and consent' })).toBeVisible();
     await check('review detail with consent');
