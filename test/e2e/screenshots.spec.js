@@ -50,7 +50,7 @@ test('field screens at 360x740, and first-load size', async ({ page, context }) 
   // ---------- new entry form ----------
   await page.locator('#tabs a[data-tab=new]').click();
   await expect(page.getByRole('heading', { name: 'New entry' })).toBeVisible();
-  await expect(page.locator('#f-location')).toContainText('Location');
+  await expect(page.locator('#f-location')).toContainText('Your location saved');
   // (Save is at the end of the form and nothing on it is sticky, so there's
   // no "cut by the Save bar" check any more. See PR #19.)
   await page.screenshot({ path: path.join(OUT, '2-new-entry.png') });

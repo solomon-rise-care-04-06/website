@@ -1,4 +1,4 @@
-// "Find a place" matching for the entry form. Pure functions, no DOM, so
+// "Search projects and businesses" matching for the entry form. Pure functions, no DOM, so
 // they're unit-tested in test/field-client.test.js.
 //
 // Every word typed must appear somewhere in the place's name, in any order,
@@ -16,17 +16,39 @@ export function placeMatches(name, query) {
   return queryWords(query).every((w) => text.includes(w));
 }
 
+// Which kinds of place an entry type can be about. Option values are
+// "p:<id>" (project) or "b:<id>" (business). Business numbers are always
+// about one business (validate.js says so too), so for that type the form
+// hides the Projects group instead of letting the agent pick a project and
+// only find out at Save. Every other type can be about either.
+export function placeKindsFor(entryType) {
+  return entryType === 'business_metrics' ? ['b'] : ['p', 'b'];
+}
+const kindOf = (value) => String(value).split(':')[0];
+
 // groups: [{ label, options: [{ value, text }] }]
+// kinds: which kinds of place are allowed (placeKindsFor); default both.
 // Returns which options and groups to show, how many match, and the single
-// match (if exactly one) so the form can select it.
-export function filterPlaces(groups, query) {
+// match (if exactly one) so the form can select it. Options of a kind the
+// entry type doesn't allow never show, whatever is typed.
+export function filterPlaces(groups, query, { kinds = ['p', 'b'] } = {}) {
   const visible = new Set();
   const groupsShown = new Set();
   for (const g of groups) {
     for (const o of g.options) {
-      if (placeMatches(o.text, query)) { visible.add(o.value); groupsShown.add(g.label); }
+      if (kinds.includes(kindOf(o.value)) && placeMatches(o.text, query)) { visible.add(o.value); groupsShown.add(g.label); }
     }
   }
   const count = visible.size;
   return { visible, groupsShown, count, only: count === 1 ? [...visible][0] : null };
+}
+
+// The visible line between the search box and the list, so an agent who
+// types a name that matches several places sees why nothing was chosen.
+// Empty search: no line. (The wording is the PO's, Dec 2026.)
+export function filterStatusText(query, count) {
+  if (String(query ?? '').trim() === '') return '';
+  if (count === 0) return 'No matches. Check the spelling or clear the search.';
+  if (count === 1) return '1 match — selected';
+  return `${count} matches — choose one below`;
 }
