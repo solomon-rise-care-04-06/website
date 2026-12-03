@@ -954,13 +954,6 @@ body {
   font-size: var(--text-small);
 }
 
-/* Local preview checklist — output only for loopback requests by server.js. */
-.preview-reminders { margin-block: 4rem 2rem; padding: 1.5rem; background: var(--white); border: 1px solid var(--border-subtle); border-radius: 0.75rem; color: var(--navy); }
-.preview-reminders h2 { font-size: 1.25rem; color: var(--hunter); }
-.preview-reminders p { font-size: 0.875rem; }
-.preview-reminders ul { margin-block: 0.75rem 0; padding-inline-start: 1.5rem; font-size: 0.95rem; }
-.preview-reminders li + li { margin-block-start: 0.5rem; }
-
 /* Match the About introduction to the founders section's heading scale. */
 .page-content .about-team-layout h1 { font-size: var(--text-h2); }
 .page-content :is(.about-team-layout, .pillar-opening) h2 { font-size: var(--text-h3); }

@@ -74,6 +74,14 @@ describe('smoke', () => {
     }
   });
 
+  it('keeps internal content reminders out of local previews', async () => {
+    const pages = ['/about', '/our-work/education', '/our-work/basic-needs', '/our-work/job-creation', '/accountability', '/contact'];
+    for (const path of pages) {
+      const response = await request(app).get(path).set('Host', 'localhost').expect(200);
+      expect(response.text).not.toMatch(/preview-reminders|Content reminders/);
+    }
+  });
+
   it('admin redirects to login when signed out', async () => {
     const res = await request(app).get('/admin');
     expect(res.status).toBe(302);
