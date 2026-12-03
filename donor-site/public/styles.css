@@ -1458,7 +1458,17 @@ body {
 }
 
 #impact-map-search { scroll-margin-block-start: 7.4rem; }
-.impact-map-search { margin-block-end: var(--space-3); }
+
+.impact-map-search {
+  max-inline-size: 42rem;
+  margin-block-end: var(--space-4);
+}
+
+.page-content .impact-map-search [data-location-count]:not(:empty) {
+  margin-block-start: var(--space-2);
+  color: var(--placeholder-text);
+  font-size: var(--text-small);
+}
 
 .impact-map-list ul {
   margin: 0;

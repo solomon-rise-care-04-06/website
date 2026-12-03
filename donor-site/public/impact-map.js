@@ -28,6 +28,7 @@ if (section) {
   let selectedLocation;
   let requestedLocation;
   let activeCategory = 'all';
+  let hasSearchTerms = false;
 
   function selectLocation(item) {
     if (selectedLocation === item) return;
@@ -83,6 +84,8 @@ if (section) {
 
   function filterLocations() {
     const terms = normalizeSearch(query.value).split(/\s+/).filter(Boolean);
+    if (terms.length && !hasSearchTerms) activeCategory = 'all';
+    hasSearchTerms = terms.length > 0;
     for (const button of filterButtons) {
       button.setAttribute('aria-pressed', String(button.dataset.mapFilter === activeCategory));
     }
@@ -100,9 +103,9 @@ if (section) {
     }
     if (requestedLocation?.hidden) requestedLocation = undefined;
     if (selectedLocation?.hidden) selectLocation(undefined);
-    empty.textContent = terms.length ? 'No locations match your search.' : 'No locations in this category yet.';
+    empty.textContent = hasSearchTerms ? 'No businesses or projects match your search.' : 'No businesses or projects in this category yet.';
     empty.hidden = visibleCount > 0;
-    count.textContent = visibleCount === 0 ? empty.textContent : `${visibleCount} ${visibleCount === 1 ? 'location' : 'locations'} found.`;
+    count.textContent = hasSearchTerms ? `${visibleCount} ${visibleCount === 1 ? 'result' : 'results'}` : '';
     locationList.scrollTop = 0;
     updateMap();
     if (map && !selectedLocation) showOverview();

@@ -93,20 +93,20 @@ export function renderImpactMap(
     ? `<div data-map-detail="${escapeHtml(locations[index].id)}" hidden>${card}</div>` : '').join('');
 
   return `
-    <section class="impact-locations" aria-labelledby="impact-locations-title" data-impact-map>
+    <section class="impact-locations" id="impact-map-search" aria-labelledby="impact-locations-title" data-impact-map>
+      <div class="impact-map-search" role="search" aria-label="Businesses and projects" data-map-search hidden>
+        <label class="srca-label" for="impact-location-query">Find a business or project</label>
+        <input class="srca-control" type="search" id="impact-location-query" placeholder="e.g. Auki Sewing Co-op or Auki" autocomplete="off" aria-controls="impact-location-list">
+        <p data-location-count role="status"></p>
+      </div>
       <div class="impact-map-filter" role="group" aria-labelledby="impact-map-filter-label" hidden>
         <p id="impact-map-filter-label">Filter by category</p>
         <div class="impact-map-filter-buttons">${filterButtons}</div>
       </div>
       <div class="impact-map-layout">
         <div class="impact-map-sidebar">
-          <div class="impact-map-list" id="impact-map-search">
-            <div class="impact-map-search" data-map-search hidden>
-              <label class="srca-label" for="impact-location-query">Find a business or project</label>
-              <input class="srca-control" type="search" id="impact-location-query" placeholder="e.g. Auki Sewing Co-op or Auki" autocomplete="off" aria-controls="impact-location-list impact-map">
-              <p class="srca-visually-hidden" data-location-count role="status"></p>
-            </div>
-            <h2 class="impact-map-heading" id="impact-locations-title">Locations</h2>
+          <div class="impact-map-list">
+            <h2 class="impact-map-heading" id="impact-locations-title">Businesses and projects</h2>
             <ul id="impact-location-list" tabindex="0" aria-labelledby="impact-locations-title">${list}</ul>
             <p data-location-empty hidden>No locations in this category yet.</p>
           </div>
