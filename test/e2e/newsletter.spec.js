@@ -73,9 +73,9 @@ test('choose a cover, edit a draft, add a source, publish to /news, then hide it
   // ---------- New draft, from the link in the staff navigation ----------
   // The staff navigation still fits on one row at 1280 px (#32), checked as
   // an Admin, who sees the most: since the grouped nav (Dec 2026) that is 7
-  // top-level items (Overview, Goals and the Field, Supporters, Newsletter,
-  // Site and Settings menus). Newsletter is a menu since #73 added
-  // Subscribers: Newsletter issues and Subscribers.
+  // top-level items in Ash's header (#75): Overview, Goals, Uni projects and
+  // Site content links and the Field work, Communications and
+  // Administration menus. Newsletter is under Communications.
   const { rows: [adminUser] } = await db.query(
     `INSERT INTO app_user (email, full_name, role) VALUES ($1, 'News Admin', 'admin') RETURNING user_id`, [`news-admin-${STAMP}@example.org`]);
   const adminSession = await createStaffSession(db, { id: adminUser.user_id, role: 'admin' }, 'e2e-only-secret');
@@ -83,16 +83,16 @@ test('choose a cover, edit a draft, add a source, publish to /news, then hide it
   await adminContext.addCookies([{ name: adminSession.name, value: encodeURIComponent(adminSession.value), domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax' }]);
   const adminPage = await adminContext.newPage();
   await adminPage.goto('/admin/newsletters');
-  const navTop = adminPage.getByRole('navigation', { name: 'Staff navigation' }).locator('.admin-nav-list > li > a, .admin-nav-list > li > details > summary');
+  const navTop = adminPage.getByRole('navigation', { name: 'Staff navigation' }).locator(':scope > a, :scope > details > summary');
   await expect(navTop).toHaveCount(7);
-  await expect(adminPage.getByRole('navigation', { name: 'Staff navigation' }).locator('.admin-nav-list > li > details > summary', { hasText: 'Newsletter' })).toBeVisible();
+  await expect(adminPage.getByRole('navigation', { name: 'Staff navigation' }).locator(':scope > details > summary', { hasText: 'Communications' })).toBeVisible();
   const navTops = await navTop.evaluateAll((items) => [...new Set(items.map((a) => Math.round(a.getBoundingClientRect().top)))]);
   expect(navTops).toHaveLength(1);
   await adminContext.close();
 
   await page.goto('/admin/review');
-  await page.getByRole('navigation', { name: 'Staff navigation' }).locator('summary', { hasText: 'Newsletter' }).click();
-  await page.getByRole('navigation', { name: 'Staff navigation' }).getByRole('link', { name: 'Newsletter issues' }).click();
+  await page.getByRole('navigation', { name: 'Staff navigation' }).locator('summary', { hasText: 'Communications' }).click();
+  await page.getByRole('navigation', { name: 'Staff navigation' }).getByRole('link', { name: 'Newsletter', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Newsletter' })).toBeVisible();
   await page.getByLabel('Period start').fill(START);
   await page.getByLabel('Period end').fill(END);

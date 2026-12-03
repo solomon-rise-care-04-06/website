@@ -1,0 +1,16 @@
+<header class="admin-header admin-header--staff">
+  <%- include('brand', { brandHref: '/admin', brandDestination: 'staff dashboard' }) %>
+
+  <%- include('navigation', { navClass: 'admin-staff-nav--desktop', navName: 'admin-desktop-navigation' }) %>
+  <details class="admin-staff-menu">
+    <summary class="admin-nav-control">Menu</summary>
+    <%- include('navigation', { navClass: 'admin-staff-nav--mobile', navName: 'admin-mobile-navigation' }) %>
+  </details>
+
+  <% if (showLogout) { %>
+    <form class="admin-logout-form" method="post" action="/admin/logout">
+      <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+      <button class="srca-button srca-button--secondary admin-logout" type="submit">Log out</button>
+    </form>
+  <% } %>
+</header>

@@ -173,12 +173,12 @@ describeDb('/admin/review', () => {
     await query(`DELETE FROM app_user WHERE user_id = $1`, [u.user_id]);
   });
 
-  it('pages show Heidi\'s account area (email, role, Log out with _csrf) and every form carries _csrf', async () => {
+  // Ash's simpler signed-in header (#75): no email or role, just Log out.
+  it('pages show the staff header\'s Log out (with _csrf) and every form carries _csrf', async () => {
     const e = await newEntry();
     const list = await get('/admin/review');
-    expect(list.text).toContain('editor@example.org');
-    expect(list.text).toMatch(/<span class="admin-role">Editor<\/span>/);
-    expect(list.text).toContain('<form method="post" action="/admin/logout">');
+    expect(list.text).not.toContain('class="admin-role"');
+    expect(list.text).toContain('<form class="admin-logout-form" method="post" action="/admin/logout">');
     const detail = await get(`/admin/review/${e.entry_id}`);
     const forms = detail.text.match(/<form[^>]*method="post"[\s\S]*?<\/form>/g);   // any attribute order
     expect(forms.length).toBe(4); // log out, approve, reject, edit

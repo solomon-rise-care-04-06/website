@@ -10,17 +10,17 @@ Times on these pages are Solomon Islands (Honiara) time, because that's when the
 
 ## Finding your way around
 
-The staff menu at the top of every page has seven items. Five of them are small menus: click one (or press Enter on it) to see its pages, and press Escape to close it.
+The staff menu at the top of every page has seven items. Three of them are small menus: click one (or press Enter on it) to see its pages, and press Escape to close it. Opening one closes the other. On a phone they're all under **Menu**.
 
 - **Overview**: the first page after you sign in. See below.
 - **Goals**: how the field team is doing against its targets. See "Goals page" below.
-- **Field**: Field review, Sync conflicts, Field phones and Playbook.
-- **Supporters**: Contact inquiries and Uni projects.
-- **Newsletter**: **Newsletter issues** (drafts and published updates) and **Subscribers** (who gets them by email).
-- **Site**: Site content (business profiles and page text).
-- **Settings**: Staff and Audit log. Only admins see this.
+- **Field work**: Field review, Sync conflicts, Field phones and Playbook.
+- **Communications**: Contact inquiries, Newsletter (drafts and published updates) and Newsletter subscribers (who gets them by email).
+- **Uni projects**: the university project board.
+- **Site content**: business profiles and page text.
+- **Administration**: Staff and Audit log. Only admins see this.
 
-You only see the pages your role can use. A **Viewer** sees the read-only pages; Field phones, Playbook and Settings don't appear. Inside a menu, the page you are on is underlined, and the menu's name has a green bar under it.
+You only see the pages your role can use. A **Viewer** sees the read-only pages; Field phones, Playbook and Administration don't appear. The page you are on, and the name of the menu it's in, are underlined in green.
 
 The **Overview** shows the two goals at the top, then **Needs action today**: one line per job, with how many are waiting and a link straight to them. For example "4 Field entries waiting for review" or "3 Inquiries with no staff reply after 5 business days". A line only appears when there is something to do and you are allowed to do it, so a Viewer won't see "waiting for review". When everything is done it says **Nothing needs action right now.** If one of the counts can't be loaded, the others still show, with a short note saying which one is missing; refresh the page to try again.
 
@@ -37,7 +37,7 @@ Only **approved** entries count, so approving the review queue promptly moves th
 
 ## 1. Reviewing entries
 
-Open **Field → Field review** in the menu (`/admin/review`).
+Open **Field work → Field review** in the menu (`/admin/review`).
 
 - The tabs across the top are **Pending**, **Approved** and **Rejected**. New entries arrive in Pending.
 - Each row shows the place, the agent, the kind of entry, when it was recorded and synced, how many photos it has, and how far the phone's location was from the place. A long distance is worth a second look: it can mean the agent picked the wrong place.
@@ -60,7 +60,7 @@ You can only change entries that are still Pending.
 
 ## 3. Resolving conflicts
 
-Open **Field → Sync conflicts** in the menu (`/admin/conflicts`). A conflict means two copies of the same information disagree, and a person needs to choose. There are two kinds:
+Open **Field work → Sync conflicts** in the menu (`/admin/conflicts`). A conflict means two copies of the same information disagree, and a person needs to choose. There are two kinds:
 
 - **Same entry, two versions.** The entry was changed in two places (for example, you corrected it here while the agent edited it on a phone with no signal). The left copy is the one already on the server; the right copy arrived later.
 - **Same business and month.** Two different entries both report one business's numbers for the same month. You choose which numbers are right, and which entry stays.
@@ -214,7 +214,7 @@ On a published issue, write a short **Reason** (required, only staff see it) and
 
 **Subscribers**
 
-**Newsletter → Subscribers** (`/admin/newsletters/subscribers`) lists everyone on the list, how they joined, and who has unsubscribed. People join by ticking the newsletter box on the contact form, or with the sign-up box on the News page and at the bottom of every page.
+**Communications → Newsletter subscribers** (`/admin/newsletters/subscribers`) lists everyone on the list, how they joined, and who has unsubscribed. People join by ticking the newsletter box on the contact form, or with the sign-up box on the News page and at the bottom of every page.
 
 - **Add subscriber** (Admins and Editors): only add a person who asked you for the newsletter, and tick the box saying they asked. The addition is recorded with your name.
 - **Unsubscribe** removes someone at their request. It's recorded. You can't add back someone who unsubscribed: they have to sign up again themselves.
@@ -227,7 +227,7 @@ On a published issue, write a short **Reason** (required, only staff see it) and
 
 ## 9. Contact inquiries (the supporter CRM)
 
-Everyone who writes to SRCA through the website's contact form lands on **Supporters → Contact inquiries** in the menu (`/admin/inquiries`). One person is one contact, matched by email address: if they write again, the new message is added to the same contact, and their page shows both.
+Everyone who writes to SRCA through the website's contact form lands on **Communications → Contact inquiries** in the menu (`/admin/inquiries`). One person is one contact, matched by email address: if they write again, the new message is added to the same contact, and their page shows both.
 
 **Who can do what**
 

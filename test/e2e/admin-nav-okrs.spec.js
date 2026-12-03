@@ -19,7 +19,7 @@ const { createStaffSession } = require('../helpers/staff-session');
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const SHOT_DIR = process.env.SHOT_DIR;
-const GROUPS = { Field: 'Field review', Supporters: 'Contact inquiries', Newsletter: 'Newsletter issues', Site: 'Site content', Settings: 'Staff' };
+const GROUPS = { 'Field work': 'Field review', Communications: 'Contact inquiries', Administration: 'Staff' };
 
 let db;
 let adminId;
@@ -77,7 +77,7 @@ for (const width of [360, 1280]) {
           o = await overflow(page);
           expect(o.scrollWidth, `${url} at ${width} with ${group} open`).toBeLessThanOrEqual(o.innerWidth);
           for (const el of await nav.locator('a:visible, summary:visible').all()) {
-            expect((await el.boundingBox()).height, `${group}: ${await el.textContent()}`).toBeGreaterThanOrEqual(48);
+            expect((await el.boundingBox()).height, `${group}: ${await el.textContent()}`).toBeGreaterThanOrEqual(44); // Ash's 2.75rem nav controls (#75)
           }
         }
       }
@@ -117,7 +117,7 @@ test.describe('keyboard and axe (1280px)', () => {
     await page.goto('/admin');
     const nav = page.getByRole('navigation', { name: 'Staff navigation' });
     await nav.locator('summary', { hasText: 'Field' }).click();
-    await nav.locator('summary', { hasText: 'Supporters' }).click();
+    await nav.locator('summary', { hasText: 'Communications' }).click();
     await expect(nav.locator('details[open]')).toHaveCount(1);
 
     const noJs = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1280, height: 900 } });

@@ -29,9 +29,9 @@ const { describeKr } = require('../lib/okr');
 const router = express.Router();
 const STAFF_ROLES = Object.keys(ROLE_LABELS);
 const AUTH_STYLESHEETS = ['/css/tokens.css', '/css/components.css', '/css/fonts.css', '/css/admin-auth.css'];
-// admin-nav.css (grouped navigation) and admin-goals.css (Overview strip and
-// action list) are Michael's, Dec 2026, kept out of admin.css.
-const ADMIN_STYLESHEETS = ['/css/tokens.css', '/css/components.css', '/css/fonts.css', '/css/admin.css', '/css/admin-nav.css', '/css/admin-goals.css'];
+// admin-goals.css (Overview strip and action list) is Michael's, Dec 2026,
+// kept out of admin.css. The nav is styled by admin-chrome.css (#75).
+const ADMIN_STYLESHEETS = ['/css/tokens.css', '/css/components.css', '/css/fonts.css', '/css/admin.css', '/css/admin-goals.css'];
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
@@ -140,7 +140,8 @@ function totpProvisioningUri(email, secret) {
     digits: '6',
     period: '30',
   });
-  return `otpauth://totp/${label}?${params.toString()}`;
+  // Authenticator URI readers may treat "+" as a literal plus in the issuer.
+  return `otpauth://totp/${label}?${params.toString().replaceAll('+', '%20')}`;
 }
 
 async function renderEnrollment(req, res, { email, secret = '', error = '', status = 200, optional = false }) {

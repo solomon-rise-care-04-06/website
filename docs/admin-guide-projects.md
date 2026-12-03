@@ -10,7 +10,7 @@ Every change is written to the audit log.
 
 ## Add or change a project
 
-1. Open **Supporters → Uni projects** in the staff menu.
+1. Open **Uni projects** in the staff menu.
 2. Under **Add a project**, fill in:
    - **Title**: what the team will build, e.g. "Bakery inventory app".
    - **The problem**: what goes wrong today, in plain words. Teams read this.

@@ -390,7 +390,7 @@ Staff make, check, publish and hide issues on **Newsletter** (`/admin/newsletter
   SELECT status, count(*) FROM email_log WHERE template = 'newsletter' AND newsletter_id = <id> GROUP BY 1;
   ```
   If rows sit at `approved` after a deploy or restart (the sender stopped mid-run), an Editor presses **Resume sending** on the issue. It's safe to press while a send is running: each row is locked while it sends. Each press writes a `newsletter_retry` audit row.
-- **Subscribers** are contacts with `newsletter_opt_in = true` and no `unsubscribed_at`, listed on **Newsletter → Subscribers** (`/admin/newsletters/subscribers`). `contact.newsletter_source` says how they joined: `inquiry` (the inquiry form checkbox), `signup` (the box on `/news` and the site footer) or `staff`. Every email has an unsubscribe link and a one-click `List-Unsubscribe` header; both lead to `/news/unsubscribe/<token>`. Someone who unsubscribed can only be re-added by signing up again themselves, never by staff.
+- **Subscribers** are contacts with `newsletter_opt_in = true` and no `unsubscribed_at`, listed on **Communications → Newsletter subscribers** (`/admin/newsletters/subscribers`). `contact.newsletter_source` says how they joined: `inquiry` (the inquiry form checkbox), `signup` (the box on `/news` and the site footer) or `staff`. Every email has an unsubscribe link and a one-click `List-Unsubscribe` header; both lead to `/news/unsubscribe/<token>`. Someone who unsubscribed can only be re-added by signing up again themselves, never by staff.
 
 ## Apply migration 002 (AI conflict merge suggestion) on RDS
 
@@ -500,7 +500,7 @@ One transaction: a failure changes nothing. Running it twice is harmless. **Neve
    It prints `BEGIN`, `CREATE INDEX`, several `ALTER TABLE`, `DO`, `COMMIT`.
 4. Check: `\d contact` lists `newsletter_source`, and `\di email_log_newsletter_once` exists.
 5. On Beanstalk (Srca-prod → Configuration → Updates, monitoring, and logging → Environment properties), leave **`NEWSLETTER_SEND_ENABLED`** unset until SRCA is ready to send real email (see "Newsletter issues"). Optionally set **`NEWSLETTER_FROM_EMAIL`** = `notifications@solomonrisecare.com`. The app's IAM policy already allows that sender (`ses:FromAddress`). Without it, newsletters come from `INQUIRY_FROM_EMAIL`. Links in the email use **`ADMIN_BASE_URL`** (set in migration 003's steps).
-6. Deploy. To test email for real, set `NEWSLETTER_SEND_ENABLED=true` only while the subscriber list holds nothing but addresses the team owns. Sign up on `/news` with a test address you own, publish a test issue (then **Resume sending** if it was queued while off), and in Gmail open the email → **⋮ → Show original**: SPF, DKIM and DMARC should all say `PASS`. Unsubscribe from the link and check the person shows as unsubscribed on **Newsletter → Subscribers**.
+6. Deploy. To test email for real, set `NEWSLETTER_SEND_ENABLED=true` only while the subscriber list holds nothing but addresses the team owns. Sign up on `/news` with a test address you own, publish a test issue (then **Resume sending** if it was queued while off), and in Gmail open the email → **⋮ → Show original**: SPF, DKIM and DMARC should all say `PASS`. Unsubscribe from the link and check the person shows as unsubscribed on **Communications → Newsletter subscribers**.
 
 ## Apply migration 007 (Goals page), the demo data and the placeholder newsletter on RDS
 
