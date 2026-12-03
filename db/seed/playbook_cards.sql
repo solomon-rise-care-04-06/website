@@ -13,7 +13,7 @@
 -- with "(DRAFT, needs SRCA review.)" until SRCA staff approve it on
 -- /admin/playbook.
 --
--- For a NEW database: run after db/schema.sql (and db/seed.sql if you load
+-- For a NEW database: run after db/srca-website-schema.sql (and db/seed.sql if you load
 -- the demo data). Safe to run twice: existing card codes and texts are left
 -- as they are. A database that already has the v1 cards (RDS) gets the new
 -- text from db/seed/playbook_cards_v2.sql instead.

@@ -1,6 +1,6 @@
-// Checks that the setup flow (db/schema.sql + the test seed) built everything
+// Checks that the setup flow (db/srca-website-schema.sql + the test seed) built everything
 // the field app depends on, and that the AI driver really writes ai_call_log.
-// If schema.sql and the field app ever drift apart, this file fails first.
+// If the site schema and the field app ever drift apart, this file fails first.
 import { afterAll, expect, it } from 'vitest';
 import { describeDb, hasTestDb } from './helpers/db.js';
 import poolModule from '../db/pool.js';
@@ -19,7 +19,7 @@ const FIELD_TABLES = [
 ];
 const VIEWS = ['v_public_results', 'v_map_points', 'v_public_photos', 'v_business_progress'];
 
-describeDb('schema.sql setup flow', () => {
+describeDb('srca-website-schema.sql setup flow', () => {
   afterAll(async () => {
     if (hasTestDb && pool) await pool.end();
   });

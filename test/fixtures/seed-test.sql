@@ -1,4 +1,4 @@
--- Minimal data for the automated tests. Runs after db/schema.sql, which has
+-- Minimal data for the automated tests. Runs after db/srca-website-schema.sql, which has
 -- already inserted the reference data (pillars, provinces, alert rules), so
 -- this file looks those up by name instead of hard-coding ids.
 -- Never real people: example.org addresses and made-up names only.

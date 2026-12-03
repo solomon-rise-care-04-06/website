@@ -1,8 +1,8 @@
 -- Migration 001: newsletter issues on the public /news page.
 --
--- Adds to an EXISTING database exactly what db/schema.sql now has for
+-- Adds to an EXISTING database exactly what db/srca-website-schema.sql now has for
 -- newsletters: seven columns, four constraints, and the v_public_newsletters
--- view. Fresh databases get these from db/schema.sql, so `npm run db:init`
+-- view. Fresh databases get these from db/srca-website-schema.sql, so `npm run db:init`
 -- does NOT run this file.
 --
 -- Run it ONCE on RDS, as the database owner (postgres), from srca-rds-shell,

@@ -518,7 +518,7 @@ describeDb('newsletter email', () => {
       .toEqual({ newsletter_source: 'inquiry', newsletter_opt_in: true });
   });
 
-  it('migration 006 is safe to run twice and leaves what schema.sql has', async () => {
+  it('migration 006 is safe to run twice and leaves what srca-website-schema.sql has', async () => {
     const sql = fs.readFileSync(path.join(__dirname, '..', 'db', 'migrations', '006_newsletter_email.sql'), 'utf8');
     await query(sql);
     await query(sql);

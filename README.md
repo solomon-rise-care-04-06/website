@@ -128,7 +128,7 @@ Docs:
 
 ### Never run `npm run db:init` against RDS
 
-`db:init` applies `db/schema.sql` and Frankie's **demo** data (`db/seed.sql`). On the production database that would clash with or overwrite real records. On RDS, run only the two scripts that are safe to repeat, as `postgres` from `srca-rds-shell`: `db/admin_auth_migration.sql` and `db/seed/playbook_cards.sql`. Exact steps are in the [runbook](docs/runbook.md#run-the-admin-auth-migration-and-playbook-cards-on-rds).
+`db:init` applies `db/srca-website-schema.sql` and Frankie's **demo** data (`db/seed.sql`). On the production database that would clash with or overwrite real records. On RDS, run only the two scripts that are safe to repeat, as `postgres` from `srca-rds-shell`: `db/admin_auth_migration.sql` and `db/seed/playbook_cards.sql`. Exact steps are in the [runbook](docs/runbook.md#run-the-admin-auth-migration-and-playbook-cards-on-rds).
 
 ### Updating the phone app
 
@@ -142,7 +142,7 @@ routes/             public.js, admin.js, field.js
 middleware/         requireHttps.js, requireLogin.js
 views/              EJS templates, one folder per audience
 public/             static files; public/field/ holds the PWA (service worker, manifest)
-db/                 pool.js, schema.sql, seed.sql (IS 402)
+db/                 pool.js, srca-website-schema.sql, seed.sql (IS 402)
 infra/              CloudFormation VPC template (IS 404 extra credit)
 .ebextensions/      Beanstalk config (health check path)
 docs/               admin guide, runbook, AI disclosure, handoff notes
@@ -151,7 +151,7 @@ docs/               admin guide, runbook, AI disclosure, handoff notes
 ## How we work
 
 - **Branches and PRs only.** Branch off `main` (`feature/crm-statuses`), open a pull request, get one teammate's review, then merge. Text the group chat when you push.
-- **Schema changes go through Frankie** so the ERD, the 3NF workbook and `db/schema.sql` stay in sync.
+- **Schema changes go through Frankie** so the ERD, the 3NF workbook and `db/srca-website-schema.sql` stay in sync.
 - **Never commit secrets.** `.env` is git-ignored. On AWS, the app retrieves DB credentials from Secrets Manager using its IAM role.
 - **Comment the why**, not just the what. It's graded (IS 403) and it's what SRCA needs at handoff.
 - **Mind the 1 MB budget** on any page used in the Solomon Islands.

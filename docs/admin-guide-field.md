@@ -8,9 +8,36 @@ Times on these pages are Solomon Islands (Honiara) time, because that's when the
 
 ---
 
+## Finding your way around
+
+The staff menu at the top of every page has seven items. Five of them are small menus: click one (or press Enter on it) to see its pages, and press Escape to close it.
+
+- **Overview**: the first page after you sign in. See below.
+- **Goals**: how the field team is doing against its targets. See "Goals page" below.
+- **Field**: Field review, Sync conflicts, Field phones and Playbook.
+- **Supporters**: Contact inquiries and Uni projects.
+- **Newsletter**: **Newsletter issues** (drafts and published updates) and **Subscribers** (who gets them by email).
+- **Site**: Site content (business profiles and page text).
+- **Settings**: Staff and Audit log. Only admins see this.
+
+You only see the pages your role can use. A **Viewer** sees the read-only pages; Field phones, Playbook and Settings don't appear. Inside a menu, the page you are on is underlined, and the menu's name has a green bar under it.
+
+The **Overview** shows the two goals at the top, then **Needs action today**: one line per job, with how many are waiting and a link straight to them. For example "4 Field entries waiting for review" or "3 Inquiries with no staff reply after 5 business days". A line only appears when there is something to do and you are allowed to do it, so a Viewer won't see "waiting for review". When everything is done it says **Nothing needs action right now.** If one of the counts can't be loaded, the others still show, with a short note saying which one is missing; refresh the page to try again.
+
+## Goals page
+
+Open **Goals** in the menu (`/admin/okrs`). Everyone on staff can see it; nothing on it can be changed. Each card shows the number, how many people it is out of, the target and the date it was worked out.
+
+- **Activation (target 80%)**: of field staff who joined at least a week ago, how many had their first entry approved within their first 7 days. Low activation means new agents are getting stuck at the start: check their training and their phone.
+- **Retention (target 75%)**: of field staff who started reporting at least 30 days ago, how many had an entry approved in the last 30 days. Low retention means agents who used to report have gone quiet.
+- **Results freshness**: of active projects and operating businesses, how many had an entry approved in the last 30 days. A place that drops off this list has numbers on the website that are getting old.
+- **Supporter pipeline**: how many contacts are at each stage (New, Contacted, In conversation, Partner/Donor, Closed), and what share of inquiries have waited more than 5 business days for a reply.
+
+Only **approved** entries count, so approving the review queue promptly moves these numbers. When there isn't enough to measure yet (for example, no field staff joined more than a week ago), a card says **Not enough data yet** instead of 0%. The targets and the 30-day window are set by the product owner; SRCA may change the window to 45 days if sites end up being visited monthly.
+
 ## 1. Reviewing entries
 
-Open **Field review** in the menu (`/admin/review`).
+Open **Field → Field review** in the menu (`/admin/review`).
 
 - The tabs across the top are **Pending**, **Approved** and **Rejected**. New entries arrive in Pending.
 - Each row shows the place, the agent, the kind of entry, when it was recorded and synced, how many photos it has, and how far the phone's location was from the place. A long distance is worth a second look: it can mean the agent picked the wrong place.
@@ -33,7 +60,7 @@ You can only change entries that are still Pending.
 
 ## 3. Resolving conflicts
 
-Open **Sync conflicts** in the menu (`/admin/conflicts`). A conflict means two copies of the same information disagree, and a person needs to choose. There are two kinds:
+Open **Field → Sync conflicts** in the menu (`/admin/conflicts`). A conflict means two copies of the same information disagree, and a person needs to choose. There are two kinds:
 
 - **Same entry, two versions.** The entry was changed in two places (for example, you corrected it here while the agent edited it on a phone with no signal). The left copy is the one already on the server; the right copy arrived later.
 - **Same business and month.** Two different entries both report one business's numbers for the same month. You choose which numbers are right, and which entry stays.
@@ -200,7 +227,7 @@ On a published issue, write a short **Reason** (required, only staff see it) and
 
 ## 9. Contact inquiries (the supporter CRM)
 
-Everyone who writes to SRCA through the website's contact form lands on **Contact inquiries** in the menu (`/admin/inquiries`). One person is one contact, matched by email address: if they write again, the new message is added to the same contact, and their page shows both.
+Everyone who writes to SRCA through the website's contact form lands on **Supporters → Contact inquiries** in the menu (`/admin/inquiries`). One person is one contact, matched by email address: if they write again, the new message is added to the same contact, and their page shows both.
 
 **Who can do what**
 

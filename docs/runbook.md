@@ -111,7 +111,7 @@ Restore tested on: ____ by ____ (restored to ____, row counts matched: ____)
 
 ## Prepare the staff session table
 
-Fresh databases get `public.session` from `db/schema.sql`. Before deploying to an
+Fresh databases get `public.session` from `db/srca-website-schema.sql`. Before deploying to an
 existing database or a restored backup, connect to `srca` as the database owner
 and run the SQL below. Apply the grant on fresh databases too, if `srca_app` has
 been created as a separate login. The app reads and writes sessions without
@@ -347,7 +347,7 @@ There's no undo script. The v1 text of every card is in `test/fixtures/playbook_
 
 **Do this BEFORE deploying the code that has the newsletter** (PR "Newsletter / donor update -> public /news"). That code reads columns and a view that only this migration creates; deployed first, `/admin/newsletters` and `/news` return errors until the migration runs. The migration only adds things, so the code already running keeps working after it.
 
-`db/migrations/001_newsletter_news_page.sql` adds seven columns to `newsletter` (`slug`, `summary`, `recipient_count`, `web_published_at`, `web_hidden_at`, `web_hidden_by`, `web_hidden_reason`), four constraints, and the `v_public_newsletters` view. It's one transaction: if anything fails, nothing changes. **Run it once.** A second run stops at the first `ADD COLUMN` ("already exists") and changes nothing. `npm run db:init` never runs it (fresh databases get the same from `db/schema.sql`), and **never run `npm run db:init` on RDS**.
+`db/migrations/001_newsletter_news_page.sql` adds seven columns to `newsletter` (`slug`, `summary`, `recipient_count`, `web_published_at`, `web_hidden_at`, `web_hidden_by`, `web_hidden_reason`), four constraints, and the `v_public_newsletters` view. It's one transaction: if anything fails, nothing changes. **Run it once.** A second run stops at the first `ADD COLUMN` ("already exists") and changes nothing. `npm run db:init` never runs it (fresh databases get the same from `db/srca-website-schema.sql`), and **never run `npm run db:init` on RDS**.
 
 1. In `srca-rds-shell` (as above), get the file: `git pull` in the repo clone, or copy `db/migrations/001_newsletter_news_page.sql` there.
 2. Get the `postgres` password from Secrets Manager and `global-bundle.pem` (never commit it).
@@ -502,14 +502,43 @@ One transaction: a failure changes nothing. Running it twice is harmless. **Neve
 5. On Beanstalk (Srca-prod → Configuration → Updates, monitoring, and logging → Environment properties), leave **`NEWSLETTER_SEND_ENABLED`** unset until SRCA is ready to send real email (see "Newsletter issues"). Optionally set **`NEWSLETTER_FROM_EMAIL`** = `notifications@solomonrisecare.com`. The app's IAM policy already allows that sender (`ses:FromAddress`). Without it, newsletters come from `INQUIRY_FROM_EMAIL`. Links in the email use **`ADMIN_BASE_URL`** (set in migration 003's steps).
 6. Deploy. To test email for real, set `NEWSLETTER_SEND_ENABLED=true` only while the subscriber list holds nothing but addresses the team owns. Sign up on `/news` with a test address you own, publish a test issue (then **Resume sending** if it was queued while off), and in Gmail open the email → **⋮ → Show original**: SPF, DKIM and DMARC should all say `PASS`. Unsubscribe from the link and check the person shows as unsubscribed on **Newsletter → Subscribers**.
 
-## Apply migration 007 (corrected demo page copy) on RDS
+## Apply migration 007 (Goals page), the demo data and the placeholder newsletter on RDS
 
-Run this after 005 and 006. It updates only the three original published demo text values, and only if they still match the old seeded wording. Staff edits are preserved. In `srca-rds-shell`, get `db/migrations/007_public_content_copy.sql` and the `postgres` password from Secrets Manager, then run:
+Run this **before** deploying the version with **Goals** in the staff menu: the Goals page and the Overview's Goals strip read the new views. (If they're missing, the Overview just hides its Goals strip; the Goals page shows "Could not load".)
+
+**004 and 005 must already have run** (sections above). **006 (newsletter email, above) is already applied on RDS**, and 007 doesn't depend on it anyway: 006 changes only `contact` and `email_log`, and 007 reads only `app_user`, `field_entry`, `project` and `business`. 007 only adds three read-only views, `v_okr_activation`, `v_okr_retention` and `v_okr_freshness`, and gives `srca_app` `SELECT` on them if the role exists. Nothing in any table changes. One transaction; running it twice is harmless. **Never run `npm run db:init` on RDS.**
+
+Steps 2 and 3 load **demo data** and make a **draft** newsletter from it, for the hand-off demo. Skip them on a database with real field data you don't want mixed with demo rows. The demo rows are easy to find: staff emails end in `@demo.srca.invalid`, entry IDs start with `de300000-`, and every note starts with "Demo".
+
+1. In `srca-rds-shell`, get the repo (`git pull`), the `postgres` password from Secrets Manager and `global-bundle.pem` (never commit it). Then run the migration as `postgres`:
+   ```bash
+   export PGPASSWORD='<postgres password>'
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
+        -v ON_ERROR_STOP=1 -f db/migrations/007_okr_views.sql
+   ```
+   It prints `BEGIN`, three `CREATE VIEW`, `DO`, `COMMIT`. Check: `SELECT * FROM v_okr_activation;` returns one row.
+2. Load the demo data, as `postgres`, in one transaction (`-1`; the file has no BEGIN/COMMIT of its own so that tests can roll it back):
+   ```bash
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
+        -v ON_ERROR_STOP=1 -1 -f db/seed/demo_okr_and_newsletter.sql
+   unset PGPASSWORD
+   ```
+   It needs db/seed.sql's data (businesses 1-3, project `gizo-shelter-repair`, an active editor) and stops with a clear message if they're missing. It adds 12 demo field staff, their visits, October 2026 numbers for the three businesses (entered 16-29 November 2026), and sets **Gizo Coconut Oil to public** (SRCA to confirm). Safe to run again: the second run adds nothing.
+3. Make the draft newsletter through the normal pipeline, with the app's database settings (the same environment the app uses on Beanstalk, or `DATABASE_URL` pointing at RDS):
+   ```bash
+   node scripts/create-demo-newsletter.js
+   ```
+   It prints `Created draft newsletter id <n>: "Three SRCA businesses: November update"`. It uses the built-in template, so there's no AI call and no cost (`--real` uses the live AI instead). Run again, it says the issue already exists and exits 0. It does **not** publish: a staff member opens **Newsletter**, checks the draft and publishes it, which is also the hand-off test of "publish an update".
+4. Deploy, then open **Goals** in the staff menu. On the day the demo data is loaded, activation is about 60% (9 of 15) and retention about 64% (7 of 11), counting db/seed.sql's three field agents. The numbers drift as days pass, because they're "last 30 days" measures.
+
+## Apply migration 008 (corrected demo page copy) on RDS
+
+Run this after 005, 006 and 007. It updates only the three original published demo text values, and only if they still match the old seeded wording. Staff edits are preserved. In `srca-rds-shell`, get `db/migrations/008_public_content_copy.sql` and the `postgres` password from Secrets Manager, then run:
 
 ```bash
 export PGPASSWORD='<postgres password>'
 psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
-     -v ON_ERROR_STOP=1 -f db/migrations/007_public_content_copy.sql
+     -v ON_ERROR_STOP=1 -f db/migrations/008_public_content_copy.sql
 unset PGPASSWORD
 ```
 

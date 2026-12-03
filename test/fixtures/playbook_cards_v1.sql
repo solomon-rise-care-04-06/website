@@ -12,7 +12,7 @@
 -- approve a card, edit its Pijin title to remove the marker (Heidi's card
 -- editor, or SQL).
 --
--- Run after db/schema.sql (and db/seed.sql if you load the demo data).
+-- Run after db/srca-website-schema.sql (and db/seed.sql if you load the demo data).
 -- Safe to run twice: existing card codes and texts are left as they are, so
 -- it never overwrites a card staff have already edited.
 --   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/seed/playbook_cards.sql

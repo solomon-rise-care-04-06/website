@@ -25,80 +25,12 @@
       <p class="admin-intro">Your workspace for field updates, review, and team activity.</p>
     </section>
 
-    <section class="admin-section" aria-labelledby="attention-title">
-      <div class="admin-section-heading">
-        <div>
-          <p class="admin-eyebrow">At a glance</p>
-          <h2 id="attention-title">Needs attention</h2>
-        </div>
-      </div>
-
-      <% if (metrics) { %>
-      <div class="admin-metrics">
-        <article class="admin-card admin-metric">
-          <h3 class="admin-metric-label">Entries awaiting review</h3>
-          <p class="admin-metric-value"><%= metrics.pending_entries.toLocaleString('en-AU') %></p>
-          <a class="srca-link" href="/admin/review?status=pending">Open review queue</a>
-        </article>
-        <article class="admin-card admin-metric">
-          <h3 class="admin-metric-label">Open conflicts</h3>
-          <p class="admin-metric-value"><%= metrics.open_conflicts.toLocaleString('en-AU') %></p>
-          <a class="srca-link" href="/admin/conflicts">Open conflicts queue</a>
-        </article>
-        <article class="admin-card admin-metric">
-          <h3 class="admin-metric-label">Field team activity</h3>
-          <p class="admin-metric-value"><%= metrics.recently_synced_staff.toLocaleString('en-AU') %></p>
-          <p class="admin-metric-note">Active field staff who completed a sync in the past 7 days.</p>
-        </article>
-      </div>
-      <% } else if (user.localPreview) { %>
-      <p>Live totals are available when you sign in with a staff account.</p>
-      <% } else { %>
-      <p class="srca-notice srca-notice--error" role="status">Could not load dashboard totals. Try refreshing the page.</p>
-      <% } %>
-    </section>
-
-    <% if (!user.localPreview) { %>
-    <section class="admin-section" aria-labelledby="work-title">
-      <div class="admin-section-heading">
-        <div>
-          <p class="admin-eyebrow">Workspace</p>
-          <h2 id="work-title">Your admin tools</h2>
-        </div>
-      </div>
-
-      <div class="admin-tools">
-        <article class="admin-card admin-tool-card">
-          <h3>Review field entries</h3>
-          <p>Check submitted updates, consent details, and alerts before approving them for public reporting.</p>
-          <a class="srca-button srca-button--secondary" href="/admin/review">Field review</a>
-        </article>
-        <% if (canManageStaff) { %>
-        <article class="admin-card admin-tool-card">
-          <h3>Staff and access</h3>
-          <p>Manage staff accounts, permissions, and MFA.</p>
-          <a class="srca-button srca-button--secondary" href="/admin/staff">Staff</a>
-        </article>
-        <% } %>
-        <article class="admin-card admin-tool-card">
-          <h3>Public website content</h3>
-          <% if (canEditContent) { %>
-          <p>Edit page text, save drafts, and review earlier versions. Editors and admins can publish approved changes.</p>
-          <% } else { %>
-          <p>Read published page text and review earlier versions.</p>
-          <% } %>
-          <a class="srca-button srca-button--secondary" href="/admin/content">Open content editor</a>
-        </article>
-        <% if (canReadAudit) { %>
-        <article class="admin-card admin-tool-card">
-          <h3>Staff account activity</h3>
-          <p>See recent changes to staff roles, account status, and MFA.</p>
-          <a class="srca-button srca-button--secondary" href="/admin/audit">Audit log</a>
-        </article>
-        <% } %>
-      </div>
-    </section>
-    <% } %>
+    <%# Michael, Dec 2026 (listed for Heidi in the PR): the metric cards and tool cards
+        repeated the navigation, so the Overview is now the Goals strip and
+        one "Needs action today" list. Both are partials so this file stays
+        small; their logic is in lib/okr.js and lib/dashboard.js. %>
+    <%- include('overview-goals') %>
+    <%- include('overview-actions') %>
   </main>
 
 </div>

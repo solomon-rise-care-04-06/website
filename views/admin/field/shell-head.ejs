@@ -8,8 +8,12 @@
     Below 640px the nav is a "Menu" button (the <details> below). %>
 <%- include('../../partials/head', {
   title: `${title} · SRCA staff`,
+  // #68's admin frame (admin-chrome.css via adminChrome) with #67's sheets:
+  // admin-nav.css, the grouped staff navigation (every admin page), and
+  // extraStylesheets, a page's own sheet, e.g. /css/admin-goals.css on
+  // /admin/okrs, so this list doesn't grow for one page.
   adminChrome: true,
-  stylesheets: ['/css/tokens.css', '/css/components.css', '/css/fonts.css', '/css/admin.css', '/css/admin-field.css'],
+  stylesheets: ['/css/tokens.css', '/css/components.css', '/css/fonts.css', '/css/admin.css', '/css/admin-field.css', '/css/admin-nav.css', ...(locals.extraStylesheets || [])],
 }) %>
 <div class="admin-shell srca-typography">
   <header class="admin-header">
