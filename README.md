@@ -91,6 +91,7 @@ Docs:
 - [Staff guide: reviewing field entries](docs/admin-guide-field.md) (for SRCA staff)
 - [Runbook](docs/runbook.md): sync stuck, photo uploads, Coach, keys, lost phones, RDS scripts
 - [Threat model, AI disclosure, known issues and quality checks](docs/field-app-handoff.md)
+- [AI triage accuracy](docs/ai-accuracy.md): how often the AI's inquiry suggestions were right on 34 test inquiries, every miss, and what staff should watch for
 - [Design plan](docs/field-app-plan.md): how sync, photos and the Coach work, and why
 
 ### Run it locally
