@@ -20,7 +20,7 @@ test('tapping a tab with unsaved changes asks before anything is lost', async ({
   await page.getByLabel('Choose a 4-number PIN').fill('2580');
   await page.getByLabel('Type the PIN again').fill('2580');
   await page.getByRole('button', { name: 'Set PIN' }).click();
-  await expect(page.locator('#sync-banner-text')).toHaveText('All synced ✓');
+  await expect(page.locator('#sync-banner-text')).toHaveText('All synced');
 
   const tab = (name) => page.locator(`#tabs a[data-tab=${name}]`);
   const dialog = page.getByRole('dialog', { name: 'Leave without saving?' });
@@ -67,7 +67,7 @@ test('tapping a tab with unsaved changes asks before anything is lost', async ({
   await page.getByLabel('Project or business').selectOption({ label: 'Test School Literacy' });
   await page.getByLabel('Note', { exact: true }).fill('Saved this time');
   await page.getByRole('button', { name: 'Save on this phone' }).click();
-  await expect(page.getByRole('heading', { name: '✓ Saved on this phone' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Saved on this phone' })).toBeVisible();
   await tab('home').click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('heading', { name: /Hello, Test/ })).toBeVisible();

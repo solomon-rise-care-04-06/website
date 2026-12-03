@@ -30,6 +30,24 @@ import * as screens from './screens.js';
 
 const state = { user: null, unlocked: false, sync: { syncing: false, lastError: null } };
 const tabs = document.getElementById('tabs');
+const brand = document.getElementById('field-brand');
+if (brand) {
+  const name = brand.querySelector('span');
+  const mobileName = name.textContent;
+  const desktopHeader = matchMedia('(min-width: 56rem)');
+  const updateBrand = () => {
+    name.textContent = desktopHeader.matches ? 'SR&C' : mobileName;
+    if (desktopHeader.matches) {
+      brand.setAttribute('href', '#/home');
+      brand.setAttribute('aria-label', 'SR&C Field App home');
+    } else {
+      brand.removeAttribute('href');
+      brand.removeAttribute('aria-label');
+    }
+  };
+  desktopHeader.addEventListener('change', updateBrand);
+  updateBrand();
+}
 
 // ---------------------------------------------------------------------------
 // Service worker + "Update ready" toast

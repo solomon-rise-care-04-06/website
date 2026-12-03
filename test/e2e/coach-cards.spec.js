@@ -53,7 +53,7 @@ test('offline: Find the right card -> card -> Record the commitment -> save the 
   await page.getByLabel('Choose a 4-number PIN').fill('1470');
   await page.getByLabel('Type the PIN again').fill('1470');
   await page.getByRole('button', { name: 'Set PIN' }).click();
-  await expect(page.locator('#sync-banner-text')).toHaveText('All synced ✓');
+  await expect(page.locator('#sync-banner-text')).toHaveText('All synced');
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
 
   // ---------- no signal from here ----------
@@ -106,12 +106,12 @@ test('offline: Find the right card -> card -> Record the commitment -> save the 
   // The agent can change it before saving.
   await page.locator('#f-note').fill(`${NOTE} Owner already has a notebook.`);
   await page.getByRole('button', { name: 'Save on this phone' }).click();
-  await expect(page.getByRole('heading', { name: '✓ Saved on this phone' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Saved on this phone' })).toBeVisible();
 
   // ---------- signal again: the visit reaches the server ----------
   await context.setOffline(false);
   await page.getByRole('link', { name: 'Done' }).click();
-  await expect(page.locator('#sync-banner-text')).toHaveText('All synced ✓', { timeout: 20_000 });
+  await expect(page.locator('#sync-banner-text')).toHaveText('All synced', { timeout: 20_000 });
   const { rows } = await db.query(
     `SELECT e.entry_type, b.name AS business, e.note FROM field_entry e JOIN business b ON b.business_id = e.business_id
       WHERE e.note LIKE 'Card PB-REC-01.%' AND e.recorded_by = (SELECT user_id FROM app_user WHERE email = 'agent@example.org')`);

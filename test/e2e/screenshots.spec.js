@@ -43,7 +43,7 @@ test('field screens at 360x740, and first-load size', async ({ page, context }) 
   await page.getByLabel('Choose a 4-number PIN').fill('2580');
   await page.getByLabel('Type the PIN again').fill('2580');
   await page.getByRole('button', { name: 'Set PIN' }).click();
-  await expect(page.locator('#sync-banner-text')).toHaveText('All synced ✓');
+  await expect(page.locator('#sync-banner-text')).toHaveText('All synced');
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: path.join(OUT, '1-home.png') });
 
@@ -74,9 +74,9 @@ test('field screens at 360x740, and first-load size', async ({ page, context }) 
   await page.getByLabel('Project or business').selectOption({ label: 'Test School Literacy' });
   await page.getByLabel('Note', { exact: true }).fill('Reading circle with year 3.');
   await page.getByRole('button', { name: 'Save on this phone' }).click();
-  await expect(page.getByRole('heading', { name: '✓ Saved on this phone' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Saved on this phone' })).toBeVisible();
   await page.locator('#tabs a[data-tab=home]').click();
-  await expect(page.locator('#sync-banner-text')).not.toHaveText('All synced ✓');
+  await expect(page.locator('#sync-banner-text')).not.toHaveText('All synced');
   await page.screenshot({ path: path.join(OUT, '4-sync-status.png') });
   await context.setOffline(false);
 });

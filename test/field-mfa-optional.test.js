@@ -19,6 +19,7 @@ const PASSWORD = 'Optional-MFA test password 789';
 const EMAILS = {
   fieldNoMfa: 'mfa-opt-field-plain@example.org',
   fieldMfa: 'mfa-opt-field-mfa@example.org',
+  fieldMfaLimit: 'mfa-opt-field-mfa-limit@example.org',
   fieldSkip: 'mfa-opt-field-skip@example.org',
   fieldLock: 'mfa-opt-field-lock@example.org',
   admin: 'mfa-opt-admin@example.org',
@@ -40,7 +41,8 @@ describeDb('MFA optional for field agents', () => {
     fieldSecret = auth.generateTotpSecret();
     const hash = await auth.hashPassword(PASSWORD);
     const rows = [
-      ['fieldNoMfa', 'field', false], ['fieldMfa', 'field', true], ['fieldSkip', 'field', false], ['fieldLock', 'field', false],
+      ['fieldNoMfa', 'field', false], ['fieldMfa', 'field', true], ['fieldMfaLimit', 'field', true],
+      ['fieldSkip', 'field', false], ['fieldLock', 'field', false],
       ['admin', 'admin', false], ['editor', 'editor', false], ['viewer', 'viewer', false],
     ];
     for (const [key, role, mfa] of rows) {
@@ -72,7 +74,7 @@ describeDb('MFA optional for field agents', () => {
     [String(userId), action])).rows[0].n;
 
   it('a field agent without an authenticator signs in to /field with the password alone', async () => {
-    const res = await fieldLogin(EMAILS.fieldNoMfa);
+    const res = await fieldLogin(EMAILS.fieldNoMfa, { prompt_for_code: true });
     expect(res.status).toBe(200);
     expect(res.body.user).toMatchObject({ role: 'field', mfa_enabled: false });
     // An empty code field is the same as no code.
@@ -82,15 +84,32 @@ describeDb('MFA optional for field agents', () => {
   it('a field agent WITH an authenticator still needs the code (no downgrade)', async () => {
     const none = await fieldLogin(EMAILS.fieldMfa);
     const wrong = await fieldLogin(EMAILS.fieldMfa, { code: '000000' === totpCode(fieldSecret) ? '111111' : '000000' });
-    const unknown = await fieldLogin('mfa-opt-nobody@example.org');
+    const unknown = await fieldLogin('mfa-opt-nobody@example.org', { prompt_for_code: true });
     expect(none.status).toBe(401);
     expect(wrong.status).toBe(401);
     // One message for every failure.
     expect(none.body.error).toBe(unknown.body.error);
     expect(wrong.body.error).toBe(unknown.body.error);
+    const badPassword = await fieldLogin(EMAILS.fieldMfa, { password: 'wrong password', prompt_for_code: true });
+    expect(badPassword.status).toBe(401);
+    expect(badPassword.body).toEqual(unknown.body);
+    const prompt = await fieldLogin(EMAILS.fieldMfa, { prompt_for_code: true });
+    expect(prompt.status).toBe(202);
+    expect(prompt.body).toEqual({ code_required: true });
+    expect((await query('SELECT session_id FROM field_session WHERE user_id = $1', [ids.fieldMfa])).rows).toHaveLength(0);
     const ok = await fieldLogin(EMAILS.fieldMfa, { code: totpCode(fieldSecret) });
     expect(ok.status).toBe(200);
     expect(ok.body.user.mfa_enabled).toBe(true);
+  });
+
+  it('a verified password prompt leaves the last code attempt available after nine failures', async () => {
+    for (let i = 0; i < auth.LOCKOUT_FAILURES - 1; i += 1) {
+      expect(await auth.verifyPasswordAndTotp(EMAILS.fieldMfaLimit, 'wrong password', '')).toBeNull();
+    }
+    const prompt = await fieldLogin(EMAILS.fieldMfaLimit, { prompt_for_code: true });
+    expect(prompt.status).toBe(202);
+    expect(await auth.isLockedOut(ids.fieldMfaLimit)).toBe(false);
+    expect((await fieldLogin(EMAILS.fieldMfaLimit, { code: totpCode(fieldSecret) })).status).toBe(200);
   });
 
   it('admin, editor and viewer can never sign in without a code', async () => {
@@ -138,7 +157,7 @@ describeDb('MFA optional for field agents', () => {
     const done = await agent.post('/admin/enroll-mfa/skip').type('form').send({ _csrf: csrf(page) }).expect(200);
     expect(done.text).toContain('You’re set up.');
     expect(done.text).toContain('href="/field"');
-    expect(done.text).toContain('Leave the authenticator code empty');
+    expect(done.text).toContain('sign in with the same email and password');
     expect(await audits(ids.fieldSkip, 'mfa_skip')).toBe(1);
     // The skip doesn't open the staff workspace or turn anything on.
     await agent.get('/admin').expect(302);

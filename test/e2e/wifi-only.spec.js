@@ -23,13 +23,13 @@ test('photos wait for Wi-Fi; entries still sync', async ({ page }) => {
   await page.getByLabel('Choose a 4-number PIN').fill('2468');
   await page.getByLabel('Type the PIN again').fill('2468');
   await page.getByRole('button', { name: 'Set PIN' }).click();
-  await expect(page.locator('#sync-banner-text')).toHaveText('All synced ✓');
+  await expect(page.locator('#sync-banner-text')).toHaveText('All synced');
 
   await page.getByRole('link', { name: 'Me', exact: true }).click();
   await page.getByLabel('Upload photos on Wi-Fi only').check();
   await page.getByRole('link', { name: 'Home', exact: true }).click();
 
-  await page.getByRole('link', { name: '＋ New entry' }).click();
+  await page.getByRole('link', { name: 'New entry' }).click();
   await page.getByLabel('Project or business').selectOption({ label: 'Test School Literacy' });
   await page.getByLabel('Note', { exact: true }).fill('Wi-Fi test');
   await page.locator('input[type=file][capture]').setInputFiles(path.join(__dirname, '..', 'fixtures', 'photo-portrait-exif.jpg'));
@@ -50,7 +50,7 @@ test('photos wait for Wi-Fi; entries still sync', async ({ page }) => {
   await page.getByLabel('Upload photos on Wi-Fi only').uncheck();
   await page.getByRole('link', { name: 'Home', exact: true }).click();
   await page.getByRole('button', { name: 'Sync now' }).click();
-  await expect(page.locator('#sync-banner-text')).toHaveText('All synced ✓');
+  await expect(page.locator('#sync-banner-text')).toHaveText('All synced');
   const after = (await db.query(
     `SELECT p.upload_status FROM photo p JOIN field_entry fe ON fe.entry_id = p.entry_id
        JOIN app_user u ON u.user_id = fe.recorded_by WHERE u.email = $1`, [EMAIL])).rows;
