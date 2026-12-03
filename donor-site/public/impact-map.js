@@ -1,6 +1,7 @@
 const overviewMaxZoom = 10;
 const locationZoom = 13;
 const shortDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'short', timeZone: 'UTC' });
+const normalizeSearch = value => value.normalize('NFD').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, '').trim();
 const section = document.querySelector('[data-impact-map]');
 
 if (section) {
@@ -8,6 +9,10 @@ if (section) {
   const filter = section.querySelector('.impact-map-filter');
   const filterButtons = [...filter.querySelectorAll('[data-map-filter]')];
   const locationList = section.querySelector('#impact-location-list');
+  const search = section.querySelector('[data-map-search]');
+  const query = search.querySelector('input');
+  const count = search.querySelector('[data-location-count]');
+  const searchText = new Map(locations.map(item => [item, normalizeSearch(item.dataset.mapSearchText)]));
   const empty = section.querySelector('[data-location-empty]');
   const loadButton = section.querySelector('[data-map-load]');
   const status = section.querySelector('[data-map-status]');
@@ -22,6 +27,7 @@ if (section) {
   let mapLoading;
   let selectedLocation;
   let requestedLocation;
+  let activeCategory = 'all';
 
   function selectLocation(item) {
     if (selectedLocation === item) return;
@@ -75,24 +81,31 @@ if (section) {
     }
   }
 
-  function filterLocations(category) {
+  function filterLocations() {
+    const terms = normalizeSearch(query.value).split(/\s+/).filter(Boolean);
     for (const button of filterButtons) {
-      button.setAttribute('aria-pressed', String(button.dataset.mapFilter === category));
+      button.setAttribute('aria-pressed', String(button.dataset.mapFilter === activeCategory));
     }
     let pinNumber = 0;
+    let visibleCount = 0;
     for (const item of locations) {
-      item.hidden = category !== 'all' && item.dataset.category !== category;
-      if (item.hidden || !item.dataset.mapPin) continue;
+      const categoryMatches = activeCategory === 'all' || item.dataset.category === activeCategory;
+      item.hidden = !categoryMatches || !terms.every(term => searchText.get(item).includes(term));
+      if (item.hidden) continue;
+      visibleCount += 1;
+      if (!item.dataset.mapPin) continue;
       const number = String(++pinNumber);
       item.dataset.mapPin = number;
       item.querySelector('.impact-map-number').textContent = `${number}.`;
     }
     if (requestedLocation?.hidden) requestedLocation = undefined;
-    const selectionHidden = selectedLocation?.hidden;
-    empty.hidden = locations.some(item => !item.hidden);
+    if (selectedLocation?.hidden) selectLocation(undefined);
+    empty.textContent = terms.length ? 'No locations match your search.' : 'No locations in this category yet.';
+    empty.hidden = visibleCount > 0;
+    count.textContent = visibleCount === 0 ? empty.textContent : `${visibleCount} ${visibleCount === 1 ? 'location' : 'locations'} found.`;
     locationList.scrollTop = 0;
     updateMap();
-    if (selectionHidden) clearSelection();
+    if (map && !selectedLocation) showOverview();
   }
 
   function addMapViewControl(leaflet, satellite, streetMap) {
@@ -265,9 +278,20 @@ if (section) {
   }
 
   for (const button of filterButtons) {
-    button.addEventListener('click', () => filterLocations(button.dataset.mapFilter));
+    button.addEventListener('click', () => {
+      activeCategory = button.dataset.mapFilter;
+      filterLocations();
+    });
   }
   filter.hidden = false;
+  search.hidden = false;
+  query.addEventListener('input', filterLocations);
+  query.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+      locationList.querySelector('li:not([hidden]) [data-map-result]')?.click();
+    }
+  });
+  if (query.value) filterLocations();
 
   for (const item of locations) {
     const result = item.querySelector('[data-map-result]');
