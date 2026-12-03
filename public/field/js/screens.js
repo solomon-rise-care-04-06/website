@@ -217,6 +217,7 @@ export async function homeScreen({ user, onSyncNow, syncState }) {
 
   render(
     h('h1', {}, `Hello, ${user.full_name.split(' ')[0]}`),
+    h('p', {}, "An entry is one record from your work: a visit, people served, a business's monthly numbers, or a story, with photos if you take them."),
     bannerEl,
     h('a', { class: 'srca-button big', href: '#/new' }, '＋ New entry'),
     h('h2', {}, 'Recent entries'),
