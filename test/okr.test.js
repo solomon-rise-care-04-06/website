@@ -1,7 +1,7 @@
-// OKRs: the v_okr_* views (db/migrations/006_okr_views.sql, db/schema.sql),
+// OKRs: the v_okr_* views (db/migrations/007_okr_views.sql, db/schema.sql),
 // lib/okr.js and the Goals page (/admin/okrs).
 //  - the windows written into the views match OKR_TARGETS (so changing one
-//    without the other fails here), and schema.sql has the same views as 006;
+//    without the other fails here), and schema.sql has the same views as 007;
 //  - each view gives the expected pct on fixed data, and NULL (not an
 //    error, not 0) when its base is empty;
 //  - the bar partial says "Not enough data yet" for an empty base.
@@ -17,7 +17,7 @@ import staffSession from './helpers/staff-session.js';
 
 const { OKR_TARGETS, describeKr } = okr;
 const ROOT = path.join(__dirname, '..');
-const migration = fs.readFileSync(path.join(ROOT, 'db/migrations/006_okr_views.sql'), 'utf8');
+const migration = fs.readFileSync(path.join(ROOT, 'db/migrations/007_okr_views.sql'), 'utf8');
 const schema = fs.readFileSync(path.join(ROOT, 'db/schema.sql'), 'utf8');
 
 // The text of one CREATE VIEW statement, up to its closing semicolon.
@@ -46,13 +46,13 @@ describe('OKR windows and definitions', () => {
     }
   });
 
-  it('db/schema.sql has exactly the same views as migration 006', () => {
+  it('db/schema.sql has exactly the same views as migration 007', () => {
     for (const name of ['v_okr_activation', 'v_okr_retention', 'v_okr_freshness']) {
       expect(viewSql(schema, name)).toBe(viewSql(migration, name));
     }
   });
 
-  it('migration 006 grants SELECT on each view to srca_app, like 004/005', () => {
+  it('migration 007 grants SELECT on each view to srca_app, like 004/005', () => {
     for (const name of ['v_okr_activation', 'v_okr_retention', 'v_okr_freshness']) {
       expect(migration).toContain(`GRANT SELECT ON TABLE ${name} TO srca_app;`);
     }

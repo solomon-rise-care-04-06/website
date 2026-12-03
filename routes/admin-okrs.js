@@ -1,6 +1,6 @@
 // /admin/okrs: the Goals page. Owner: Michael.
 // The numbers and their definitions are in lib/okr.js and the v_okr_* views
-// (db/migrations/006_okr_views.sql); this file checks access and renders.
+// (db/migrations/007_okr_views.sql); this file checks access and renders.
 //
 // Access: dashboard:view, which all three staff roles have. The page is
 // read-only (no forms, no POST routes), so a viewer can see it too.

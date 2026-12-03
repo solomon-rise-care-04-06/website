@@ -993,7 +993,7 @@ LEFT JOIN LATERAL (
 WHERE b.is_public;
 
 -- OKR views (/admin/okrs and the Goals strip on the staff Overview, read by
--- lib/okr.js). The same text as db/migrations/006_okr_views.sql, which adds
+-- lib/okr.js). The same text as db/migrations/007_okr_views.sql, which adds
 -- them to databases made before it; test/okr.test.js checks the two copies
 -- match and that the '7 days' / '30 days' windows match OKR_TARGETS.
 -- Each returns numerator, denominator, pct (NULL when the base is empty,

@@ -1,4 +1,4 @@
--- 006: the three OKR views behind /admin/okrs and the Goals strip on the
+-- 007: the three OKR views behind /admin/okrs and the Goals strip on the
 -- staff Overview (lib/okr.js). Owner: Michael. Spec: "OKR and Database Spec
 -- (draft)".
 --
@@ -24,7 +24,8 @@
 -- it on the phone), because that is when the work happened, not when the
 -- phone found signal to sync.
 --
--- Needs 004 and 005 to have run first (the runbook says so); it only reads
+-- Numbered 007 because Frankie's schema migration is 006. Needs 004, 005 and
+-- 006 to have run first (the runbook says so); it only reads
 -- tables that exist since the first schema, so it is safe on any database
 -- with those. CREATE OR REPLACE makes a second run harmless.
 BEGIN;

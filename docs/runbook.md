@@ -463,11 +463,11 @@ One transaction: a failure changes nothing. Running it twice is harmless. **Neve
 3. Check: `\di *_one_*` lists six indexes.
 4. Deploy, then open **Site content** in the staff menu.
 
-## Apply migration 006 (Goals page), the demo data and the placeholder newsletter on RDS
+## Apply migration 007 (Goals page), the demo data and the placeholder newsletter on RDS
 
 Run this **before** deploying the version with **Goals** in the staff menu: the Goals page and the Overview's Goals strip read the new views. (If they're missing, the Overview just hides its Goals strip; the Goals page shows "Could not load".)
 
-**004 and 005 must already have run** (sections above). 006 only adds three read-only views, `v_okr_activation`, `v_okr_retention` and `v_okr_freshness`, and gives `srca_app` `SELECT` on them if the role exists. Nothing in any table changes. One transaction; running it twice is harmless. **Never run `npm run db:init` on RDS.**
+**004, 005 and 006 (Frankie's schema migration) must already have run.** 007 only adds three read-only views, `v_okr_activation`, `v_okr_retention` and `v_okr_freshness`, and gives `srca_app` `SELECT` on them if the role exists. Nothing in any table changes. One transaction; running it twice is harmless. **Never run `npm run db:init` on RDS.**
 
 Steps 2 and 3 load **demo data** and make a **draft** newsletter from it, for the hand-off demo. Skip them on a database with real field data you don't want mixed with demo rows. The demo rows are easy to find: staff emails end in `@demo.srca.invalid`, entry IDs start with `de300000-`, and every note starts with "Demo".
 
@@ -475,7 +475,7 @@ Steps 2 and 3 load **demo data** and make a **draft** newsletter from it, for th
    ```bash
    export PGPASSWORD='<postgres password>'
    psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
-        -v ON_ERROR_STOP=1 -f db/migrations/006_okr_views.sql
+        -v ON_ERROR_STOP=1 -f db/migrations/007_okr_views.sql
    ```
    It prints `BEGIN`, three `CREATE VIEW`, `DO`, `COMMIT`. Check: `SELECT * FROM v_okr_activation;` returns one row.
 2. Load the demo data, as `postgres`, in one transaction (`-1`; the file has no BEGIN/COMMIT of its own so that tests can roll it back):

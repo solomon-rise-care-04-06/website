@@ -2,7 +2,7 @@
 -- SRCA's three businesses. Owner: Michael. DEMO DATA, NOT REAL RESULTS.
 --
 -- Run AFTER db/seed.sql (it needs businesses 1-3, project
--- 'gizo-shelter-repair' and an active editor), and after migrations 004-006.
+-- 'gizo-shelter-repair' and an active editor), and after migrations 004-007.
 -- On RDS: as postgres, see docs/runbook.md. Then run
 -- scripts/create-demo-newsletter.js, which makes the newsletter draft
 -- through the normal pipeline (lib/newsletter.js createDraft). This file
