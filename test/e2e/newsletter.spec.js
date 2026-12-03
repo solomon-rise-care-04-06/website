@@ -144,9 +144,7 @@ test('choose a cover, edit a draft, add a source, publish to /news, then hide it
   const visitor = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const pub = await visitor.newPage();
   pub.on('console', (msg) => { if (msg.type() === 'error') problems.push(`public console: ${msg.text()}`); });
-  await pub.goto('/our-work/job-creation');
-  await pub.getByRole('link', { name: 'Read the business pilot update' }).click();
-  await expect(pub).toHaveURL(/\/news#business-pilots$/);
+  await pub.goto('/news#business-pilots');
   const pilots = pub.getByRole('article', { name: 'Business pilots in planning' });
   await expect(pilots).toContainText('As of November 2026');
   await expect(pilots).toHaveCSS('border-block-start-width', '0px');

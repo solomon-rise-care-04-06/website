@@ -1,9 +1,8 @@
 // Site content through its real forms, as an editor: change a business
-// profile's "what it does" line as a draft (the public Job Creation page
+// profile's "what it does" line as a draft (the public Businesses & Projects page
 // still shows the old text), publish it (the public page shows the new text),
 // then restore the old version as a draft (the public page is unchanged until
-// it's published again). The public check reads Ash's existing page; nothing
-// in donor-site/ is changed. Each step is checked in the database too.
+// it's published again). Each step is checked in the database too.
 const { Client } = require('pg');
 const { test, expect } = require('@playwright/test');
 const { createStaffSession } = require('../helpers/staff-session');
@@ -21,7 +20,7 @@ test.beforeAll(async () => {
   db = new Client({ connectionString: process.env.DATABASE_URL_TEST });
   await db.connect();
   made.editor = (await db.query(`SELECT user_id FROM app_user WHERE email = 'editor@example.org'`)).rows[0].user_id;
-  // An operating, public business, so it's on /our-work/job-creation.
+  // A public business available in the directory, even without coordinates.
   made.business = (await db.query(`
     INSERT INTO business (project_id, pillar_id, name, slug, what_it_does, status, is_public)
     SELECT project_id, pillar_id, $1, $2, $3, 'operating', true FROM project LIMIT 1 RETURNING business_id`,
@@ -38,8 +37,11 @@ test('an editor drafts, publishes and restores a business profile, and the publi
   await context.addCookies([{ name: staff.name, value: encodeURIComponent(staff.value), domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax' }]);
   const publicCard = async () => {
     const pub = await context.newPage();
-    await pub.goto('/our-work/job-creation');
-    const card = pub.locator('article.business-profile', { has: pub.getByRole('heading', { name: NAME }) });
+    await pub.goto('/our-work/impact-map');
+    await pub.getByRole('searchbox', { name: 'Find a business or project' }).fill(NAME);
+    await pub.getByRole('button', { name: NAME, exact: true }).click();
+    const card = pub.locator('article.business-profile', { has: pub.getByRole('heading', { name: NAME, exact: true }) });
+    await expect(card).toBeVisible();
     const text = await card.locator('p').first().textContent();
     await pub.close();
     return text.trim();

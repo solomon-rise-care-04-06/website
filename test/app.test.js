@@ -40,7 +40,10 @@ describe('smoke', () => {
     const partnership = await request(app).get('/contact?type=business').expect(200);
     expect(partnership.text).toContain('value="business" selected');
     const jobs = await request(app).get('/our-work/job-creation').expect(200);
-    expect(jobs.text).toContain('href="/our-work/impact-map#impact-map-search">Find a business or project</a>');
+    expect(jobs.text).toContain('href="/our-work/impact-map#impact-map-search">Explore Businesses &amp; Projects</a>');
+    expect(jobs.text).toContain('about 9,000 young people');
+    expect(jobs.text).not.toMatch(/Read the World Bank update|Meet the businesses|Read the business pilot update|class="srca-card business-profile"/);
+    await request(app).get('/our-work/businesses').expect(302).expect('Location', '/our-work/impact-map#impact-map-search');
     await request(app).get('/donor-assets/css/tokens.css').expect(200).expect('Content-Type', /text\/css/);
     await request(app).get('/assets/leaflet/leaflet.js').expect(200).expect('Content-Type', /javascript/);
   });
