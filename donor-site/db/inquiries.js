@@ -76,8 +76,8 @@ export async function saveInquiry(values) {
     const { rows: [contact] } = await client.query(`
       INSERT INTO public.contact AS existing
         (email, first_name, last_name, phone, role_title, country_code, state_region, contact_type,
-         consent_to_contact, consent_at, newsletter_opt_in)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true, now(), $9)
+         consent_to_contact, consent_at, newsletter_opt_in, newsletter_source)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true, now(), $9, CASE WHEN $9 THEN 'inquiry' END)
       ON CONFLICT (email) DO UPDATE SET
         first_name = coalesce(existing.first_name, EXCLUDED.first_name),
         last_name = coalesce(existing.last_name, EXCLUDED.last_name),
@@ -90,6 +90,8 @@ export async function saveInquiry(values) {
         consent_at = now(),
         newsletter_opt_in = CASE WHEN existing.unsubscribed_at IS NULL
           THEN existing.newsletter_opt_in OR EXCLUDED.newsletter_opt_in ELSE existing.newsletter_opt_in END,
+        newsletter_source = COALESCE(existing.newsletter_source,
+          CASE WHEN existing.unsubscribed_at IS NULL THEN EXCLUDED.newsletter_source END),
         updated_at = now()
       RETURNING contact_id, org_id
     `, [values.email, values.first_name, values.last_name || null, values.phone || null,
@@ -143,24 +145,39 @@ export async function saveInquiry(values) {
   }
 }
 
-// Sends one plain-text email through SES. Returns the SES message id, or
-// undefined if it could not be sent (the caller marks the log row failed).
-// Also used by the staff CRM (lib/crm-mail.js) for owner notifications and
-// replies, so every inquiry email leaves through this one sender.
-export async function sendEmail({ to, replyTo, subject, body, label }) {
+// Sends one email through SES. Returns the SES message id, or undefined if
+// it could not be sent (the caller marks the log row failed). Also used by
+// the staff CRM (lib/crm-mail.js) and the newsletter (lib/newsletter.js
+// sendIssue), so every email leaves through this one sender.
+//
+// Optional, for the newsletter (existing callers don't pass them):
+//   html     an HTML version alongside the plain-text body
+//   headers  extra headers, e.g. List-Unsubscribe: { 'List-Unsubscribe': '<https://...>' }
+//   from     NEWSLETTER_FROM_EMAIL. Any other value is ignored and
+//            INQUIRY_FROM_EMAIL is used, because the Beanstalk role's IAM
+//            policy only allows those addresses as senders.
+export async function sendEmail({ to, replyTo, subject, body, label, html, headers, from }) {
   try {
     if (previewEmail) return `preview-${randomUUID()}`;
     if (!ses) {
       console.error('Inquiry emails need INQUIRY_FROM_EMAIL and AWS_REGION.');
       return undefined;
     }
+    const sender = from && from === process.env.NEWSLETTER_FROM_EMAIL ? from : INQUIRY_FROM_EMAIL;
+    const extraHeaders = Object.entries(headers || {})
+      .map(([Name, Value]) => ({ Name, Value: oneLine(Value) }))
+      .filter((h) => h.Value);
     const response = await ses.send(new SendEmailCommand({
-      FromEmailAddress: INQUIRY_FROM_EMAIL,
+      FromEmailAddress: sender,
       Destination: { ToAddresses: [to] },
       ReplyToAddresses: replyTo ? [replyTo] : undefined,
       Content: { Simple: {
-        Subject: { Data: subject, Charset: 'UTF-8' },
-        Body: { Text: { Data: body, Charset: 'UTF-8' } },
+        Subject: { Data: oneLine(subject), Charset: 'UTF-8' },
+        Body: {
+          Text: { Data: body, Charset: 'UTF-8' },
+          ...(html ? { Html: { Data: html, Charset: 'UTF-8' } } : {}),
+        },
+        ...(extraHeaders.length ? { Headers: extraHeaders } : {}),
       } },
     }), { abortSignal: AbortSignal.timeout(5000) });
     return response.MessageId;

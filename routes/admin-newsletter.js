@@ -15,6 +15,7 @@ const { hasPermission, ROLE_LABELS } = require('../middleware/permissions');
 const { csrfToken, requireCsrf } = require('../middleware/csrf');
 const { requireSameOrigin } = require('../lib/same-origin');
 const newsletter = require('../lib/newsletter');
+const subscribers = require('../lib/subscribers');
 
 const router = express.Router();
 const READ_ROLES = ['admin', 'editor', 'viewer'];
@@ -112,6 +113,67 @@ router.post('/newsletters', ...guardPost, wrap(async (req, res) => {
 }));
 
 // ---------------------------------------------------------------------------
+// Subscribers (Frankie). Defined before /newsletters/:id so "subscribers"
+// is never read as an issue id.
+//   * GET: admin, editor, viewer (viewer reads, no buttons).
+//   * Add / unsubscribe: admin and editor, guarded like every POST here.
+//   * CSV export: admin only. Every add, unsubscribe and export is audited.
+// ---------------------------------------------------------------------------
+const canExport = requireLogin('admin');
+
+async function renderSubscribers(req, res, { status = 200, error = null, values = null } = {}) {
+  const search = String(req.query.q || '').slice(0, 100);
+  const { rows, counts } = await subscribers.listForAdmin({ search });
+  res.status(status).render('admin/newsletter-subscribers', {
+    title: 'Newsletter subscribers', subscribers: rows, counts, search, error,
+    values: values || { email: '', first_name: '' }, flash: takeFlash(req),
+    canExport: Boolean(req.session.user && req.session.user.role === 'admin'),
+  });
+}
+
+router.get('/newsletters/subscribers', canRead, wrap((req, res) => renderSubscribers(req, res)));
+
+router.get('/newsletters/subscribers.csv', canExport, wrap(async (req, res) => {
+  const { rows } = await subscribers.listForAdmin();
+  const csv = subscribers.toCsv(rows);
+  await subscribers.audit({
+    userId: req.session.user.id, action: 'subscriber_export', recordId: null,
+    details: { rows: rows.filter((r) => !r.unsubscribed_at).length }, ip: req.ip,
+  });
+  res.set('Content-Disposition', `attachment; filename="srca-newsletter-subscribers-${new Date().toISOString().slice(0, 10)}.csv"`);
+  res.type('text/csv').send(csv);
+}));
+
+router.post('/newsletters/subscribers', ...guardPost, wrap(async (req, res) => {
+  const values = { email: String(req.body.email || ''), first_name: String(req.body.first_name || '') };
+  if (req.body.asked !== 'yes') {
+    return renderSubscribers(req, res, { status: 422, values, error: 'Tick the box to confirm this person asked to receive updates.' });
+  }
+  const out = await subscribers.subscribe({ email: values.email, firstName: values.first_name, source: 'staff' });
+  if (out.result === 'invalid') return renderSubscribers(req, res, { status: 422, values, error: out.error });
+  if (out.result === 'unsubscribed') {
+    return renderSubscribers(req, res, {
+      status: 409, values,
+      error: 'This person unsubscribed, so staff can’t add them back. They can sign up again themselves on the News page.',
+    });
+  }
+  await subscribers.audit({ userId: req.session.user.id, action: 'subscriber_add', recordId: out.contactId, details: { source: 'staff' }, ip: req.ip });
+  req.session.newsletterFlash = { type: 'success', text: 'Subscriber added. They’ll get the next issue that’s approved.' };
+  res.redirect(303, '/admin/newsletters/subscribers');
+}));
+
+router.post('/newsletters/subscribers/:contactId/unsubscribe', ...guardPost, wrap(async (req, res) => {
+  const id = Number(req.params.contactId);
+  if (!Number.isInteger(id) || id <= 0 || id >= 2 ** 31) return notFound(res);
+  const out = await subscribers.unsubscribeById(id);
+  if (out) await subscribers.audit({ userId: req.session.user.id, action: 'subscriber_unsub', recordId: id, details: { by: 'staff' }, ip: req.ip });
+  req.session.newsletterFlash = out
+    ? { type: 'success', text: `${out.email} is unsubscribed. They won’t get any more issues.` }
+    : { type: 'info', text: 'That person wasn’t subscribed. Nothing was changed.' };
+  res.redirect(303, '/admin/newsletters/subscribers');
+}));
+
+// ---------------------------------------------------------------------------
 // One issue: edit (drafts), preview, figures with their source entries
 // ---------------------------------------------------------------------------
 async function renderDetail(req, res, id, { status = 200, error = null, values = null } = {}) {
@@ -176,10 +238,40 @@ router.post('/newsletters/:id/publish', ...guardPost, wrap(async (req, res) => {
   const out = await newsletter.approveAndPublish({ id, userId: req.session.user.id, ip: req.ip });
   if (out.result === 'not_found') return notFound(res);
   if (out.result === 'incomplete') return renderDetail(req, res, id, { status: 422, error: out.error });
-  req.session.newsletterFlash = out.result === 'ok'
-    ? { type: 'success', text: `Approved and published. It’s on the public site at /news/${out.slug}.` }
-    : { type: 'info', text: 'This issue was already approved. Nothing was changed.' };
+  if (out.result === 'ok') {
+    // The approval is committed; emails go out in the background (sendIssue).
+    if (out.recipients) newsletter.sendInBackground(id);
+    const people = `${out.recipients} subscriber${out.recipients === 1 ? '' : 's'}`;
+    const emailing = !out.recipients
+      ? ' No one is subscribed yet, so no emails went out.'
+      : newsletter.sendEnabled()
+        ? ` Emailing ${people}.`
+        : ` Email to ${people} is queued but not sent: sending is switched off on this server.`;
+    req.session.newsletterFlash = { type: 'success', text: `Published at /news/${out.slug}.${emailing}` };
+  } else {
+    req.session.newsletterFlash = { type: 'info', text: 'This issue was already approved. Nothing was changed.' };
+  }
   res.redirect(303, `/admin/newsletters/${id}`);
+}));
+
+// "Retry failed": failed emails go back in the queue and sending restarts.
+router.post('/newsletters/:id/retry-failed', ...guardPost, wrap(async (req, res) => {
+  const id = idParam(req);
+  if (!id) return notFound(res);
+  if (!newsletter.sendEnabled()) {
+    req.session.newsletterFlash = { type: 'info', text: 'Email sending is switched off on this server, so nothing was sent.' };
+    return res.redirect(303, `/admin/newsletters/${id}#email-title`);
+  }
+  const out = await newsletter.retryFailed({ id, userId: req.session.user.id, ip: req.ip });
+  if (out.result === 'not_found') return notFound(res);
+  const queued = out.result === 'ok' ? out.retried + out.waiting : 0;
+  if (queued) newsletter.sendInBackground(id);
+  req.session.newsletterFlash = out.result === 'not_on_web'
+    ? { type: 'info', text: 'This issue isn’t on /news, so its emails can’t be retried.' }
+    : queued
+      ? { type: 'success', text: `Sending ${queued} email${queued === 1 ? '' : 's'}. Refresh this page to see progress.` }
+      : { type: 'info', text: 'No failed or waiting emails to send.' };
+  res.redirect(303, `/admin/newsletters/${id}#email-title`);
 }));
 
 router.post('/newsletters/:id/hide', ...guardPost, wrap(async (req, res) => {

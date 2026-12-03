@@ -29,9 +29,33 @@
       <dd><% if (onWeb) { %><a class="srca-link" href="/news/<%= n.slug %>">/news/<%= n.slug %></a><% } else { %>/news/<%= n.slug %> (hidden)<% } %></dd>
       <% } %>
       <% if (n.web_hidden_at) { %><dt>Hidden</dt><dd><%= fmtTime(n.web_hidden_at) %><% if (n.hidden_by_name) { %> by <%= n.hidden_by_name %><% } %>: <%= n.web_hidden_reason %></dd><% } %>
-      <dt>Email</dt><dd>Not sent. Email sending turns on after SES production access.</dd>
+      <dt>Email</dt>
+      <dd><% if (isDraft) { %>Goes to every subscriber when this issue is approved and published.<% } else if (!email.total) { %>No subscribers when it was approved, so no emails went out.<% } else { %><a class="srca-link" href="#email-title"><%= email.sent %> of <%= email.total %> sent</a><% } %></dd>
     </dl>
   </section>
+
+  <% if (!isDraft && email.total) { %>
+  <section class="admin-section" aria-labelledby="email-title">
+    <div class="admin-section-heading"><h2 id="email-title">Email to subscribers</h2></div>
+    <div class="admin-card">
+      <dl class="review-facts">
+        <dt>Sent</dt><dd><%= email.sent %></dd>
+        <dt>Waiting to send</dt><dd><%= email.pending %><% if (email.pending && email.enabled) { %> (about one a second; refresh to see progress)<% } %></dd>
+        <dt>Failed</dt><dd><%= email.failed %></dd>
+        <% if (email.skipped) { %><dt>Skipped</dt><dd><%= email.skipped %> (unsubscribed before their email went out)</dd><% } %>
+      </dl>
+      <% if (!email.enabled) { %><p class="srca-small"><strong>Email sending is switched off on this server.</strong> These emails are queued and will go out only after the technical contact switches sending on and someone chooses <strong>Resume sending</strong>.</p><% } %>
+      <p class="srca-small">Each person gets this issue once, at most. A sent email can’t be recalled: hiding the issue stops any emails still waiting, but not ones already sent.</p>
+      <% if (canWrite && email.enabled && (email.failed || email.pending) && onWeb) { %>
+      <form method="post" action="/admin/newsletters/<%= n.newsletter_id %>/retry-failed">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button class="srca-button srca-button--secondary" type="submit"><%= email.failed ? `Retry failed (${email.failed})` : 'Resume sending' %></button>
+        <p class="srca-small">Sends the failed emails again, and any still waiting (for example after the site restarted mid-send). Nobody gets the issue twice.</p>
+      </form>
+      <% } %>
+    </div>
+  </section>
+  <% } %>
 
   <% if (canWrite && isDraft) { %>
   <section class="admin-section" aria-labelledby="cover-title">
@@ -137,7 +161,7 @@
           <li><%= item.label %> <strong>· <%= item.met ? 'Ready' : 'Needed' %></strong></li>
           <% } %>
         </ul>
-        <p>The issue appears at /news/<%= `${n.period_start}-to-${n.period_end}` %>. After approval, the text can’t be edited.</p>
+        <p>The issue appears at /news/<%= `${n.period_start}-to-${n.period_end}` %> and is emailed to every <a class="srca-link" href="/admin/newsletters/subscribers">newsletter subscriber</a> in the same fixed format. After approval, the text can’t be edited and the emails can’t be recalled.</p>
         <button class="srca-button" type="submit" <%= canPublish ? '' : 'disabled' %>>Approve and publish to /news</button>
       </form>
       <div class="admin-card">

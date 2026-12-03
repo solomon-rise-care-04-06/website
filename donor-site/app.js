@@ -19,6 +19,9 @@ export const router = express.Router();
 const requireCjs = createRequire(import.meta.url);
 let newsletterModule;
 const newsletter = () => (newsletterModule ??= requireCjs('../lib/newsletter.js'));
+// Newsletter email subscribers (Frankie's lib/subscribers.js, CommonJS).
+let subscribersModule;
+const subscribers = () => (subscribersModule ??= requireCjs('../lib/subscribers.js'));
 const fundingMode = process.env.ACCOUNTABILITY_ALLOCATIONS;
 const donationCheckout = readDonationCheckout(process.env.DONATION_CHECKOUT_URL);
 const publicDirectory = fileURLToPath(new URL('./public/', import.meta.url));
@@ -92,6 +95,42 @@ const SITE_NAME = 'Solomon Rise &amp; Care Association';
 const HOME_TITLE = `${SITE_NAME} | Solomon Islands non-profit`;
 const pageTitle = title => (title === 'Home' ? HOME_TITLE : `${escapeHtml(title)} | ${SITE_NAME}`);
 
+// The signup box on /news. The same thank-you shows whether the email was
+// new or already on the list, so nobody can use it to check who's signed up.
+function renderSignup({ subscribed = false, error = null, email = '', firstName = '' } = {}) {
+  const status = subscribed
+    ? '<p class="srca-notice" role="status">Thanks! You’re signed up. The next update will arrive by email.</p>'
+    : error ? `<p class="srca-notice srca-notice--error" role="alert">${escapeHtml(error)}</p>` : '';
+  return `<section class="content-section news-signup" id="newsletter-signup" aria-labelledby="newsletter-signup-title">
+  <h2 class="srca-h3 srca-heading--sage-large" id="newsletter-signup-title">Get updates by email</h2>
+  <p>About twice a month: what SR&amp;C’s field teams reported, with figures from approved field entries. Unsubscribe any time with one click.</p>
+  ${status}
+  <form method="post" action="/news/subscribe" class="srca-form news-signup-form">
+    <div class="srca-field">
+      <label class="srca-label" for="signupEmail">Email</label>
+      <input class="srca-control" type="email" id="signupEmail" name="email" autocomplete="email" maxlength="254" required value="${escapeHtml(email)}">
+    </div>
+    <div class="srca-field">
+      <label class="srca-label" for="signupName">First name (optional)</label>
+      <input class="srca-control" id="signupName" name="first_name" autocomplete="given-name" maxlength="60" value="${escapeHtml(firstName)}">
+    </div>
+    <div hidden><label for="signupWebsite">Leave this blank</label><input id="signupWebsite" name="website" tabindex="-1" autocomplete="off"></div>
+    <label><input type="checkbox" name="consent" value="yes" required> I agree to receive Solomon Rise and Care updates by email. See our <a href="/accountability#data-privacy">privacy notice</a>.</label>
+    <button type="submit" class="srca-button">Sign up</button>
+  </form>
+</section>`;
+}
+
+// A plain page in the site layout (unsubscribe pages).
+async function sendLayoutPage(request, response, title, content) {
+  const layout = await readFile(layoutFile, 'utf8');
+  response.send(layout
+    .replace('{{pageClass}}', () => '')
+    .replace('{{title}}', () => pageTitle(title))
+    .replace('{{staffLogin}}', () => request.app.locals.showDonorStaffLogin ? '<a href="/admin/login">Staff login</a>' : '')
+    .replace('{{content}}', () => content));
+}
+
 function publicPage(title, file, { impact, map = false, inquiry = false, accountability = false, news = false, giving = false } = {}) {
   const contentFile = new URL(file, pagesDirectory);
 
@@ -148,7 +187,12 @@ function publicPage(title, file, { impact, map = false, inquiry = false, account
         console.error('Newsletter list query failed:', error.code || error.name);
         issues = '<p>Newsletter issues are temporarily unavailable.</p>';
       }
-      body = body.replace('{{newsIssues}}', () => issues);
+      body = body
+        .replace('{{newsIssues}}', () => issues)
+        .replace('{{newsletterSignup}}', () => renderSignup({
+          ...response.locals.signup,
+          subscribed: request.method === 'GET' && request.query.subscribed === '1',
+        }));
     }
     if (giving) {
       body = body
@@ -188,7 +232,93 @@ router.get('/', (_req, res) => res.sendFile(join(publicDirectory, 'index.html'))
 router.get('/home', publicPage('Home', 'home.html', { impact: 'headline' }));
 router.get('/about', publicPage('About', 'about.html'));
 router.get('/give', publicPage('Donate', 'give.html', { giving: true }));
-router.get('/news', publicPage('News', 'news.html', { news: true }));
+const newsPage = publicPage('News', 'news.html', { news: true });
+router.get('/news', newsPage);
+
+// Newsletter signup (the box on /news and the footer form). Same protections
+// as the inquiry form: rate limit, no cross-site posts, a honeypot field, and
+// a required consent tick. Always the same thank-you, new or not.
+const signupLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 10,
+  handler: (_request, response) => response.status(429).send('Please wait an hour before trying to sign up again.'),
+});
+router.post('/news/subscribe', signupLimiter, express.urlencoded({ extended: false, limit: '4kb', parameterLimit: 10 }),
+  async (request, response) => {
+    if (request.get('Sec-Fetch-Site') === 'cross-site') {
+      return response.status(403).send('Open the News page directly to sign up.');
+    }
+    const thanks = () => response.redirect(303, '/news?subscribed=1#newsletter-signup');
+    if (request.body?.website) return thanks();
+    const email = String(request.body?.email || '').slice(0, 254);
+    const firstName = String(request.body?.first_name || '').slice(0, 60);
+    const retry = (status, error) => {
+      response.locals.signup = { error, email, firstName };
+      return newsPage(request, response.status(status));
+    };
+    if (request.body?.consent !== 'yes') return retry(422, 'Tick the box to agree to receive updates by email.');
+    let out;
+    try {
+      out = await subscribers().subscribe({ email, firstName, source: 'signup' });
+    } catch (error) {
+      console.error('Newsletter signup failed:', error.code || error.name);
+      return retry(503, 'Sign-up is temporarily unavailable. Please try again later.');
+    }
+    if (out.result === 'invalid') return retry(422, out.error);
+    return thanks();
+  });
+
+// Unsubscribe, from the link in every newsletter email. GET only shows a
+// confirm button (mail scanners that follow links mustn't unsubscribe
+// anyone); POST does it. Email apps' one-click unsubscribe (RFC 8058,
+// the List-Unsubscribe-Post header) POSTs here too, so no form token is
+// needed: the unguessable token in the link is the permission.
+const unsubscribeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  handler: (_request, response) => response.status(429).send('Please wait a few minutes and try again.'),
+});
+const unsubscribeHead = '<header class="news-intro"><h1 class="srca-h2 srca-heading--hunter">Newsletter email</h1></header>';
+const invalidLink = `${unsubscribeHead}<section class="content-section"><p>This unsubscribe link isn’t valid. If you keep getting emails you didn’t ask for, write to <a href="mailto:staff@solomonrisecare.com">staff@solomonrisecare.com</a>.</p></section>`;
+router.get('/news/unsubscribe/:token', unsubscribeLimiter, async (request, response) => {
+  response.set('Cache-Control', 'no-store');
+  let contact;
+  try {
+    contact = await subscribers().findByToken(request.params.token);
+  } catch (error) {
+    console.error('Unsubscribe lookup failed:', error.code || error.name);
+    return response.status(503).send('Unsubscribing is temporarily unavailable. Please try again later.');
+  }
+  if (!contact) return sendLayoutPage(request, response.status(404), 'Unsubscribe', invalidLink);
+  if (contact.unsubscribed_at) {
+    return sendLayoutPage(request, response, 'Unsubscribe', `${unsubscribeHead}<section class="content-section"><p>${escapeHtml(contact.email)} is already unsubscribed. You won’t get any more newsletter emails.</p></section>`);
+  }
+  return sendLayoutPage(request, response, 'Unsubscribe', `${unsubscribeHead}
+<section class="content-section">
+  <p>Stop sending Solomon Rise and Care newsletter emails to <strong>${escapeHtml(contact.email)}</strong>?</p>
+  <form method="post" action="/news/unsubscribe/${escapeHtml(request.params.token)}">
+    <button type="submit" class="srca-button">Unsubscribe</button>
+  </form>
+  <p>You can still read every update on our <a href="/news">News page</a>.</p>
+</section>`);
+});
+router.post('/news/unsubscribe/:token', unsubscribeLimiter, express.urlencoded({ extended: false, limit: '1kb', parameterLimit: 5 }),
+  async (request, response) => {
+    response.set('Cache-Control', 'no-store');
+    let out;
+    try {
+      out = await subscribers().unsubscribe(request.params.token);
+    } catch (error) {
+      console.error('Unsubscribe failed:', error.code || error.name);
+      return response.status(503).send('Unsubscribing is temporarily unavailable. Please try again later.');
+    }
+    if (!out) return sendLayoutPage(request, response.status(404), 'Unsubscribe', invalidLink);
+    return sendLayoutPage(request, response, 'Unsubscribed', `${unsubscribeHead}
+<section class="content-section">
+  <p role="status">Done. ${escapeHtml(out.email)} won’t get any more newsletter emails.</p>
+  <p>Changed your mind? You can sign up again on our <a href="/news#newsletter-signup">News page</a>.</p>
+</section>`);
+  });
 // One newsletter issue (Michael's lib/newsletter.js). Only approved,
 // published, not-hidden issues (v_public_newsletters); anything else is a
 // 404. Stories and photos are filled only while their consent still allows
