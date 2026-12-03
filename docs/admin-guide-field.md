@@ -1,4 +1,4 @@
-# Staff guide: field entries
+# Staff guide: field entries and contact inquiries
 
 For SRCA staff who check what field agents send in from their phones. You need a staff account with the **Editor** or **Admin** role to make changes. **Viewers** can read everything here but see no buttons.
 
@@ -158,6 +158,41 @@ On a published issue, write a short **Reason** (required, only staff see it) and
 **Deleting a draft**
 
 **Delete draft** (drafts only) asks you to confirm on the next page. The entries it used aren't touched, and you can make a new draft for the same period afterwards. One period can have only one issue.
+
+## 9. Contact inquiries (the supporter CRM)
+
+Everyone who writes to SRCA through the website's contact form lands on **Contact inquiries** in the menu (`/admin/inquiries`). One person is one contact, matched by email address: if they write again, the new message is added to the same contact, and their page shows both.
+
+**Who can do what**
+
+- **Viewers** can read the list and every record, but see no buttons.
+- **Editors** and **Admins** can change status and owner, mark an inquiry responded, add notes, and add contacts.
+- Only **Admins** can export a CSV.
+
+**The list**
+
+Newest first, 50 to a page. Each row shows the name, organization, type, pillars, status, owner, when it arrived, and how long it has been waiting.
+
+- **Needs a reply** (red badge): no one has marked it responded and it has waited **more than 5 business days** (Monday to Friday, Honiara dates; public holidays aren't skipped). The line at the top says how many there are; **Show them** lists only those.
+- **Filters:** search by name or email, then Type, Status, Pillar, Owner (or **No owner**), and **Needs a reply**. Choose **Apply filters**. **Clear filters** goes back to everything.
+- **Spam** is hidden. Tick **Show spam** to see it; spam rows have a yellow **Spam** badge.
+
+**An inquiry's page**
+
+On a computer it has two columns; on a phone they stack.
+
+- **Left:** the message, the inquiry details (type, giving range, university and program, pillars, kinds of support, region, the page they wrote from, newsletter opt-in, and their consent to be contacted), and the **Timeline**: everything for that email address, newest first. That's every inquiry they sent, each status change and who made it, notes, and emails the system sent them (such as the receipt email).
+- **Right:**
+  - **Status and owner.** Status is one of New, Contacted, In conversation, Partner/Donor or Closed; Owner is the staff member looking after them. Change either or both, then choose **Save** once. Status and owner belong to the person, so they're the same on all their inquiries.
+  - **Response.** After you've replied to them (by email or phone), choose **Mark responded**. That clears the Needs a reply badge for this inquiry.
+  - **Notes.** Write a note and choose **Add note**. Notes show newest first with who wrote them and when. They're for staff only and can't be edited or deleted, so keep them factual.
+  - **Organization.** If they wrote on behalf of an organization, you see the other contacts there. **Add a contact at this organization** (name, email, optional role) adds someone you've met. People added this way haven't given consent to be emailed, so don't add them to mailings.
+
+Every status change, owner change, note, responded mark, added contact and export is recorded in the **Audit log** with your name.
+
+**Exporting (Admins)**
+
+**Export CSV** downloads exactly the list you're looking at, with its filters (all pages, up to 5,000 rows). Spam is left out unless **Show spam** is ticked. The export is recorded in the audit log with the filters and the number of rows. Any cell that a spreadsheet could run as a formula (starting with `=`, `+`, `-` or `@`) is saved with a leading `'`, so it shows as plain text. The file holds personal details: keep it on SRCA's drive only, and delete it when you're done.
 
 ---
 
