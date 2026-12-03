@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { loadDbSecret } = require('../lib/aws-db-secret');
 
-const sqlFiles = ['schema.sql', 'seed.sql', 'seed/playbook_cards.sql', 'admin_auth_migration.sql'];
+const sqlFiles = ['srca-website-schema.sql', 'seed.sql', 'seed/playbook_cards.sql', 'admin_auth_migration.sql'];
 let pool = null;
 
 async function main() {

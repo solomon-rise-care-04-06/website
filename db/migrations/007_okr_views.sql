@@ -16,7 +16,7 @@
 -- lib/okr.js (activationWindowDays, retentionWindowDays). Ash (PO) owns those
 -- numbers. test/okr.test.js fails if the two drift apart, so change both
 -- together (SRCA may move the 30-day window to 45 days if sites are visited
--- monthly). The same views are in db/schema.sql for fresh databases.
+-- monthly). The same views are in db/srca-website-schema.sql for fresh databases.
 --
 -- "Approved" everywhere means field_entry.review_status = 'approved': an
 -- entry only counts once a staff member has checked it, the same bar the

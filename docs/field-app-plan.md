@@ -2,7 +2,7 @@
 
 Owner: Michael · Written Tue Dec 1 2026 · Everything due Thu Dec 3, 11:59 PM
 
-Put this file in the repo at `docs/field-app-plan.md`. The database is one file, `db/schema.sql`. It matches the "3rd Normal Form w IDs" tab of `INTEX_Database_Normalization_4-06.xlsx` and the Lucid ERD; it holds all 55 tables, reference data, the public views (`v_public_results`, `v_map_points`, `v_public_photos`, `v_business_progress`) and the contact-status trigger. Sample data is in `db/seed.sql`. Decisions are numbered (#1–#17) to match `claude/Field app decisions` in the project.
+Put this file in the repo at `docs/field-app-plan.md`. The database is one file, `db/srca-website-schema.sql`. It matches the "3rd Normal Form w IDs" tab of `INTEX_Database_Normalization_4-06.xlsx` and the Lucid ERD; it holds all 55 tables, reference data, the public views (`v_public_results`, `v_map_points`, `v_public_photos`, `v_business_progress`) and the contact-status trigger. Sample data is in `db/seed.sql`. Decisions are numbered (#1–#17) to match `claude/Field app decisions` in the project.
 
 ---
 
@@ -16,8 +16,8 @@ Put this file in the repo at `docs/field-app-plan.md`. The database is one file,
 
 **Teammates build (don't touch their code):**
 - **Heidi (`/admin`):** login/MFA, roles, CRM, dashboard, the email helper (SES), and the AI features that run after an entry is approved: entry summaries, supporter email drafts, the weekly digest and the newsletter. Also a field-staff page for signing out lost phones, and a playbook card editor.
-- **Frankie (`db/`, `infra/`):** reviews `db/schema.sql`, writes `db/seed.sql` (sample data), deploys the database to RDS; S3 bucket, IAM permissions, the Anthropic API key in Secrets Manager, env vars.
-- **Everyone (`/`):** the public pages. They read the `v_public_results`, `v_map_points` and `v_public_photos` views (in `schema.sql`, section 5) and serve photos through `/media`.
+- **Frankie (`db/`, `infra/`):** reviews `db/srca-website-schema.sql`, writes `db/seed.sql` (sample data), deploys the database to RDS; S3 bucket, IAM permissions, the Anthropic API key in Secrets Manager, env vars.
+- **Everyone (`/`):** the public pages. They read the `v_public_results`, `v_map_points` and `v_public_photos` views (in `srca-website-schema.sql`, section 5) and serve photos through `/media`.
 
 **How the two halves connect (the contracts):**
 
@@ -379,7 +379,7 @@ Run tests with **`npx vitest run`**, never plain `vitest` (watch mode never exit
 
 | Phase | When | Done when |
 |---|---|---|
-| **0. Setup** | Tue late morning | Test DB built from `db/schema.sql` + a small test seed; storage and AI drivers with local/fake modes; `ai_call_log` writes; fixtures; `npx vitest run` passes with the DB tests running |
+| **0. Setup** | Tue late morning | Test DB built from `db/srca-website-schema.sql` + a small test seed; storage and AI drivers with local/fake modes; `ai_call_log` writes; fixtures; `npx vitest run` passes with the DB tests running |
 | **1. Record offline** | Tue afternoon | Sign in + PIN; bootstrap data cached; all 4 entry types with photos, consent and GPS fallback save to IndexedDB; works in airplane mode |
 | **2. Sync** | Tue night | `/field/api/sync`, photo upload and confirm, sync engine with all triggers, `sync_log`, entry alerts. **The Playwright acceptance test passes** (step 7 can check the DB until Phase 3). |
 | **3. Review queue** | Wed morning | `/admin/review` approve/reject/edit with the `ai_job` contract; agents see status changes on the phone; acceptance step 7 passes |

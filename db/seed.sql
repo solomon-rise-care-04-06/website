@@ -1,5 +1,5 @@
 -- db/seed.sql: sample rows from INTEX_Database_Normalization_4-06.xlsx ("3rd Normal Form w IDs" tab).
--- Run after schema.sql. Reference lists (pillar, province, support_type, rubric_criterion, alert_rule) come from schema.sql.
+-- Run after srca-website-schema.sql. Reference lists (pillar, province, support_type, rubric_criterion, alert_rule) come from it.
 BEGIN;
 
 INSERT INTO organization (org_id, name, org_type, website, country_code, is_public_partner, created_at, updated_at) VALUES

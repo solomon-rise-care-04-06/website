@@ -1,5 +1,5 @@
 -- =====================================================================
--- db/schema.sql: SRCA database (Solomon Rise & Care Association)
+-- db/srca-website-schema.sql: SRCA database (Solomon Rise & Care Association)
 --
 -- Generated from the "3rd Normal Form w IDs" tab of
 -- INTEX_Database_Normalization_4-06.xlsx (55 tables, 3NF) and matches the

@@ -49,7 +49,7 @@
       </div>
       <button class="srca-button" type="submit">Save draft</button>
     </form>
-    <% if (item.draft) { %>
+    <% if (item.draft && canPublishContent) { %>
     <form method="post" action="<%= base %>/publish" class="admin-card">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <p>Publishing replaces the live text straight away. The current live text is kept in the history below.</p>

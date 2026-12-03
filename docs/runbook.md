@@ -111,7 +111,7 @@ Restore tested on: ____ by ____ (restored to ____, row counts matched: ____)
 
 ## Prepare the staff session table
 
-Fresh databases get `public.session` from `db/schema.sql`. Before deploying to an
+Fresh databases get `public.session` from `db/srca-website-schema.sql`. Before deploying to an
 existing database or a restored backup, connect to `srca` as the database owner
 and run the SQL below. Apply the grant on fresh databases too, if `srca_app` has
 been created as a separate login. The app reads and writes sessions without
@@ -283,7 +283,7 @@ Staff with `playbook:edit` (Admin, Editor) do this on **Playbook Pijin text** (`
 Admins do this themselves on `/admin/staff` (since #26); steps for staff are in `docs/admin-guide-field.md` §7. In short:
 
 1. **Create:** `/admin/staff` → Create staff account → Role **Field agent**, temporary password (12+ characters).
-2. **First sign-in at `/admin/login`** uses the email and temporary password. On **Set up an authenticator (recommended)**, scan the QR code and enter the code from the app. **QR code not working?** reveals the manual setup key. Field agents can choose **Skip for now**, which records `mfa_skip`. Either path ends at **You’re set up.** An agent who skipped signs in to `/field` with their password alone. An agent who enrolled also needs the code. A field account locked after 10 failed sign-ins in 15 minutes unlocks after the window (`field_lockout` in `audit_log`). Field agents are sent back to sign-in if they try to open an admin page.
+2. **First sign-in at `/admin/login`** uses the email and temporary password. On **Set up an authenticator (recommended)**, scan the QR code and enter the code from the app. **QR code not working?** reveals the manual setup key. Field agents can choose **Skip for now**, which records `mfa_skip`. Either path opens the restricted **Site content** page. They can read history and save or restore drafts, but can't publish or open other staff pages. An agent who skipped signs in to `/field` with their password alone. An agent who enrolled also needs the code. A field account locked after 10 failed sign-ins in 15 minutes unlocks after the window (`field_lockout` in `audit_log`).
 3. **Sign in at `/field`:** same email and password, and the **next** code. `mfa_last_used_step` blocks reusing the enrolment code, so `/field/api/login` answers 401 for it.
 
 Audit rows: `mfa_enroll` at setup, `mfa_verify` on each later staff-site sign-in by a field agent.
@@ -347,7 +347,7 @@ There's no undo script. The v1 text of every card is in `test/fixtures/playbook_
 
 **Do this BEFORE deploying the code that has the newsletter** (PR "Newsletter / donor update -> public /news"). That code reads columns and a view that only this migration creates; deployed first, `/admin/newsletters` and `/news` return errors until the migration runs. The migration only adds things, so the code already running keeps working after it.
 
-`db/migrations/001_newsletter_news_page.sql` adds seven columns to `newsletter` (`slug`, `summary`, `recipient_count`, `web_published_at`, `web_hidden_at`, `web_hidden_by`, `web_hidden_reason`), four constraints, and the `v_public_newsletters` view. It's one transaction: if anything fails, nothing changes. **Run it once.** A second run stops at the first `ADD COLUMN` ("already exists") and changes nothing. `npm run db:init` never runs it (fresh databases get the same from `db/schema.sql`), and **never run `npm run db:init` on RDS**.
+`db/migrations/001_newsletter_news_page.sql` adds seven columns to `newsletter` (`slug`, `summary`, `recipient_count`, `web_published_at`, `web_hidden_at`, `web_hidden_by`, `web_hidden_reason`), four constraints, and the `v_public_newsletters` view. It's one transaction: if anything fails, nothing changes. **Run it once.** A second run stops at the first `ADD COLUMN` ("already exists") and changes nothing. `npm run db:init` never runs it (fresh databases get the same from `db/srca-website-schema.sql`), and **never run `npm run db:init` on RDS**.
 
 1. In `srca-rds-shell` (as above), get the file: `git pull` in the repo clone, or copy `db/migrations/001_newsletter_news_page.sql` there.
 2. Get the `postgres` password from Secrets Manager and `global-bundle.pem` (never commit it).
@@ -534,6 +534,19 @@ Steps 2 and 3 load **demo data** and make a **draft** newsletter from it, for th
 ## Apply migration 008 (inquiry approvals and Open projects) on RDS
 
 Run `db/migrations/008_inquiry_work.sql` as the database owner to enable approval and creation from contact inquiries. Use `psql` with `ON_ERROR_STOP=1` through the same RDS shell as migration 006. The directory and existing CRM screens work before the migration, with the new approval controls hidden. The migration creates the inquiry approval and conversion table and grants the app role permission to insert projects and businesses. It runs in one transaction and can be rerun. Existing inquiries stay unapproved.
+
+## Apply migration 009 (corrected demo page copy) on RDS
+
+Run this after migrations 005 through 008. It updates only the three original published demo text values, and only if they still match the old seeded wording. Staff edits are preserved. In `srca-rds-shell`, get `db/migrations/009_public_content_copy.sql` and the `postgres` password from Secrets Manager, then run:
+
+```bash
+export PGPASSWORD='<postgres password>'
+psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
+     -v ON_ERROR_STOP=1 -f db/migrations/009_public_content_copy.sql
+unset PGPASSWORD
+```
+
+It is safe to run more than once. It prints `BEGIN`, three `UPDATE` statements, and `COMMIT`.
 
 ## MFA_ENCRYPTION_KEY
 

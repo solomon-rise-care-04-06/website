@@ -1,6 +1,6 @@
 // Rebuilds the test database before each `npx vitest run` (plan §8).
 //
-// Order: db/schema.sql (the whole database, incl. reference data and views)
+// Order: db/srca-website-schema.sql (the whole database, incl. reference data and views)
 // -> db/admin_auth_migration.sql, TWICE (Heidi's login needs its columns and
 // rate-limit table; RDS gets it the same way, and the runbook promises it's
 // safe to run twice, so the second run checks that)
@@ -17,7 +17,7 @@ const { Client } = require('pg');
 
 const DB_DIR = path.join(__dirname, '..', '..', 'db');
 const FILES = [
-  path.join(DB_DIR, 'schema.sql'),
+  path.join(DB_DIR, 'srca-website-schema.sql'),
   path.join(DB_DIR, 'admin_auth_migration.sql'),
   path.join(DB_DIR, 'admin_auth_migration.sql'),
   path.join(__dirname, '..', 'fixtures', 'seed-test.sql'),
@@ -41,7 +41,7 @@ module.exports = async function setup() {
   const client = new Client({ connectionString: url, connectionTimeoutMillis: 5000 });
   await client.connect();
   try {
-    // schema.sql creates the citext extension inside public, so dropping the
+    // srca-website-schema.sql creates the citext extension inside public, so dropping the
     // schema also drops the extension and the next run recreates it cleanly.
     await client.query('DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;');
     for (const file of FILES) {

@@ -249,7 +249,7 @@ describeDb('university board', () => {
 // ---------------------------------------------------------------------------
 // Migration 004, in a transaction that is rolled back: take the database back
 // to how it was before (old statuses, no CHECKs, no new columns), run the
-// migration twice, and compare with schema.sql's shape.
+// migration twice, and compare with srca-website-schema.sql's shape.
 // ---------------------------------------------------------------------------
 describeDb('migration 004_university_board.sql', () => {
   const ROOT = path.resolve(__dirname, '..');
@@ -271,7 +271,7 @@ describeDb('migration 004_university_board.sql', () => {
     expect(fs.readFileSync(path.join(ROOT, 'scripts/init-db.js'), 'utf8')).not.toMatch(/migrations/);
   });
 
-  it('turns an old database into schema.sql’s shape, maps old statuses, and can run twice', async () => {
+  it('turns an old database into srca-website-schema.sql’s shape, maps old statuses, and can run twice', async () => {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');

@@ -3,8 +3,9 @@
 // checks access, reads forms, renders and redirects.
 //
 // Access (middleware/permissions.js):
-//   content:read  viewer, editor, admin   the list, each item, its history
-//   content:edit  editor, admin           save a draft, publish, restore
+//   content:read     viewer, field, editor, admin   the list, each item, its history
+//   content:edit     field, editor, admin           save a draft or restore
+//   content:publish  editor, admin                  publish a draft
 // requireLogin also sends anyone not signed in (or without MFA) to /admin/login.
 // Every POST: role, then same-origin, then Heidi's CSRF token.
 //
@@ -20,8 +21,9 @@ const versions = require('../lib/versions');
 const { saveSession } = require('../lib/session-save');
 
 const router = express.Router();
-const canRead = [requireLogin('admin', 'editor', 'viewer'), requirePermission('content:read')];
-const canEdit = [requireLogin('admin', 'editor'), requirePermission('content:edit')];
+const canRead = [requireLogin(), requirePermission('content:read')];
+const canEdit = [requireLogin(), requirePermission('content:edit')];
+const canPublish = [requireLogin(), requirePermission('content:publish')];
 const guardPost = [requireSameOrigin, requireCsrf];
 
 // URL segment -> lib/versions.js kind
@@ -39,6 +41,7 @@ function privatePage(req, res, next) {
     canManageStaff: !user.localPreview && hasPermission(user.role, 'staff:manage'),
     canReadAudit: !user.localPreview && hasPermission(user.role, 'audit:read'),
     canEditContent: hasPermission(user.role, 'content:edit'),
+    canPublishContent: hasPermission(user.role, 'content:publish'),
     csrfToken: csrfToken(req),
     account: { email: user.email, roleLabel: ROLE_LABELS[user.role] || user.role || 'Staff' },
     STATUS_LABELS, showWhen, paragraphs: versions.paragraphs,
@@ -103,7 +106,7 @@ for (const segment of Object.keys(SEGMENTS)) {
     } catch (error) { next(error); }
   });
 
-  router.post(`/${segment}/:itemId/publish`, ...canEdit, ...guardPost, privatePage, async (req, res, next) => {
+  router.post(`/${segment}/:itemId/publish`, ...canPublish, ...guardPost, privatePage, async (req, res, next) => {
     try {
       const id = Number(req.params.itemId);
       const out = await versions.publish({ kind, id, userId: req.session.user.id, ip: req.ip });

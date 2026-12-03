@@ -8,7 +8,7 @@
 -- text and an application wasn't linked to the inquiry it came in with.
 --
 -- For a database made BEFORE this change. A new database gets the same from
--- db/schema.sql, so `npm run db:init` never runs this file.
+-- db/srca-website-schema.sql, so `npm run db:init` never runs this file.
 --
 -- Run ONCE on RDS as postgres from srca-rds-shell, BEFORE deploying the code
 -- (docs/runbook.md). One transaction: if anything fails, nothing changes.

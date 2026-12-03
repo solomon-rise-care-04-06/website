@@ -7,7 +7,7 @@
 // approve, publish and hide; CSRF and same-origin; /news shows only
 // published, unhidden issues; withdrawing a consent drops that story or
 // photo from a published issue; HTML is sanitized; migration 001 adds
-// exactly what schema.sql has.
+// exactly what srca-website-schema.sql has.
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
@@ -552,7 +552,7 @@ describeDb('newsletter', () => {
     await query(`DELETE FROM newsletter WHERE period_start = '2025-02-05'`);
   });
 
-  it('migration 001 adds exactly what schema.sql has, and db:init does not run it', async () => {
+  it('migration 001 adds exactly what srca-website-schema.sql has, and db:init does not run it', async () => {
     const shape = async (client) => {
       const cols = (await client.query(
         `SELECT column_name, data_type, character_maximum_length, is_nullable FROM information_schema.columns

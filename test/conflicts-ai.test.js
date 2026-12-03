@@ -169,9 +169,9 @@ describe('parseSuggestion', () => {
 // ---------------------------------------------------------------------------
 describeDb('migration 002_ai_conflict_merge.sql', () => {
   const file = fs.readFileSync(path.join(ROOT, 'db/migrations/002_ai_conflict_merge.sql'), 'utf8');
-  const schema = fs.readFileSync(path.join(ROOT, 'db/schema.sql'), 'utf8');
+  const schema = fs.readFileSync(path.join(ROOT, 'db/srca-website-schema.sql'), 'utf8');
 
-  it('is one transaction and lists the same features as db/schema.sql', () => {
+  it('is one transaction and lists the same features as db/srca-website-schema.sql', () => {
     expect(file).toMatch(/^BEGIN;$/m);
     expect(file).toMatch(/^COMMIT;$/m);
     const list = (text) => text.match(/feature[^;]*?CHECK \(feature IN \(([^)]*)\)/s)[1].replace(/\s+/g, ' ').trim();

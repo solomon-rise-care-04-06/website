@@ -106,6 +106,10 @@ app.get('/healthz/db', dbHealthHandler(createDbHealth({ getPool: () => require('
 app.use('/admin', (req, res, next) => {
   const role = req.session?.user?.role;
   const { hasPermission } = require('./middleware/permissions');
+  res.locals.navDashboard = Boolean(role && hasPermission(role, 'dashboard:view'));
+  res.locals.navFieldReview = Boolean(role && hasPermission(role, 'field:read'));
+  res.locals.navConflicts = Boolean(role && hasPermission(role, 'conflicts:resolve'));
+  res.locals.navInquiries = Boolean(role && hasPermission(role, 'crm:read'));
   res.locals.navProjects = Boolean(role && hasPermission(role, 'projects:read'));
   res.locals.navContent = Boolean(role && hasPermission(role, 'content:read'));
   // The grouped navigation (views/admin/navigation.ejs) decides every link

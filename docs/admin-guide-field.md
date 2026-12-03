@@ -148,8 +148,8 @@ Only an **Admin** can do this. Each agent gets their own account; never share on
 3. **The agent signs in once at `/admin/login`, with signal.** They enter their email and temporary password and choose **Continue**. On **Set up an authenticator (recommended)**, they can set up the app or skip for now.
    - **Set it up:** scan the QR code in their authenticator app. If they cannot scan it, choose **QR code not working?** and use the manual setup key. Enter the 6-digit code from the app and choose **Confirm and sign in**.
    - **Skip for now:** they go straight on. They can set one up later by signing in at `/admin/login` again; the same page comes back each time until they do.
-4. They see **"You’re set up."** with a button **Open the field app**. That's all the staff site does for them: field agents can't open any admin page (trying sends them back to the sign-in page).
-5. **They sign in to the field app** (`/field`, or the button) with the **same email and password**.
+4. After setup or skipping, they land on **Site content**. Field agents can read version history, save drafts, and restore an older version as a draft. They can't publish or open the other staff pages.
+5. **They sign in to the field app** at `/field` with the **same email and password**.
    - With an authenticator: the app asks for the **next** code after it verifies their password. They wait for a new code if they just used one for setup. Codes change every 30 seconds. Once set up, the code is **always** needed unless an admin resets MFA.
    - Without one: the app proceeds directly to PIN setup.
    Then they choose a 4-number PIN for everyday use. Agents without an authenticator see a short note on the **Me** tab recommending one, with how to set it up. They can dismiss it; it doesn't appear anywhere else.
