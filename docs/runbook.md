@@ -218,6 +218,22 @@ Staff make, check, publish and hide issues on **Newsletter** (`/admin/newsletter
 - **A story or photo disappeared from a published issue.** Expected when someone's consent was withdrawn or the photo was removed: the page re-checks consent every time it's shown.
 - **Email sending** isn't built yet; it waits for SES production access (handoff, Known issues).
 
+## Apply migration 002 (AI conflict merge suggestion) on RDS
+
+Run this **before** deploying the version with **Suggest a merge**. Until it runs, every suggestion still works, but its `ai_call_log` row is refused by the old CHECK, so its cost isn't recorded (the app logs `[ai] could not write ai_call_log`). The migration adds `'conflict_merge'` to the CHECK on `ai_call_log.feature`. It runs in one transaction, so a failure changes nothing, and running it twice is harmless. **Never run `npm run db:init` on RDS**; it doesn't run migrations anyway.
+
+1. On the jump box, get `db/migrations/002_ai_conflict_merge.sql` (e.g. `git pull` in the repo there), the `srca_owner` password from Secrets Manager and `global-bundle.pem` (never commit it).
+2. Run, as `srca_owner`:
+   ```bash
+   export PGPASSWORD='<srca_owner password>'
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=srca_owner sslmode=verify-full sslrootcert=global-bundle.pem" \
+        -v ON_ERROR_STOP=1 -f db/migrations/002_ai_conflict_merge.sql
+   unset PGPASSWORD
+   ```
+   It prints `BEGIN`, `ALTER TABLE`, `ALTER TABLE`, `COMMIT`.
+3. Check: `SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'ai_call_log_feature_check';` includes `conflict_merge`.
+4. Deploy. After the first suggestion: `SELECT status, cost_usd FROM ai_call_log WHERE feature = 'conflict_merge' ORDER BY call_id DESC LIMIT 5;`
+
 ## MFA_ENCRYPTION_KEY
 
 Staff authenticator secrets are stored encrypted with `MFA_ENCRYPTION_KEY`.

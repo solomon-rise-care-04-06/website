@@ -1,28 +1,32 @@
 <%- include('field/shell-head') %>
 <%
+  // Everything shown here is worked out in lib/conflicts.js (describeConflict):
+  // this file only lays it out. The left copy is "A", the right copy "B".
   const c = conflict;
   const isPair = c.conflict_type === 'same_business_month';
   const isOpen = !c.resolved_at;
-  const RESOLUTIONS = { kept_server: 'kept the left copy', kept_incoming: 'kept the right copy', merged: 'merged the two copies' };
-  const leftTitle = isPair ? 'Entry A: already on the server' : `Server copy (version ${left.version})`;
-  const rightTitle = isPair ? 'Entry B: arrived later' : 'Phone copy';
-  // One readable string per value, the same in both columns.
-  const show = (key, v) => {
-    if (key === 'location') {
-      if (!v || v.location_source === 'project_default') return 'No GPS (the place’s own location)';
-      if (v.latitude == null) return '—';
-      return `${Number(v.latitude).toFixed(5)}, ${Number(v.longitude).toFixed(5)}` + (v.gps_accuracy_m != null ? ` (about ${fmtNum(v.gps_accuracy_m)} m)` : '');
-    }
-    if (v === null || v === undefined || v === '') return '—';
-    if (typeof v === 'number') return fmtNum(v);
-    return String(v);
-  };
-  const differing = rows.filter((r) => r.differs);
+  const editable = isOpen && canWrite;
+  const RESOLUTIONS = { kept_server: 'kept A', kept_incoming: 'kept B', merged: 'merged A and B' };
+  const letter = { left: 'A', right: 'B' };
+  const pre = locals.prefill || null;
+  const sugg = locals.suggestion || null;
+  // Which radio is checked: the pre-fill from "Use suggestion", else A.
+  const pickFor = (key) => (pre && pre.picks[key]) || 'left';
+  const keepFor = (pre && pre.keep) || 'left';
+  const ENTRY_STATUS = { pending: 'pending', approved: 'approved', rejected: 'sent back' };
 %>
+<%# One value: highlighted when it differs, "Show full text" for long text. %>
+<% const value = (r, side) => { const v = r.shown[side]; %>
+  <span class="<%= r.state === 'differs' ? 'conflict-value conflict-value--differs' : 'conflict-value' %><%= v.missing || v.empty ? ' conflict-value--quiet' : '' %>"><%= v.text %></span>
+  <% if (v.full) { %>
+  <details class="conflict-full"><summary>Show full text</summary><p><%= v.full %></p></details>
+  <% } %>
+  <% if (r.kept === side) { %> <span class="review-chip review-chip--kept">Kept</span><% } %>
+<% } %>
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
     <p class="admin-eyebrow">Sync conflict</p>
-    <h1 id="page-title" class="srca-heading--hunter"><%= meta.place %>: <%= isPair ? 'same business and month' : 'two versions of one entry' %></h1>
+    <h1 id="page-title" class="srca-heading--hunter"><%= title %></h1>
     <p class="admin-intro"><a class="srca-link" href="/admin/conflicts">Back to conflicts</a></p>
   </section>
 
@@ -33,40 +37,68 @@
   <% if (isOpen) { %>
   <p class="srca-notice">
     <% if (isPair) { %>
-    Until someone resolves this, both entries stay in the review queue as they are, and neither can be approved.
+    Until someone resolves this, both reports stay in the review queue as they are, and neither can be approved.
     <% } else { %>
-    Until someone resolves this, the server copy (left) stays in place and the phone copy is not saved. The entry can’t be approved yet.
+    Until someone resolves this, the server copy (A) stays in place and the phone copy (B) isn’t saved. The entry can’t be approved yet.
     <% } %>
   </p>
   <% } else { %>
   <p class="srca-notice">
-    Resolved <%= fmtTime(c.resolved_at) %> by <%= meta.resolved_by_name || 'unknown' %>: <%= RESOLUTIONS[c.resolution] %>.
-    The columns show both copies as they were when the conflict was found.
+    Resolved <%= fmtTime(c.resolved_at) %> by <%= meta.resolved_by_name || 'unknown' %>: <%= RESOLUTIONS[c.resolution] || c.resolution %>.
+    This page shows both copies as they were when the conflict was found.
   </p>
   <% } %>
 
-  <dl class="review-facts">
-    <dt>Found</dt><dd><%= fmtTime(c.detected_at) %></dd>
-    <dt>Left copy from</dt><dd><%= meta.left_agent %><% if (left.recorded_at) { %>, recorded <%= fmtTime(left.recorded_at) %><% } %></dd>
-    <dt>Right copy from</dt><dd><%= meta.right_agent %><% if (right.recorded_at) { %>, recorded <%= fmtTime(right.recorded_at) %><% } %></dd>
-    <% if (isPair) { %>
-    <dt>Entries</dt>
-    <dd>
-      A: <a class="srca-link" href="/admin/review/<%= c.other_entry_id %>"><%= left.review_status %>, version <%= left.version %></a> ·
-      B: <a class="srca-link" href="/admin/review/<%= c.entry_id %>"><%= right.review_status %>, version <%= right.version %></a>
-    </dd>
-    <% } else { %>
-    <dt>Entry</dt><dd><a class="srca-link" href="/admin/review/<%= c.entry_id %>">Open in the review queue</a></dd>
-    <% } %>
-  </dl>
+  <p class="conflict-summary"><%= summary %></p>
 
-  <% if (notes.length) { %>
-  <ul class="srca-list">
-    <% for (const n of notes) { %><li><%= n %></li><% } %>
-  </ul>
+  <% if (isOpen && hints.length) { %>
+  <section class="admin-section" aria-labelledby="hints-title">
+    <h2 id="hints-title" class="admin-section-heading">What the app noticed</h2>
+    <ul class="srca-list conflict-hints">
+      <% for (const h of hints) { %><li><%= h %></li><% } %>
+    </ul>
+  </section>
   <% } %>
 
-  <% const editable = isOpen && canWrite; %>
+  <% if (editable) { %>
+  <section class="admin-section admin-card conflict-suggestion" aria-labelledby="suggest-title">
+    <h2 id="suggest-title" class="admin-section-heading">Merge suggestion</h2>
+    <% if (sugg && sugg.status === 'ok') { %>
+      <p><strong>Suggestion only. You decide.</strong></p>
+      <p><%= sugg.summary %></p>
+      <% const picked = differing.filter((r) => sugg.picks[r.key]); %>
+      <% if (isPair && sugg.keep) { %>
+      <p>Suggested: keep report <%= letter[sugg.keep] %>.</p>
+      <% } %>
+      <% if (picked.length) { %>
+      <ul class="srca-list">
+        <% for (const r of picked) { %><li><%= r.label %>: keep <%= letter[sugg.picks[r.key]] %> (<%= r.shown[sugg.picks[r.key]].text %>)</li><% } %>
+      </ul>
+      <% } %>
+      <% if ((isPair && sugg.keep) || (!isPair && picked.length)) { %>
+      <form method="get" action="/admin/conflicts/<%= c.conflict_id %>">
+        <% if (isPair) { %><input type="hidden" name="use_keep" value="<%= letter[sugg.keep] %>"><% } else { %>
+        <% for (const r of picked) { %><input type="hidden" name="use_<%= r.key %>" value="<%= letter[sugg.picks[r.key]] %>"><% } %>
+        <% } %>
+        <button class="srca-button srca-button--secondary" type="submit">Use suggestion</button>
+        <p class="srca-help">This only fills in the choices below. Nothing changes until you press Resolve.</p>
+      </form>
+      <% } %>
+    <% } else if (sugg) { %>
+      <p role="status">No suggestion available. Choose manually.</p>
+    <% } else { %>
+      <p class="srca-help" id="suggest-help">Asks Anthropic’s Claude for a suggestion (up to 10 seconds). It gets the differing values and the notes above, never names, locations, photos or story text. The suggestion isn’t saved.</p>
+      <form method="post" action="/admin/conflicts/<%= c.conflict_id %>/suggest">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button class="srca-button srca-button--secondary" type="submit" aria-describedby="suggest-help">Suggest a merge</button>
+      </form>
+    <% } %>
+  </section>
+  <% } %>
+
+  <% if (pre) { %>
+  <p class="srca-notice" role="status">The choices below are filled in from the suggestion. Check them, then press Resolve. Nothing has been saved.</p>
+  <% } %>
   <% if (isOpen && !canWrite) { %>
   <p class="srca-notice">You have read-only access, so you can’t resolve conflicts.</p>
   <% } %>
@@ -76,54 +108,75 @@
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <input type="hidden" name="left_version" value="<%= left.version %>">
     <% if (isPair) { %><input type="hidden" name="right_version" value="<%= right.version %>"><% } %>
-
-    <% if (isPair) { %>
-    <fieldset class="admin-section admin-card">
-      <legend class="srca-label">Which entry stays in the review queue?</legend>
-      <p class="srca-help" id="keep-help">The other one is sent back to its agent with the note “<%= locals.loserNote || 'Replaced during conflict resolution.' %>”</p>
-      <div class="review-inline-check">
-        <input class="srca-radio" type="radio" id="keep-left" name="keep" value="left" checked aria-describedby="keep-help">
-        <label class="srca-label" for="keep-left">Entry A (left, already on the server)</label>
-      </div>
-      <div class="review-inline-check">
-        <input class="srca-radio" type="radio" id="keep-right" name="keep" value="right" aria-describedby="keep-help">
-        <label class="srca-label" for="keep-right">Entry B (right, arrived later)</label>
-      </div>
-    </fieldset>
-    <% } %>
   <% } %>
 
+  <% const SideTag = isPair && editable ? 'fieldset' : 'div'; %>
+  <<%= SideTag %> class="conflict-sides admin-section">
+    <% if (isPair && editable) { %><legend class="srca-label">Which report do you keep?</legend><% } %>
+    <% for (const side of ['left', 'right']) { const s = sides[side]; %>
+    <section class="admin-card conflict-side" aria-labelledby="side-<%= side %>">
+      <h2 id="side-<%= side %>" class="conflict-side-title">
+        <%= s.title %><span class="conflict-side-role">: <%= s.role %></span>
+        <% if (kept && (kept.side === side)) { %> <span class="review-chip review-chip--kept">Kept</span><% } %>
+        <% if (kept && !kept.side && c.resolution === 'merged') { %> <span class="review-chip review-chip--yellow">Merged</span><% } %>
+      </h2>
+      <dl class="review-facts">
+        <dt><%= isPair || side === 'left' ? 'Recorded by' : 'Sent by' %></dt><dd><%= s.agent %></dd>
+        <dt>Recorded</dt><dd><%= s.recordedAt ? fmtTime(s.recordedAt) : 'Not recorded in this copy' %></dd>
+        <dt>Synced</dt><dd><%= s.syncedAt ? fmtTime(s.syncedAt) : 'Not recorded' %></dd>
+        <% if (s.version != null) { %><dt>Version</dt><dd><%= s.version %></dd><% } %>
+        <% if (s.baseVersion != null) { %><dt>Edited from</dt><dd>version <%= s.baseVersion %></dd><% } %>
+        <dt>Entry</dt>
+        <dd><a class="srca-link" href="/admin/review/<%= s.entry.entryId %>">Open in the review queue<span class="srca-visually-hidden"> (<%= s.title %>)</span></a><% if (s.entry.status) { %> (<%= ENTRY_STATUS[s.entry.status] || s.entry.status %><%= s.entry.version != null ? `, now version ${s.entry.version}` : '' %>)<% } %></dd>
+      </dl>
+      <% if (isPair && editable) { %>
+      <div class="review-inline-check conflict-keep">
+        <input class="srca-radio" type="radio" id="keep-<%= side %>" name="keep" value="<%= side %>"<%= keepFor === side ? ' checked' : '' %>>
+        <label class="srca-label" for="keep-<%= side %>">Keep this report<span class="srca-visually-hidden"> (<%= s.title %>)</span></label>
+      </div>
+      <% } %>
+    </section>
+    <% } %>
+  </<%= SideTag %>>
+  <% if (isPair && editable) { %>
+  <p class="srca-help">The other report is sent back to its agent with the note “<%= locals.loserNote || 'Replaced during conflict resolution.' %>”</p>
+  <% } %>
+
+  <% if (differing.length) { %>
   <div class="srca-table-wrap admin-section">
-    <table class="srca-table">
-      <caption>
-        <%= differing.length %> of <%= rows.length %> fields differ.
-        <% if (editable && differing.length) { %>For each one, choose the value to keep. Values that match are kept as they are.<% } %>
-      </caption>
+    <table class="srca-table conflict-table">
+      <caption class="srca-visually-hidden"><%= isPair ? 'Numbers that differ between report A and report B' : 'Fields that differ between copy A and copy B' %></caption>
       <thead>
         <tr>
           <th scope="col">Field</th>
-          <th scope="col"><%= leftTitle %></th>
-          <th scope="col"><%= rightTitle %></th>
+          <th scope="col"><%= sides.left.title %></th>
+          <th scope="col"><%= sides.right.title %></th>
+          <% if (editable && !isPair) { %><th scope="col">Your choice</th><% } %>
         </tr>
       </thead>
       <tbody>
-        <% for (const r of rows) { %>
+        <% for (const r of differing) { %>
         <tr>
           <th scope="row">
             <%= r.label %>
-            <% if (r.differs) { %><br><span class="review-chip review-chip--yellow">Differs</span><% } %>
+            <% if (r.gap && r.state === 'differs') { %><span class="conflict-gap"><%= r.gap.text %></span><% } %>
           </th>
-          <% for (const side of ['left', 'right']) { %>
-          <td>
-            <% if (editable && r.differs) { %>
-            <div class="review-inline-check">
-              <input class="srca-radio" type="radio" id="pick_<%= r.key %>_<%= side %>" name="pick_<%= r.key %>" value="<%= side %>"<% if (side === 'left') { %> checked<% } %>>
-              <label for="pick_<%= r.key %>_<%= side %>">
-                <span class="srca-visually-hidden"><%= r.label %>: keep the <%= side %> value, </span><%= show(r.key, r[side]) %>
-              </label>
-            </div>
+          <td data-label="<%= sides.left.title %>"><% value(r, 'left') %></td>
+          <td data-label="<%= sides.right.title %>"><% value(r, 'right') %></td>
+          <% if (editable && !isPair) { %>
+          <td data-label="Your choice">
+            <% if (r.state === 'differs') { %>
+            <fieldset class="conflict-choice">
+              <legend class="srca-visually-hidden"><%= r.label %></legend>
+              <% for (const side of ['left', 'right']) { %>
+              <div class="review-inline-check">
+                <input class="srca-radio" type="radio" id="pick_<%= r.key %>_<%= side %>" name="pick_<%= r.key %>" value="<%= side %>"<%= pickFor(r.key) === side ? ' checked' : '' %>>
+                <label for="pick_<%= r.key %>_<%= side %>">Keep <%= letter[side] %></label>
+              </div>
+              <% } %>
+            </fieldset>
             <% } else { %>
-            <%= show(r.key, r[side]) %>
+            <span class="conflict-value--quiet">Can’t be chosen</span>
             <% } %>
           </td>
           <% } %>
@@ -132,17 +185,38 @@
       </tbody>
     </table>
   </div>
+  <% } %>
+
+  <% if (matching.length) { %>
+  <details class="admin-section conflict-matching">
+    <summary>Show <%= matching.length %> matching field<%= matching.length === 1 ? '' : 's' %></summary>
+    <dl class="review-facts">
+      <% for (const r of matching) { %>
+      <dt><%= r.label %></dt>
+      <dd><%= r.shown.left.text %><% if (r.shown.left.full) { %> <details class="conflict-full"><summary>Show full text</summary><p><%= r.shown.left.full %></p></details><% } %></dd>
+      <% } %>
+    </dl>
+  </details>
+  <% } %>
+
+  <% if (notes.length) { %>
+  <ul class="srca-list">
+    <% for (const n of notes) { %><li><%= n %></li><% } %>
+  </ul>
+  <% } %>
 
   <% if (editable) { %>
-    <%# "Save my choices" comes FIRST: pressing Enter inside the form submits
-        with the first submit button, and that must be the reviewer's own
-        choices, never a shortcut that throws half of them away. %>
+    <%# "Resolve" comes FIRST: pressing Enter inside the form submits with the
+        first submit button, and that must be the reviewer's own choices,
+        never a shortcut that throws half of them away. %>
     <div class="review-pager">
-      <button class="srca-button" type="submit" name="action" value="choices">Save my choices</button>
-      <button class="srca-button srca-button--secondary" type="submit" name="action" value="all_left">Keep all left</button>
-      <button class="srca-button srca-button--secondary" type="submit" name="action" value="all_right">Keep all right</button>
+      <button class="srca-button" type="submit" name="action" value="choices">Resolve</button>
+      <% if (!isPair) { %>
+      <button class="srca-button srca-button--secondary" type="submit" name="action" value="all_left">Keep all of A</button>
+      <button class="srca-button srca-button--secondary" type="submit" name="action" value="all_right">Keep all of B</button>
+      <% } %>
     </div>
-    <p class="srca-help">Saving makes a new version of the entry and puts it back in the review queue. It doesn’t approve anything.</p>
+    <p class="srca-help">Resolving makes a new version of the entry and puts it back in the review queue. It doesn’t approve anything.</p>
   </form>
   <% } %>
 </main>

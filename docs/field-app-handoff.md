@@ -43,6 +43,19 @@ Owner: Michael (backup: Ash). The design and the reasons behind it are in [field
 | **Monthly cost estimate** | About 1,000 tokens in and up to 2,000 out per draft: about **$0.05 a draft**, so **well under $1 a month** at a few drafts. Actual cost per call is in `ai_call_log.cost_usd`. |
 | **When the API is down or slow** | Nothing breaks. After 15 seconds (or any failure, refusal or unusable reply) the draft is built from the plain template with the same figures and `ai_generated = false`; the page says so. `AI_DRIVER=fake` turns the AI off entirely. |
 
+## AI disclosure: conflict merge suggestion (`conflict_merge`)
+
+| | |
+|---|---|
+| **Service** | Same as the Coach: Anthropic API through `lib/ai.js` (`AI_DRIVER`, `ANTHROPIC_MODEL`, default `claude-opus-5-5`), US-only inference (`inference_geo: "us"`, 1.1x price) |
+| **When it runs** | Only when an admin or editor presses **Suggest a merge** on an open conflict in `/admin/conflicts`. One call per press. Viewers can't; the server refuses them (403), and every POST needs Heidi's CSRF token and a same-origin request. |
+| **What's sent** | The entry type; "Agent A" / "Agent B" (never names); when each copy was recorded and synced; which copy is on the server; the app's own hints (which is newer, a reviewer edit, how far apart the locations are, empty versus filled); and for each **differing** field only, its label and the two values. Notes, story titles and roadblocks go through `lib/scrub.js` first (the two agents' names, names from their consent records, business names, phone numbers, emails). `buildConflictPrompt()` in `lib/conflicts.js` is a pure function; `test/conflicts-ai.test.js` checks its exact output. |
+| **Never sent** | Story text (only "story text differs, A is N words, B is M words"), GPS coordinates, photos or photo IDs, consent records, people's names, place and business names |
+| **What comes back** | JSON: a 2-3 sentence summary and a pick (A or B) per differing field, or a report to keep for a business-month pair. It's validated; picks for fields that don't differ are ignored, and a reply that isn't valid JSON is treated as no suggestion. |
+| **Stored?** | No. The suggestion is shown on that one page and never saved. Nothing is resolved until staff press **Resolve**. Each call writes one `ai_call_log` row (tokens, cost, status), like the Coach. |
+| **Cost estimate** | About $0.01-$0.03 per suggestion (under 1,000 input tokens). At 20 suggestions a month, under $1. |
+| **When the API is down** | 10-second limit. If the API is down, slow, refuses, or replies with something unusable, the page says "No suggestion available. Choose manually." and still shows the hints; resolving works as usual. `AI_DRIVER=fake` gives a fixed suggestion with no API call. |
+
 ## Known issues
 
 - **Real-phone test pending.** Everything is tested in Chrome's phone emulation (360x740, touch, offline, slow network). It hasn't yet been run on a real low-end Android phone in the Solomon Islands.
@@ -54,6 +67,9 @@ Owner: Michael (backup: Ash). The design and the reasons behind it are in [field
 - **Playbook card text can't be edited in the app.** Staff can approve a card's Pijin text (`/admin/playbook`), but corrections are still SQL (runbook). Signing out a phone, withdrawing consent and removing a photo now have buttons (Phase 6b).
 - **First load on DevTools "Slow 3G" shows the sign-in screen at about 9 s**, over the 5 s target (see below). On Lighthouse's standard mobile profile it's 1.8 s. After the first visit the app opens from the phone's cache.
 - **Unsynced data on a lost phone isn't encrypted** (threat model above).
+- **The merge suggestion is lost on refresh.** It isn't stored, so reloading the page after **Suggest a merge** asks the browser to send the form again (another AI call). **Use suggestion** keeps the choices in the page address instead.
+- **The scrubber in the merge suggestion only knows names it has been told about** (the two agents, their consent records, businesses). A name of someone else typed into a note would still be sent. Same limit as the Coach (threat model above).
+- **Old conflicts with partial snapshots** show "Not recorded in this copy" for the fields they lack. The seed's two conflicts are now full snapshots.
 - **Newsletter email sending isn't enabled yet.** Issues go on the public `/news` page only. Sending by email needs SES production access (SES starts in a sandbox that can only send to verified addresses); there's no "Send email" control until then, and `newsletter.recipient_count` / `sent_at` stay empty.
 - **A hidden newsletter issue can't be shown again from the admin page** (runbook, "Newsletter issues", has the SQL), and an approved issue can't be edited: hide it and make a new one for a different period.
 - **Heidi's inquiry pages still use the old admin header**, not her shell (see #32).
