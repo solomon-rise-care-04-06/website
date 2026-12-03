@@ -1247,15 +1247,14 @@ body {
 .page-content .home-who p + h3 { margin-block-start: var(--space-5); }
 .page-content .home-who .about-contact-button { margin-block-start: var(--space-6); }
 
-/* Keep the values together and aligned with the surrounding About text. */
 .about-values-list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1) var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
   margin: 0;
   padding-inline-start: 1.25em;
 }
-.about-values-list li { padding: 0; }
+.about-values-list li::marker { color: var(--sage); }
 .page-content :is(.home-who, .about-team-layout) .about-contact-button { margin-block-start: var(--space-5); }
 
 .impact-map-intro,
