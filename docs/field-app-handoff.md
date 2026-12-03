@@ -96,7 +96,11 @@ Owner: Michael (backup: Ash). The design and the reasons behind it are in [field
 - **"Record the commitment" doesn't remember which card was used**, other than in the note's words ("Card PB-REC-01. Commitment: …"). See "Next phase".
 - **Admins can't yet see Coach questions or ratings.** They're in the database (`coach_question`, `helpful`), with no staff page yet.
 - **Playbook card text can't be edited in the app.** Staff can approve a card's Pijin text (`/admin/playbook`), but corrections are still SQL (runbook). Signing out a phone, withdrawing consent and removing a photo now have buttons (Phase 6b).
-- **First load on DevTools "Slow 3G" shows the sign-in screen at about 9 s**, over the 5 s target (see below). On Lighthouse's standard mobile profile it's 1.8 s. After the first visit the app opens from the phone's cache.
+- **First load on DevTools "Slow 3G" shows the sign-in screen at about 9 s**, over the 5 s target (see below). On Lighthouse's standard mobile profile it's 1.8 s. After the first visit the app opens from the phone's cache. Re-measured with cards v2 (same profile, 3 runs): main content at **9.1 s** median (9.1, 9.1, 9.0), performance 60, against 9.0 s and 61 in Phase 6. That's the same within run-to-run noise: the card screens load only when Coach is opened, so the first screen didn't change.
+- **Sync data with cards v2** (measured on the test database, brotli as Chrome negotiates it, headers included):
+  - **First sync after `playbook_cards_v2.sql` runs: 16.7 KB** as sent (15.8 KB body, 58.5 KB uncompressed), carrying all 30 cards in English and Pijin. Each phone downloads this once.
+  - **A normal sync with no card changes: 1.1 KB** as sent (a 191-byte body plus headers; too small to compress). A sync with nothing to send is that one request.
+  - For comparison, signing in on a new phone is 17.1 KB with v2 cards, against 8.2 KB with the v1 cards.
 - **Unsynced data on a lost phone isn't encrypted** (threat model above).
 - **The merge suggestion is lost on refresh.** It isn't stored, so reloading the page after **Suggest a merge** asks the browser to send the form again (another AI call). **Use suggestion** keeps the choices in the page address instead.
 - **The scrubber in the merge suggestion only knows names it has been told about** (the two agents, their consent records, businesses). A name of someone else typed into a note would still be sent. Same limit as the Coach (threat model above).
@@ -130,6 +134,7 @@ Lighthouse 12.8, headless Chromium, run against the app on the test database. Re
 | DevTools **Slow 3G** (2 s latency, 400 kbps, 4x CPU slowdown), as in plan §6 | 61 | 100 | 100 | **9.0 s** | 4.6 s | 101 KiB |
 | Lighthouse default mobile (simulated Slow 4G, 4x CPU) | 99 | 100 | 100 | 1.8 s | 1.7 s | 103 KiB |
 | **Repeat visit**, DevTools Slow 3G, service worker installed (Phase 6b) | 100 | 100 | 100 | **0.2 s** | 0.2 s | 0 KiB over the network |
+| DevTools **Slow 3G**, as above, with **cards v2** (PR #42; median of 3 runs: 9.1, 9.1, 9.0 s) | 60 | 100 | 100 | **9.1 s** | 4.7 s (median) | 103 KiB |
 
 Slow 3G, step by step (Phase 6): 15.0 s and 238 KiB at the start; gzip for `/field` and `/css` plus `modulepreload` brought it to 11.1 s and 129 KiB; loading the entry form and Coach code only when opened, and not preloading the font, brought it to 9.0 s and 101 KiB. The rest is round trips: on this profile every request waits 2 s, so even the HTML plus one parallel round of code takes about 4-5 s before anything is drawn. Getting under 5 s would mean putting the first screen in the HTML itself, which would flash the wrong screen at agents who are already signed in; not done.
 

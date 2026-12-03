@@ -57,7 +57,7 @@ The Coach calls Claude through the Anthropic API. The key is never in code or gi
 
 # Field app
 
-Run every SQL below on RDS from the jump box (see the last section for how to connect). Replace values in `<angle brackets>`. Read queries (`SELECT`) are always safe; the `UPDATE`s change real data, so check the `SELECT` first.
+Run every SQL below on RDS from `srca-rds-shell`, as `postgres` (see the RDS sections below for how to connect). Replace values in `<angle brackets>`. Read queries (`SELECT`) are always safe; the `UPDATE`s change real data, so check the `SELECT` first.
 
 ## An agent says entries won't sync
 
@@ -169,14 +169,14 @@ Audit rows: `mfa_enroll` at setup, `mfa_verify` on each later staff-site sign-in
 
 Both scripts are safe to run twice: the migration only adds what's missing, and the cards script skips cards that already exist, so it never overwrites a card staff have edited. **Never run `npm run db:init` on RDS**: it loads demo data.
 
-1. Connect to the jump box (Frankie's set-up in `infra/`), and get the two files there, e.g. `git clone` the repo or copy `db/admin_auth_migration.sql` and `db/seed/playbook_cards.sql`.
-2. Get the `srca_owner` password from Secrets Manager (the database owner secret, not the app's), and the RDS CA bundle (`global-bundle.pem`; never commit it).
-3. Run, as `srca_owner`:
+1. Open `srca-rds-shell` (the shell that reaches RDS), and get the two files there, e.g. `git clone` the repo or copy `db/admin_auth_migration.sql` and `db/seed/playbook_cards.sql`.
+2. Get the `postgres` password from Secrets Manager (the database owner login, not the app's), and the RDS CA bundle (`global-bundle.pem`; never commit it).
+3. Run, as `postgres`:
    ```bash
-   export PGPASSWORD='<srca_owner password>'   # or use a ~/.pgpass file
-   psql "host=<rds endpoint> port=5432 dbname=<db name> user=srca_owner sslmode=verify-full sslrootcert=global-bundle.pem" \
+   export PGPASSWORD='<postgres password>'   # or use a ~/.pgpass file
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
         -v ON_ERROR_STOP=1 -f db/admin_auth_migration.sql
-   psql "host=<rds endpoint> port=5432 dbname=<db name> user=srca_owner sslmode=verify-full sslrootcert=global-bundle.pem" \
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
         -v ON_ERROR_STOP=1 -f db/seed/playbook_cards.sql
    unset PGPASSWORD
    ```
@@ -220,24 +220,24 @@ There's no undo script. The v1 text of every card is in `test/fixtures/playbook_
 
 `db/migrations/001_newsletter_news_page.sql` adds seven columns to `newsletter` (`slug`, `summary`, `recipient_count`, `web_published_at`, `web_hidden_at`, `web_hidden_by`, `web_hidden_reason`), four constraints, and the `v_public_newsletters` view. It's one transaction: if anything fails, nothing changes. **Run it once.** A second run stops at the first `ADD COLUMN` ("already exists") and changes nothing. `npm run db:init` never runs it (fresh databases get the same from `db/schema.sql`), and **never run `npm run db:init` on RDS**.
 
-1. On the jump box (as above), get the file: `git pull` in the repo clone, or copy `db/migrations/001_newsletter_news_page.sql` there.
-2. Get the `srca_owner` password from Secrets Manager and `global-bundle.pem` (never commit it).
+1. In `srca-rds-shell` (as above), get the file: `git pull` in the repo clone, or copy `db/migrations/001_newsletter_news_page.sql` there.
+2. Get the `postgres` password from Secrets Manager and `global-bundle.pem` (never commit it).
 3. Check first that no two existing newsletter rows share a period (the migration makes the period unique). This must return no rows:
    ```bash
-   export PGPASSWORD='<srca_owner password>'
-   psql "host=<rds endpoint> port=5432 dbname=<db name> user=srca_owner sslmode=verify-full sslrootcert=global-bundle.pem" \
+   export PGPASSWORD='<postgres password>'
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
         -c "SELECT period_start, period_end, count(*) FROM newsletter GROUP BY 1, 2 HAVING count(*) > 1;"
    ```
    If it returns rows, stop and ask Michael (one of each pair has to be removed or have its dates changed).
-4. Run the migration, as `srca_owner`:
+4. Run the migration, as `postgres`:
    ```bash
-   psql "host=<rds endpoint> port=5432 dbname=<db name> user=srca_owner sslmode=verify-full sslrootcert=global-bundle.pem" \
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
         -v ON_ERROR_STOP=1 -f db/migrations/001_newsletter_news_page.sql
    unset PGPASSWORD
    ```
    Expected output ends with `CREATE VIEW` and `COMMIT`.
 5. Check: `\d newsletter` lists `web_published_at` and the constraint `newsletter_period_unique`, and `SELECT count(*) FROM v_public_newsletters;` returns 0.
-6. If the app connects with its own database role rather than `srca_owner`, give it read access to the view: `GRANT SELECT ON v_public_newsletters TO <app role>;` (it already has the `newsletter` table).
+6. If the app connects with its own database role rather than `postgres`, give it read access to the view: `GRANT SELECT ON v_public_newsletters TO <app role>;` (it already has the `newsletter` table).
 7. Now deploy the code. Then open `/news` (it shows "Newsletter issues will appear here as they’re published.") and `/admin/newsletters` signed in.
 
 ## Newsletter issues
@@ -256,11 +256,11 @@ Staff make, check, publish and hide issues on **Newsletter** (`/admin/newsletter
 
 Run this **before** deploying the version with **Suggest a merge**. Until it runs, every suggestion still works, but its `ai_call_log` row is refused by the old CHECK, so its cost isn't recorded (the app logs `[ai] could not write ai_call_log`). The migration adds `'conflict_merge'` to the CHECK on `ai_call_log.feature`. It runs in one transaction, so a failure changes nothing, and running it twice is harmless. **Never run `npm run db:init` on RDS**; it doesn't run migrations anyway.
 
-1. On the jump box, get `db/migrations/002_ai_conflict_merge.sql` (e.g. `git pull` in the repo there), the `srca_owner` password from Secrets Manager and `global-bundle.pem` (never commit it).
-2. Run, as `srca_owner`:
+1. In `srca-rds-shell`, get `db/migrations/002_ai_conflict_merge.sql` (e.g. `git pull` in the repo there), the `postgres` password from Secrets Manager and `global-bundle.pem` (never commit it).
+2. Run, as `postgres`:
    ```bash
-   export PGPASSWORD='<srca_owner password>'
-   psql "host=<rds endpoint> port=5432 dbname=<db name> user=srca_owner sslmode=verify-full sslrootcert=global-bundle.pem" \
+   export PGPASSWORD='<postgres password>'
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
         -v ON_ERROR_STOP=1 -f db/migrations/002_ai_conflict_merge.sql
    unset PGPASSWORD
    ```
@@ -272,11 +272,11 @@ Run this **before** deploying the version with **Suggest a merge**. Until it run
 
 Run this **before** deploying the version with **Run triage** and **Draft a reply**: the new code reads the new columns, so inquiry pages would fail without it. It adds five columns to `ai_triage` (`suggested_pillar_ids`, `status`, `call_id`, `reason`, `decisions`), `ai_value` to `ai_override`, and the `staff_pillar_focus` table, and grants `srca_app` access to that table if the role exists. One transaction: a failure changes nothing. Running it twice is harmless (`IF NOT EXISTS`). **Never run `npm run db:init` on RDS.**
 
-1. On the jump box, get `db/migrations/003_crm_ai.sql`, the `srca_owner` password from Secrets Manager and `global-bundle.pem` (never commit it).
-2. Run, as `srca_owner`:
+1. In `srca-rds-shell`, get `db/migrations/003_crm_ai.sql`, the `postgres` password from Secrets Manager and `global-bundle.pem` (never commit it).
+2. Run, as `postgres`:
    ```bash
-   export PGPASSWORD='<srca_owner password>'
-   psql "host=<rds endpoint> port=5432 dbname=<db name> user=srca_owner sslmode=verify-full sslrootcert=global-bundle.pem" \
+   export PGPASSWORD='<postgres password>'
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
         -v ON_ERROR_STOP=1 -f db/migrations/003_crm_ai.sql
    unset PGPASSWORD
    ```
