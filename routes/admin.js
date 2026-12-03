@@ -116,10 +116,10 @@ async function completeLogin(req, res, user, { withAuthenticator = true } = {}) 
   res.redirect(next);
 }
 
-function renderMfa(req, res, { email, error = '', status = 200 }) {
+function renderMfa(req, res, { error = '', status = 200 } = {}) {
   res.set('Cache-Control', 'no-store');
   res.status(status).render('admin/mfa', {
-    title: 'Verify sign in', email, error,
+    title: 'Verify sign in', error,
     csrfToken: csrfToken(req), stylesheets: AUTH_STYLESHEETS,
   });
 }
@@ -145,17 +145,18 @@ async function renderEnrollment(req, res, { email, secret = '', error = '', stat
     try {
       qrCode = await QRCode.toDataURL(totpProvisioningUri(email, secret), {
         errorCorrectionLevel: 'M',
-        margin: 2,
+        margin: 4,
         width: 240,
+        color: { light: '#00000000' },
       });
     } catch {
       // Keep manual setup available if QR rendering fails.
-      qrError = 'The QR code could not be generated. Use the setup key below instead.';
+      qrError = 'The QR code is unavailable.';
     }
   }
   res.set('Cache-Control', 'no-store');
   res.status(status).render('admin/enroll-mfa', {
-    title: optional ? 'Set up an authenticator (recommended)' : 'Set up MFA', email, secret, error, optional, qrCode, qrError,
+    title: optional ? 'Set up an authenticator (recommended)' : 'Set up MFA', secret, error, optional, qrCode, qrError,
     csrfToken: csrfToken(req), stylesheets: AUTH_STYLESHEETS,
   });
 }
@@ -258,7 +259,7 @@ router.get('/mfa', async (req, res) => {
     const account = await loadPendingUser(req);
     if (!account) return renderLogin(req, res, { error: 'Your sign-in session expired. Please start again.', status: 401 });
     if (!account.mfa_enabled || !account.mfa_secret_enc) return res.redirect('/admin/enroll-mfa');
-    renderMfa(req, res, { email: account.email });
+    renderMfa(req, res);
   } catch {
     renderLogin(req, res, { error: 'Staff sign-in is unavailable until the database is ready.', status: 503 });
   }
@@ -274,7 +275,7 @@ router.post('/mfa', mfaLimiter, requireCsrf, async (req, res) => {
     const token = typeof req.body.code === 'string' ? req.body.code : '';
     const secret = decryptTotpSecret(account.mfa_secret_enc);
     const matchedStep = verifyTotp(secret, token);
-    if (matchedStep === null) return renderMfa(req, res, { email: account.email, error: 'That code was not accepted. Check the current code and try again.', status: 401 });
+    if (matchedStep === null) return renderMfa(req, res, { error: 'That code was not accepted. Check the current code and try again.', status: 401 });
 
     const update = await query(
       `WITH verified AS (
@@ -291,11 +292,10 @@ router.post('/mfa', mfaLimiter, requireCsrf, async (req, res) => {
        SELECT role FROM verified`,
       [matchedStep, account.user_id, account.mfa_secret_enc, req.ip]
     );
-    if (!update.rowCount) return renderMfa(req, res, { email: account.email, error: 'That code has already been used. Wait for the next code and try again.', status: 401 });
+    if (!update.rowCount) return renderMfa(req, res, { error: 'That code has already been used. Wait for the next code and try again.', status: 401 });
     return await completeLogin(req, res, { ...account, role: update.rows[0].role });
   } catch (error) {
     renderMfa(req, res, {
-      email: account?.email || 'your account',
       error: error.message.includes('MFA_ENCRYPTION_KEY')
         ? 'MFA verification is not configured. Contact an administrator.'
         : 'MFA verification is temporarily unavailable. Please try again shortly.',
