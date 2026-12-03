@@ -967,6 +967,7 @@ body {
 }
 .pillar-opening p { text-wrap: pretty; }
 .pillar-stats { scroll-margin-block-start: 7.4rem; }
+.pillar-stats + .srca-button { margin-block-start: var(--space-4); }
 
 .basic-needs-section { padding-block: var(--space-6); }
 .water-crew-photo,
