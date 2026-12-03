@@ -88,6 +88,17 @@
 .crm-notes li { padding-block: var(--space-2); border-block-end: 1px solid var(--border-subtle); }
 .crm-notes li p { margin-block: 0; }
 .crm-fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.crm-inline-notice { margin-block: var(--space-3) 0; }
+.crm-suggestion { padding-block: var(--space-2); border-block-end: 1px solid var(--border-subtle); }
+.crm-suggestion p { margin-block: 0 var(--space-1); }
+.crm-suggestion .crm-subtitle { margin-block-start: var(--space-2); }
+.crm-suggestion-form { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: start; }
+.crm-change { flex: 1 1 100%; }
+.crm-change summary { cursor: pointer; color: var(--hunter); text-decoration: underline; padding-block: var(--space-2); }
+.crm-change[open] summary { margin-block-end: var(--space-2); }
+.crm-change .srca-button { margin-block-start: var(--space-3); }
+.crm-reply-form { margin-block-start: var(--space-4); }
+.crm-reply-form textarea { min-block-size: 14rem; }
 @media (max-width: 60rem) {
   .crm-record { grid-template-columns: 1fr; }
 }

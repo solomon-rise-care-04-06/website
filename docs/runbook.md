@@ -234,6 +234,29 @@ Run this **before** deploying the version with **Suggest a merge**. Until it run
 3. Check: `SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'ai_call_log_feature_check';` includes `conflict_merge`.
 4. Deploy. After the first suggestion: `SELECT status, cost_usd FROM ai_call_log WHERE feature = 'conflict_merge' ORDER BY call_id DESC LIMIT 5;`
 
+## Apply migration 003 (CRM AI triage and replies) on RDS
+
+Run this **before** deploying the version with **Run triage** and **Draft a reply**: the new code reads the new columns, so inquiry pages would fail without it. It adds five columns to `ai_triage` (`suggested_pillar_ids`, `status`, `call_id`, `reason`, `decisions`), `ai_value` to `ai_override`, and the `staff_pillar_focus` table, and grants `srca_app` access to that table if the role exists. One transaction: a failure changes nothing. Running it twice is harmless (`IF NOT EXISTS`). **Never run `npm run db:init` on RDS.**
+
+1. On the jump box, get `db/migrations/003_crm_ai.sql`, the `srca_owner` password from Secrets Manager and `global-bundle.pem` (never commit it).
+2. Run, as `srca_owner`:
+   ```bash
+   export PGPASSWORD='<srca_owner password>'
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=srca_owner sslmode=verify-full sslrootcert=global-bundle.pem" \
+        -v ON_ERROR_STOP=1 -f db/migrations/003_crm_ai.sql
+   unset PGPASSWORD
+   ```
+   It prints `BEGIN`, several `ALTER TABLE`, `CREATE TABLE`, `DO`, `COMMIT`.
+3. Check: `\d ai_triage` lists `decisions jsonb`, and `\d staff_pillar_focus` exists.
+4. Set the new environment setting on Beanstalk: **`ADMIN_BASE_URL`** = the public address, e.g. `https://solomonrisecare.com` (no trailing slash). Owner-assignment emails link to `<ADMIN_BASE_URL>/admin/inquiries/<id>`. Without it they use the address the saving page was opened on.
+5. Deploy. Nothing else is new: emails use the inquiry form's existing `INQUIRY_FROM_EMAIL`, `INQUIRY_REPLY_TO_EMAIL` and `AWS_REGION`, and the AI uses the existing `AI_DRIVER` / `ANTHROPIC_*` settings.
+6. After the first new inquiry: `SELECT status, suggested_type, suggested_value FROM ai_triage ORDER BY created_at DESC LIMIT 5;` and `SELECT status, cost_usd FROM ai_call_log WHERE feature IN ('triage', 'draft_reply') ORDER BY call_id DESC LIMIT 5;`
+7. An admin sets **Pillar focus for AI triage** at the bottom of `/admin/inquiries`, so owner suggestions have something to go on.
+
+**Triage isn't happening** (inquiries stay "Untriaged"): check `ai_call_log` for `feature = 'triage'` with `status` `error` or `timeout` and follow "Coach answers not arriving" (same key and service). Staff can press **Run triage** once it's fixed.
+
+**SES sandbox:** until SES has production access it only sends to verified addresses, so replies to the public fail (the page says so and keeps the text). Owner emails to verified staff addresses work.
+
 ## MFA_ENCRYPTION_KEY
 
 Staff authenticator secrets are stored encrypted with `MFA_ENCRYPTION_KEY`.

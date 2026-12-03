@@ -20,6 +20,14 @@
     No inquiry has waited more than 5 business days without a response.
     <% } %>
   </p>
+  <p class="crm-count" id="ai-rate">
+    <strong>AI triage, last 90 days:</strong>
+    <% if (!aiRate.decided) { %>
+    <%= aiRate.triaged %> <%= aiRate.triaged === 1 ? 'inquiry' : 'inquiries' %> triaged; no suggestions reviewed yet.
+    <% } else { %>
+    staff changed <strong><%= aiRate.changed %> of <%= aiRate.decided %></strong> suggestions they reviewed (override rate <%= aiRate.rate %>%), across <%= aiRate.triaged %> triaged <%= aiRate.triaged === 1 ? 'inquiry' : 'inquiries' %>.
+    <% } %>
+  </p>
 
   <form class="admin-section admin-card crm-filters" method="get" action="/admin/inquiries" role="search" aria-label="Filter inquiries">
     <div class="crm-filter-grid">
@@ -126,6 +134,33 @@
     <% if (list.page > 1) { %><a class="srca-link" href="/admin/inquiries<%= listQuery(filters, list.page - 1) %>">Previous page</a><% } %>
     <% if (list.page < list.pages) { %><a class="srca-link" href="/admin/inquiries<%= listQuery(filters, list.page + 1) %>">Next page</a><% } %>
   </nav>
+  <% } %>
+
+  <% if (canSetFocus && focus) { %>
+  <section class="admin-section" aria-labelledby="focus-title">
+    <div class="admin-section-heading"><h2 id="focus-title">Pillar focus for AI triage</h2></div>
+    <p class="srca-help">Which pillars each person looks after. The AI sees each person's role and these pillars (never their name or email) when it suggests an owner.</p>
+    <form method="post" action="/admin/inquiries/staff-focus" class="admin-card">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="srca-table-wrap">
+        <table class="srca-table">
+          <caption class="srca-visually-hidden">Pillar focus per staff member</caption>
+          <thead><tr><th scope="col">Staff</th><% for (const p of pillars) { %><th scope="col"><%= p.name %></th><% } %></tr></thead>
+          <tbody>
+            <% for (const s of focus) { %>
+            <tr>
+              <th scope="row"><%= s.full_name %> <span class="srca-small">(<%= s.role %>)</span></th>
+              <% for (const p of pillars) { %>
+              <td><input class="srca-checkbox" type="checkbox" name="focus_<%= s.user_id %>" value="<%= p.slug %>" aria-label="<%= s.full_name %>: <%= p.name %>"<%= s.focus.includes(p.name) ? ' checked' : '' %>></td>
+              <% } %>
+            </tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+      <button class="srca-button srca-button--secondary" type="submit">Save pillar focus</button>
+    </form>
+  </section>
   <% } %>
 </main>
 <%- include('field/shell-foot') %>

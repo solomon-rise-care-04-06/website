@@ -145,7 +145,9 @@ export async function saveInquiry(values) {
 
 // Sends one plain-text email through SES. Returns the SES message id, or
 // undefined if it could not be sent (the caller marks the log row failed).
-async function sendEmail({ to, replyTo, subject, body, label }) {
+// Also used by the staff CRM (lib/crm-mail.js) for owner notifications and
+// replies, so every inquiry email leaves through this one sender.
+export async function sendEmail({ to, replyTo, subject, body, label }) {
   try {
     if (previewEmail) return `preview-${randomUUID()}`;
     if (!ses) {

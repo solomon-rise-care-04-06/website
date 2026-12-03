@@ -242,5 +242,8 @@ router.post('/inquiries', inquiryLimiter, express.urlencoded({ extended: false, 
     } catch (error) {
       console.error('Inquiry email status could not be recorded:', error.code || error.name);
     }
+    // AI triage for staff (lib/crm-ai.js) starts once this response is sent,
+    // so it never slows the form or makes it fail.
+    response.once('finish', () => requireCjs('../lib/crm-ai.js').triageInBackground(saved.inquiryId));
     return response.redirect(303, '/contact?sent=1#inquiry');
   });

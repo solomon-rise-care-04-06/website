@@ -5,6 +5,8 @@
 //   crm:read   viewer, editor, admin   list, record
 //   crm:edit   editor, admin           status + owner, Mark responded, notes, contacts
 //   crm:export admin                   CSV export
+//   crm:edit   editor, admin           Run triage, Accept/Change, Draft a reply, Save draft, Send
+//   staff:manage admin                 pillar focus per staff member (given to the AI)
 // requireLogin also sends anyone not signed in (or without MFA) to /admin/login.
 // Every POST: role, then same-origin, then Heidi's CSRF token.
 const express = require('express');
@@ -13,6 +15,9 @@ const { hasPermission, requirePermission, ROLE_LABELS } = require('../middleware
 const { csrfToken, requireCsrf } = require('../middleware/csrf');
 const { requireSameOrigin } = require('../lib/same-origin');
 const crm = require('../lib/crm');
+const crmAi = require('../lib/crm-ai');
+const mail = require('../lib/crm-mail');
+const { query } = require('../db/pool');
 
 const router = express.Router();
 const canRead = [requireLogin('admin', 'editor', 'viewer'), requirePermission('crm:read')];
@@ -36,6 +41,7 @@ function privatePage(req, res, next) {
     canReadAudit: !user.localPreview && hasPermission(user.role, 'audit:read'),
     canEdit: hasPermission(user.role, 'crm:edit'),
     canExport: hasPermission(user.role, 'crm:export'),
+    canSetFocus: !user.localPreview && hasPermission(user.role, 'staff:manage'),
     csrfToken: csrfToken(req),
     account: { email: user.email, roleLabel: ROLE_LABELS[user.role] || user.role || 'Staff' },
     TYPES: crm.TYPES, STATUSES: crm.STATUSES, displayDate, contactName, waiting,
@@ -62,13 +68,35 @@ router.get('/inquiries', ...canRead, privatePage, async (req, res, next) => {
   try {
     const filters = crm.parseFilters(req.query);
     const page = crm.pageOf(req.query);
-    const [list, needsReplyCount, staff, pillars] = await Promise.all([
-      crm.listInquiries({ filters, page }), crm.countNeedsReply(), crm.listStaff(), crm.listPillars(),
+    const [list, needsReplyCount, staff, pillars, aiRate, focus] = await Promise.all([
+      crm.listInquiries({ filters, page }), crm.countNeedsReply(), crm.listStaff(), crm.listPillars(), crmAi.overrideRate(),
+      res.locals.canSetFocus ? crmAi.loadStaff() : Promise.resolve(null),
     ]);
     res.render('admin/inquiry-list', {
-      title: 'Contact inquiries', filters, list, needsReplyCount, staff, pillars, listQuery,
+      title: 'Contact inquiries', filters, list, needsReplyCount, staff, pillars, listQuery, aiRate, focus,
       flash: takeFlash(req), filtered: Object.keys(filters).some((k) => k !== 'spam'),
     });
+  } catch (error) { next(error); }
+});
+
+// Pillar focus per staff member (admins). Replaces the whole table.
+router.post('/inquiries/staff-focus', requireLogin('admin'), requirePermission('staff:manage'), ...guardPost, async (req, res, next) => {
+  try {
+    const [staff, pillars] = await Promise.all([crm.listStaff(), crm.listPillars()]);
+    const slugs = new Set(pillars.map((p) => p.slug));
+    const rows = [];
+    for (const s of staff) {
+      const raw = req.body[`focus_${s.user_id}`];
+      for (const slug of (Array.isArray(raw) ? raw : raw ? [raw] : [])) if (slugs.has(slug)) rows.push([s.user_id, slug]);
+    }
+    await query(`DELETE FROM staff_pillar_focus`);
+    for (const [userId, slug] of rows) {
+      await query(`INSERT INTO staff_pillar_focus SELECT $1, pillar_id FROM pillar WHERE slug = $2 ON CONFLICT DO NOTHING`, [userId, slug]);
+    }
+    await query(`INSERT INTO audit_log (user_id, action, table_name, details, ip_address) VALUES ($1, 'crm_focus', 'staff_pillar_focus', $2, $3)`,
+      [req.session.user.id, { rows: rows.length }, req.ip || null]);
+    req.session.crmFlash = { type: 'success', text: 'Pillar focus saved. The AI uses it from the next triage.' };
+    res.redirect(303, '/admin/inquiries#focus-title');
   } catch (error) { next(error); }
 });
 
@@ -89,10 +117,12 @@ router.post('/inquiries/export', ...canExport, ...guardPost, async (req, res, ne
 });
 
 async function renderRecord(req, res, inquiryId, { status = 200, message = null, values = {} } = {}) {
-  const [record, staff] = await Promise.all([crm.getRecord(inquiryId), crm.listStaff()]);
+  const [record, staff, pillars, triage, draft] = await Promise.all([
+    crm.getRecord(inquiryId), crm.listStaff(), crm.listPillars(), crmAi.getTriage(inquiryId), mail.currentDraft(inquiryId),
+  ]);
   if (!record) return notFound(res);
   res.status(status).render('admin/inquiry-detail', {
-    title: contactName(record.inquiry), ...record, staff, message: message || takeFlash(req), values,
+    title: contactName(record.inquiry), ...record, staff, pillars, triage, draft, message: message || takeFlash(req), values,
   });
 }
 
@@ -105,21 +135,67 @@ router.get('/inquiries/:inquiryId', ...canRead, privatePage, async (req, res, ne
 const edit = (path, run, success) => router.post(`/inquiries/:inquiryId/${path}`, ...canEdit, ...guardPost, privatePage, async (req, res, next) => {
   try {
     const inquiryId = Number(req.params.inquiryId);
-    const out = await run({ inquiryId, userId: req.session.user.id, body: req.body || {}, ip: req.ip });
+    const origin = `${req.protocol}://${req.get('host')}`;
+    const out = await run({ inquiryId, userId: req.session.user.id, body: req.body || {}, ip: req.ip, origin });
     if (out.notFound) return notFound(res);
     if (!out.ok) {
       return renderRecord(req, res, inquiryId, { status: 400, message: { type: 'error', text: out.error }, values: { form: path, errors: out.errors || {}, ...req.body } });
     }
-    req.session.crmFlash = { type: 'success', text: success(out) };
-    res.redirect(303, `/admin/inquiries/${inquiryId}${path === 'notes' ? '#notes-title' : ''}`);
+    req.session.crmFlash = { type: out.warn ? 'error' : 'success', text: success(out) };
+    const anchor = { notes: '#notes-title', triage: '#triage-title' }[path.split('/')[0]] || (path.startsWith('reply') ? '#write-reply-title' : '');
+    res.redirect(303, `/admin/inquiries/${inquiryId}${anchor}`);
   } catch (error) { next(error); }
 });
 
-edit('contact', ({ inquiryId, userId, body, ip }) => crm.saveContact({ inquiryId, userId, status: body.status, ownerId: body.owner, ip }),
-  (out) => (out.changed.length ? `Saved: ${out.changed.join(' and ')} changed.` : 'Nothing changed.'));
+// After an owner change: email the new owner (not when you chose yourself).
+// The save has already succeeded either way.
+async function withOwnerEmail(out, { inquiryId, userId, origin }) {
+  if (!out.ok || !out.ownerChanged) return out;
+  const { rows: [c] } = await query(`SELECT c.owner_user_id FROM contact c JOIN inquiry i USING (contact_id) WHERE i.inquiry_id = $1`, [inquiryId]);
+  let note;
+  try {
+    note = await mail.notifyOwner({ inquiryId, ownerId: c.owner_user_id, byUserId: userId, requestOrigin: origin });
+  } catch (err) {
+    console.error('[crm] owner email failed:', err.code || err.name);
+    note = { sent: false };
+  }
+  return { ...out, ownerEmail: note, warn: note.sent === false };
+}
+const ownerNote = (out) => (out.ownerEmail && out.ownerEmail.sent === false ? ' Couldn’t email the owner.'
+  : out.ownerEmail && out.ownerEmail.sent ? ' The new owner was emailed.' : '');
+
+edit('contact', async (a) => {
+  const out = await crm.saveContact({ inquiryId: a.inquiryId, userId: a.userId, status: a.body.status, ownerId: a.body.owner, ip: a.ip });
+  return withOwnerEmail({ ...out, ownerChanged: Boolean(out.ok && out.changed.includes('owner')) }, a);
+}, (out) => (out.changed.length ? `Saved: ${out.changed.join(' and ')} changed.${ownerNote(out)}` : 'Nothing changed.'));
 edit('responded', ({ inquiryId, userId, ip }) => crm.markResponded({ inquiryId, userId, ip }),
   (out) => (out.already ? 'This inquiry was already marked as responded.' : 'Marked as responded.'));
 edit('notes', ({ inquiryId, userId, body, ip }) => crm.addNote({ inquiryId, userId, body: body.body, ip }), () => 'Note added.');
+// AI triage (lib/crm-ai.js). Never blocks: a down AI leaves it untriaged.
+edit('triage', async ({ inquiryId, userId, ip }) => {
+  const out = await crmAi.runTriage({ inquiryId, userId, ip });
+  return out.unavailable ? { ok: true, warn: true, unavailable: true } : out;
+}, (out) => (out.unavailable
+  ? 'The AI is unavailable right now, so nothing was triaged. The inquiry is saved as it was; try again later.'
+  : 'AI triage done. Accept or change each suggestion.'));
+const FIELD_LABELS = { type: 'Type', pillars: 'Pillars', value: 'Likely value', spam: 'Spam', owner: 'Owner' };
+for (const field of crmAi.FIELDS) {
+  edit(`triage/${field}`, async (a) => withOwnerEmail(
+    await crmAi.decide({ inquiryId: a.inquiryId, userId: a.userId, field, decision: a.body.decision === 'accept' ? 'accept' : 'change', value: a.body.value, ip: a.ip }), a),
+  (out) => `${FIELD_LABELS[field]}: ${out.changed ? 'changed' : 'accepted'}.${ownerNote(out)}`);
+}
+
+// Reply to the submitter. Draft (AI) and Save never send; only Send does.
+edit('reply/draft', async ({ inquiryId, userId, ip }) => {
+  const out = await crmAi.draftReply({ inquiryId, userId, ip });
+  return out.unavailable ? { ok: true, warn: true, unavailable: true } : out;
+}, (out) => (out.unavailable ? 'The AI is unavailable right now, so no draft was written. You can write the reply yourself.'
+  : `Draft written. Edit it, then Send or Copy. Nothing has been sent.${out.warnings.length ? ` Check these numbers, which aren't in their message: ${out.warnings.join(', ')}.` : ''}`));
+edit('reply/save', ({ inquiryId, userId, body, ip }) => mail.saveReplyDraft({ inquiryId, userId, subject: body.subject, body: body.body, ip }),
+  () => 'Draft saved. Nothing has been sent.');
+edit('reply/send', ({ inquiryId, userId, body, ip }) => mail.sendReply({ inquiryId, userId, subject: body.subject, body: body.body, ip }),
+  (out) => `Reply sent to ${out.to}. Marked as responded.`);
+
 edit('org-contacts', ({ inquiryId, userId, body, ip }) => crm.addOrgContact({ inquiryId, userId, name: body.name, email: body.email, role: body.role, ip }),
   () => 'Contact added to this organization.');
 

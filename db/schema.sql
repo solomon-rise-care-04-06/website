@@ -563,7 +563,13 @@ CREATE TABLE ai_triage (
     spam_flag              BOOLEAN NOT NULL DEFAULT false,
     confidence             NUMERIC(3,2) CHECK (confidence BETWEEN 0 AND 1),
     draft_reply            TEXT,
-    created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- Migration 003 (CRM AI triage, lib/crm-ai.js):
+    suggested_pillar_ids   SMALLINT[] NOT NULL DEFAULT '{}',
+    status                 VARCHAR(8) NOT NULL DEFAULT 'ok' CONSTRAINT ai_triage_status_check CHECK (status IN ('ok', 'failed')),
+    call_id                BIGINT REFERENCES ai_call_log(call_id) ON DELETE SET NULL,
+    reason                 VARCHAR(300),
+    decisions              JSONB NOT NULL DEFAULT '{}'
 );
 
 -- business_metric: DESIGN: subtype of field_entry (1:0..1). Only business_metrics entries have these columns, so splitting them out avoids mostly-empty columns.
@@ -717,7 +723,16 @@ CREATE TABLE ai_override (
     field_name             VARCHAR(20) NOT NULL,
     staff_value            VARCHAR(50),
     staff_id               INT NOT NULL REFERENCES app_user(user_id),
-    created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    ai_value               VARCHAR(50)            -- migration 003
+);
+
+-- staff_pillar_focus: which pillars each staff member looks after (migration
+-- 003). Given to the AI triage for its owner suggestion.
+CREATE TABLE staff_pillar_focus (
+    user_id                INT NOT NULL REFERENCES app_user(user_id) ON DELETE CASCADE,
+    pillar_id              SMALLINT NOT NULL REFERENCES pillar(pillar_id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, pillar_id)
 );
 
 -- photo_consent: Bridge table; composite PK of two surrogate FKs.

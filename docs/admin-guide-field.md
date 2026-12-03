@@ -166,8 +166,8 @@ Everyone who writes to SRCA through the website's contact form lands on **Contac
 **Who can do what**
 
 - **Viewers** can read the list and every record, but see no buttons.
-- **Editors** and **Admins** can change status and owner, mark an inquiry responded, add notes, and add contacts.
-- Only **Admins** can export a CSV.
+- **Editors** and **Admins** can change status and owner, mark an inquiry responded, add notes and contacts, run AI triage and accept or change its suggestions, and draft and send replies.
+- Only **Admins** can export a CSV and set each person's pillar focus for the AI.
 
 **The list**
 
@@ -188,7 +188,40 @@ On a computer it has two columns; on a phone they stack.
   - **Notes.** Write a note and choose **Add note**. Notes show newest first with who wrote them and when. They're for staff only and can't be edited or deleted, so keep them factual.
   - **Organization.** If they wrote on behalf of an organization, you see the other contacts there. **Add a contact at this organization** (name, email, optional role) adds someone you've met. People added this way haven't given consent to be emailed, so don't add them to mailings.
 
-Every status change, owner change, note, responded mark, added contact and export is recorded in the **Audit log** with your name.
+**When you're made the owner**
+
+If someone else sets you as an inquiry's owner (with **Save**, or by accepting the AI's suggested owner), you get an email from SRCA's address: "You've been assigned: <name> (<type>)", with a short summary and a link to the inquiry. It never includes their message, email address or phone number; sign in to see those. Choosing yourself sends no email. If the email can't be sent, the save still works and the page says **Couldn't email the owner**: tell them yourself.
+
+**AI triage**
+
+Every new inquiry is checked by the AI a moment after it arrives. The **AI triage** box on its page shows what the AI suggests for:
+
+- **Type** (it may differ from what the person chose on the form),
+- **Pillars**,
+- **Likely value** (Low, Medium or High: how much it could mean for SRCA),
+- **Spam**,
+- **Owner** (someone whose pillar focus matches).
+
+Nothing changes until you decide, field by field:
+
+- **Accept** uses the AI's suggestion. Accepting the owner is the same as choosing them under Status and owner, so they get the owner email.
+- **Change** opens a list: pick the right value and choose **Save change**. Your choice is used and recorded next to what the AI said, so we can see how often it's wrong. The list page shows this as the **override rate**.
+
+The AI only sees the message (with the person's name, email addresses and phone numbers taken out), the type they chose, their organization, role and region, and each staff member's role and pillar focus, never staff names. If the AI is down when an inquiry arrives, the box says **Untriaged**; choose **Run triage** to try again. **Run triage again** replaces the suggestions and clears the decisions (past changes stay recorded).
+
+Admins: set who looks after which pillars under **Pillar focus for AI triage** at the bottom of the list page. The AI uses it from the next triage.
+
+**Drafting and sending a reply**
+
+The **Reply** box on an inquiry's page is for your first answer to them.
+
+1. Choose **Draft a reply** for an AI first draft, or just type your own. The AI may only use what's in their message and a short description of SRCA from our website. It's told not to invent facts, numbers, dates or promises. If the draft has numbers that aren't in their message, the page lists them: check those first.
+2. Read and edit every sentence. **Save draft** keeps it without sending.
+3. Choose **Send** to email it from SRCA's address. Replies come back to the office inbox. Sending marks the inquiry as responded. Or choose **Copy**, paste it into your own email, and then choose **Mark responded**.
+
+Nothing is ever sent unless you choose **Send**. If sending fails, your text is kept and nothing reached them: try again or use **Copy**.
+
+Every status change, owner change, note, responded mark, added contact, AI accept or change, draft, sent reply and export is recorded in the **Audit log** with your name.
 
 **Exporting (Admins)**
 
