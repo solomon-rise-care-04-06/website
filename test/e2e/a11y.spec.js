@@ -370,4 +370,62 @@ test.describe('admin pages (desktop)', () => {
     await db.query(`DELETE FROM organization WHERE org_id = $1`, [org.org_id]);
     expect(ours).toEqual([]);
   });
+
+  // University project board (routes/admin-projects.js): the list with a
+  // refused form, a project, and the application panel on its inquiry in
+  // each state (to score, approved with milestones), at phone width, and
+  // read-only for a viewer.
+  test('/admin/projects and the university application panel', async ({ page, context }) => {
+    const ours = [];
+    const check = async (name) => ours.push(...(await scan(page, `admin: ${name}`)).filter((v) => v.owner === 'ours'));
+    const stamp = Date.now();
+    const { rows: [editor] } = await db.query(`SELECT user_id FROM app_user WHERE email = 'editor@example.org'`);
+    const { rows: [proj] } = await db.query(`INSERT INTO university_project (title, problem_statement, skills_needed, funding_usd, apply_by)
+      VALUES ($1, 'Water tanks run dry without warning.', 'IoT', 2000, '2099-01-31') RETURNING uproject_id`, [`A11y project ${stamp}`]);
+    const { rows: [c] } = await db.query(`INSERT INTO contact (email, first_name, last_name, contact_type) VALUES ($1, 'Ana', 'Axe', 'university') RETURNING contact_id`, [`a11y-uni-${stamp}@example.edu`]);
+    const { rows: [inq] } = await db.query(`INSERT INTO inquiry (contact_id, inquiry_type, message, source_page) VALUES ($1, 'university', 'We would like to apply.', '/contact') RETURNING inquiry_id`, [c.contact_id]);
+    const { rows: [app] } = await db.query(`INSERT INTO university_application (uproject_id, contact_id, inquiry_id, team_size, proposal)
+      VALUES ($1, $2, $3, 3, 'A sensor that texts staff.') RETURNING application_id`, [proj.uproject_id, c.contact_id, inq.inquiry_id]);
+    await db.query(`INSERT INTO application_score (application_id, criterion_id, reviewer_id, score, comment)
+      SELECT $1, criterion_id, $2, max_points - 1, 'Fine' FROM rubric_criterion`, [app.application_id, editor.user_id]);
+    const staff = await createStaffSession(db, { id: editor.user_id, role: 'editor' }, 'e2e-only-secret');
+    await context.addCookies([{ name: staff.name, value: encodeURIComponent(staff.value), domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax' }]);
+
+    await page.goto('/admin/projects');
+    await expect(page.getByRole('heading', { level: 1, name: 'University projects' })).toBeVisible();
+    await check('projects list');
+    await page.getByRole('button', { name: 'Add project' }).click(); // empty: refused, errors shown
+    await expect(page.getByText('Give the project a title')).toBeVisible();
+    await check('projects list with form errors');
+    await page.goto(`/admin/projects/${proj.uproject_id}`);
+    await check('project detail');
+    await page.goto(`/admin/inquiries/${inq.inquiry_id}`);
+    await expect(page.getByRole('heading', { level: 2, name: 'University application' })).toBeVisible();
+    await check('inquiry with application to score');
+    await db.query(`UPDATE university_application SET status = 'approved', decided_by = $2, decided_at = now() WHERE application_id = $1`, [app.application_id, editor.user_id]);
+    await db.query(`INSERT INTO milestone (application_id, milestone_no, title, funding_usd, status, progress_report, report_submitted_at) VALUES
+      ($1, 1, 'Plan', 500, 'reported', 'Plan agreed.', now()), ($1, 2, 'Prototype', 1500, 'open', NULL, NULL)`, [app.application_id]);
+    await page.goto(`/admin/inquiries/${inq.inquiry_id}`);
+    await expect(page.getByRole('button', { name: 'Approve report for milestone 1' })).toBeVisible();
+    await check('inquiry with approved application and milestones');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await check('inquiry with milestones at phone width');
+    await page.goto('/admin/projects');
+    await check('projects list at phone width');
+
+    const { rows: [viewerUser] } = await db.query(
+      `INSERT INTO app_user (email, full_name, role) VALUES ($1, 'A11y Uni Viewer', 'viewer') RETURNING user_id`, [`a11y-uni-viewer-${stamp}@example.org`]);
+    const viewer = await createStaffSession(db, { id: viewerUser.user_id, role: 'viewer' }, 'e2e-only-secret');
+    await context.addCookies([{ name: viewer.name, value: encodeURIComponent(viewer.value), domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax' }]);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/admin/projects/${proj.uproject_id}`);
+    await check('project detail (viewer)');
+    await page.goto(`/admin/inquiries/${inq.inquiry_id}`);
+    await check('inquiry with application (viewer)');
+
+    await db.query(`DELETE FROM university_project WHERE uproject_id = $1`, [proj.uproject_id]);
+    await db.query(`DELETE FROM inquiry WHERE contact_id = $1`, [c.contact_id]);
+    await db.query(`DELETE FROM contact WHERE contact_id = $1`, [c.contact_id]);
+    expect(ours).toEqual([]);
+  });
 });

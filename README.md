@@ -91,7 +91,9 @@ Docs:
 - [Handoff: the whole site](docs/handoff.md): why SRCA can trust it, threat model, build vs buy, running costs and the accounts SRCA must own
 - [AI disclosure statement](docs/ai-disclosure.md): how the team used AI tools to build this (teammates' sections are drafts for them to confirm)
 - [Staff guide: reviewing field entries](docs/admin-guide-field.md) (for SRCA staff)
+- [Staff guide: university projects](docs/admin-guide-projects.md) (for SRCA staff): scoring, approving and paying university applications
 - [Runbook](docs/runbook.md): sync stuck, photo uploads, Coach, keys, lost phones, RDS scripts
+- [University board: what Ash adds to the public site](docs/university-board-for-ash.md)
 - [Threat model, AI disclosure, known issues and quality checks](docs/field-app-handoff.md)
 - [AI triage accuracy](docs/ai-accuracy.md): how often the AI's inquiry suggestions were right on 34 test inquiries, every miss, and what staff should watch for
 - [Design plan](docs/field-app-plan.md): how sync, photos and the Coach work, and why

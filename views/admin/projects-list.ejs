@@ -1,0 +1,50 @@
+<%# /admin/projects: every university project with its application counts.
+    Editors and admins also get "Add a project". %>
+<%- include('field/shell-head') %>
+<main id="main" class="admin-main">
+  <section class="admin-welcome" aria-labelledby="page-title">
+    <p class="admin-eyebrow">University project board</p>
+    <h1 id="page-title" class="srca-heading--hunter">University projects</h1>
+    <p class="admin-intro">University teams apply through the contact form. Open an application from its project to score it, approve it and pay its milestones.</p>
+  </section>
+
+  <% if (message) { %>
+  <p class="srca-notice<%= message.type === 'error' ? ' srca-notice--error' : '' %>" role="<%= message.type === 'error' ? 'alert' : 'status' %>"><%= message.text %></p>
+  <% } %>
+
+  <section class="admin-section" aria-labelledby="projects-title">
+    <div class="admin-section-heading"><h2 id="projects-title">Projects</h2></div>
+    <% if (!projects.length) { %>
+    <p>No projects yet.</p>
+    <% } else { %>
+    <div class="srca-table-wrap">
+      <table class="srca-table crm-table admin-cards">
+        <caption class="srca-visually-hidden">University projects: open first, then funded, then closed</caption>
+        <thead>
+          <tr><th scope="col">Project</th><th scope="col">Status</th><th scope="col">Apply by</th><th scope="col" class="srca-numeric">Funding</th><th scope="col" class="srca-numeric">Applications</th><th scope="col" class="srca-numeric">To review</th></tr>
+        </thead>
+        <tbody>
+          <% for (const p of projects) { %>
+          <tr>
+            <th scope="row"><a class="srca-link" href="/admin/projects/<%= p.uproject_id %>"><%= p.title %></a><% if (p.pillar_name) { %><br><span class="srca-small"><%= p.pillar_name %></span><% } %></th>
+            <td data-label="Status"><%= STATUS_LABELS[p.status] %><% if (p.status === 'open' && !p.accepting) { %> <span class="review-chip review-chip--yellow">Deadline passed</span><% } %></td>
+            <td data-label="Apply by"><%= p.apply_by ? showDate(p.apply_by) : 'No deadline' %></td>
+            <td data-label="Funding" class="srca-numeric"><%= p.funding_usd == null ? 'Not set' : dollars(p.funding_usd) %></td>
+            <td data-label="Applications" class="srca-numeric"><%= p.applications %></td>
+            <td data-label="To review" class="srca-numeric"><%= p.to_review %></td>
+          </tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+  </section>
+
+  <% if (canEditProjects) { %>
+  <section class="admin-section" aria-labelledby="add-title">
+    <div class="admin-section-heading"><h2 id="add-title">Add a project</h2></div>
+    <%- include('project-form', { action: '/admin/projects', button: 'Add project', idp: 'new-', values }) %>
+  </section>
+  <% } %>
+</main>
+<%- include('field/shell-foot') %>
