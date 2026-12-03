@@ -1,0 +1,28 @@
+<%- include('field/head') %>
+<main id="main" class="review-main">
+  <p><a class="srca-link" href="/admin/content">Back to public content</a></p>
+  <h1>Version history: <%= block.label %></h1>
+  <% if (notice) { %><p class="srca-notice" role="status"><%= notice %></p><% } %>
+  <% if (!versions.length) { %><p>No versions have been saved.</p><% } %>
+  <% for (const version of versions) { %>
+  <section class="review-section" aria-labelledby="version-<%= version.version_id %>">
+    <h2 id="version-<%= version.version_id %>" class="srca-h3">Version <%= version.version_id %> · <%= version.status %></h2>
+    <p class="srca-small">Saved by <%= version.created_by_name %> on <%= new Date(version.created_at).toLocaleString() %><% if (version.published_at) { %>; published by <%= version.published_by_name || 'staff member' %> on <%= new Date(version.published_at).toLocaleString() %><% } %></p>
+    <pre class="srca-pre"><%= version.body %></pre>
+    <p><a class="srca-link" href="/admin/content/<%= block.block_id %>/preview/<%= version.version_id %>">Preview this version</a></p>
+    <% if (canEdit) { %>
+    <form method="post" action="/admin/content/<%= block.block_id %>/versions/<%= version.version_id %>/restore">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button class="srca-button srca-button--secondary" type="submit">Copy into a new draft</button>
+    </form>
+    <% } %>
+    <% if (canPublish && version.status === 'draft') { %>
+    <form method="post" action="/admin/content/<%= block.block_id %>/versions/<%= version.version_id %>/publish">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button class="srca-button" type="submit">Publish this version</button>
+    </form>
+    <% } %>
+  </section>
+  <% } %>
+</main>
+<%- include('field/foot') %>

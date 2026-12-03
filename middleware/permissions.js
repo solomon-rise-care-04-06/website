@@ -2,17 +2,22 @@ const ROLE_PERMISSIONS = Object.freeze({
   admin: Object.freeze([
     'dashboard:view', 'field:read', 'field:review', 'conflicts:resolve',
     'staff:manage', 'playbook:read', 'playbook:edit',
+    'content:read', 'content:edit', 'content:publish',
     'supporter-drafts:read', 'supporter-drafts:manage', 'digest:read',
     'audit:read', 'crm:read', 'crm:edit', 'crm:export',
   ]),
   editor: Object.freeze([
     'dashboard:view', 'field:read', 'field:review', 'conflicts:resolve',
     'playbook:read', 'playbook:edit', 'supporter-drafts:read',
+    'content:read', 'content:edit', 'content:publish',
     'supporter-drafts:manage', 'digest:read', 'crm:read', 'crm:edit',
   ]),
   viewer: Object.freeze([
     'dashboard:view', 'field:read', 'playbook:read',
-    'supporter-drafts:read', 'digest:read', 'crm:read',
+    'content:read', 'supporter-drafts:read', 'digest:read', 'crm:read',
+  ]),
+  field: Object.freeze([
+    'content:read', 'content:edit',
   ]),
 });
 

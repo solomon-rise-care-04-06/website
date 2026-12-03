@@ -126,11 +126,11 @@ Staff with `playbook:edit` (Admin, Editor) do this on **Playbook Pijin text** (`
 
 Not possible from `/admin/staff` yet: that page manages only Admin, Editor and Viewer accounts, and a field agent can't enrol an authenticator there. In production a field agent needs a password and an enrolled authenticator (the development-only `FIELD_STUB_PASSWORD` is ignored when `NODE_ENV=production`). This needs a change to the staff page (Heidi's); it's listed in `docs/field-app-handoff.md` under known issues.
 
-## Run the admin auth migration and playbook cards on RDS
+## Run the admin auth migration, playbook cards, and public content migration on RDS
 
-Both scripts are safe to run twice: the migration only adds what's missing, and the cards script skips cards that already exist, so it never overwrites a card staff have edited. **Never run `npm run db:init` on RDS**: it loads demo data.
+All three scripts are safe to run twice: the auth migration only adds what's missing, the cards script skips cards that already exist, and the public content migration only updates exact original demo text. It preserves content that staff have edited. **Never run `npm run db:init` on RDS**: it loads demo data.
 
-1. Connect to the jump box (Frankie's set-up in `infra/`), and get the two files there, e.g. `git clone` the repo or copy `db/admin_auth_migration.sql` and `db/seed/playbook_cards.sql`.
+1. Connect to the jump box (Frankie's set-up in `infra/`), and get the three files there, e.g. `git clone` the repo or copy `db/admin_auth_migration.sql`, `db/seed/playbook_cards.sql`, and `db/public_content_migration.sql`.
 2. Get the `srca_owner` password from Secrets Manager (the database owner secret, not the app's), and the RDS CA bundle (`global-bundle.pem`; never commit it).
 3. Run, as `srca_owner`:
    ```bash
@@ -139,6 +139,8 @@ Both scripts are safe to run twice: the migration only adds what's missing, and 
         -v ON_ERROR_STOP=1 -f db/admin_auth_migration.sql
    psql "host=<rds endpoint> port=5432 dbname=<db name> user=srca_owner sslmode=verify-full sslrootcert=global-bundle.pem" \
         -v ON_ERROR_STOP=1 -f db/seed/playbook_cards.sql
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=srca_owner sslmode=verify-full sslrootcert=global-bundle.pem" \
+        -v ON_ERROR_STOP=1 -f db/public_content_migration.sql
    unset PGPASSWORD
    ```
 4. Check: `SELECT count(*) FROM playbook_card WHERE card_code LIKE 'PB-%';` returns 24, and `\d admin_auth_rate_limit` shows the table.

@@ -64,14 +64,17 @@ After the database is initialized, create the first admin interactively with
 will enroll its authenticator app at first sign-in. Admins can then create staff
 accounts under **Staff and access**; share initial passwords privately.
 
-Server-side permissions define three roles: **Admin** manages staff, roles,
-account status, and audit records; **Editor** is authorized for review and
-content workflows but cannot manage staff or access audit/export functions;
-**Viewer** can read staff-facing information but cannot make changes. Newly
-created staff must enroll MFA before they can use the admin site. Role and
-active status are rechecked on each admin request, so access changes take
-effect immediately. Field review is available at `/admin/review`; content
-workflows can use the same permission checks as those pages are added.
+Server-side permissions define four roles: **Admin** manages staff, roles,
+account status, and audit records; **Editor** can review field entries and
+publish public content but cannot manage staff or access audit/export
+functions; **Viewer** can read staff-facing information and content history
+but cannot make changes; **Field** can edit and save public content drafts but
+cannot publish. Public content drafts and version history are available at
+`/admin/content`; only Editors and Admins can publish. Field users can sign in
+there with their staff password and MFA, while their Field app sign-in remains
+available separately. Newly created staff must enroll MFA before they can use
+the admin site. Role and active status are rechecked on each admin request, so
+access changes take effect immediately.
 
 The additive `db/admin_auth_migration.sql` extends the existing `app_user`
 password hash column for scrypt hashes, adds MFA replay protection, and creates
@@ -118,7 +121,7 @@ Docs:
 
 ### Never run `npm run db:init` against RDS
 
-`db:init` applies `db/schema.sql` and Frankie's **demo** data (`db/seed.sql`). On the production database that would clash with or overwrite real records. On RDS, run only the two scripts that are safe to repeat, as `srca_owner` from the jump box: `db/admin_auth_migration.sql` and `db/seed/playbook_cards.sql`. Exact steps are in the [runbook](docs/runbook.md#run-the-admin-auth-migration-and-playbook-cards-on-rds).
+`db:init` applies `db/schema.sql` and Frankie's **demo** data (`db/seed.sql`). On the production database that would clash with or overwrite real records. On RDS, run only the three repeatable scripts as `srca_owner` from the jump box: `db/admin_auth_migration.sql`, `db/seed/playbook_cards.sql`, and `db/public_content_migration.sql`. Exact steps are in the [runbook](docs/runbook.md#run-the-admin-auth-migration-playbook-cards-and-public-content-migration-on-rds).
 
 ### Updating the phone app
 

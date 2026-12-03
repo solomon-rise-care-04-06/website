@@ -42,6 +42,10 @@
       </div>
     </header>
 
+    <% if (typeof previewMode !== 'undefined' && previewMode) { %>
+    <aside class="srca-notice" role="status">Draft preview. Only signed-in staff can see this page.</aside>
+    <% } %>
+
     <main id="main" class="site-width page-content srca-typography">
       <%- include(contentView) %>
     </main>

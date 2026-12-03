@@ -90,12 +90,6 @@ async function loadPendingUser(req) {
 async function completeLogin(req, res, user) {
   const next = safeNext(req.session.pendingNext);
   await sessionRegenerate(req);
-  if (user.role === 'field') {
-    return res.set('Cache-Control', 'no-store').render('admin/field-ready', {
-      title: 'Field app setup complete',
-      stylesheets: AUTH_STYLESHEETS,
-    });
-  }
   req.session.user = {
     id: user.user_id,
     user_id: user.user_id,
@@ -105,7 +99,7 @@ async function completeLogin(req, res, user) {
     mfaPassed: true,
   };
   req.session.csrfToken = csrfToken(req);
-  res.redirect(next);
+  res.redirect(user.role === 'field' ? '/admin/content' : next);
 }
 
 function renderMfa(req, res, { email, error = '', status = 200 }) {
@@ -127,6 +121,9 @@ function renderEnrollment(req, res, { email, secret = '', error = '', status = 2
 function renderStaff(res, req, staff, { notice = '', error = '', status = 200 } = {}) {
   const permissionRows = [
     { label: 'View dashboard and read records', roles: ['admin', 'editor', 'viewer'] },
+    { label: 'View public content and version history', roles: ['admin', 'editor', 'viewer', 'field'] },
+    { label: 'Edit and save public content drafts', roles: ['admin', 'editor', 'field'] },
+    { label: 'Publish public content', roles: ['admin', 'editor'] },
     { label: 'Review field entries', roles: ['admin', 'editor'] },
     { label: 'Resolve sync conflicts', roles: ['admin', 'editor'] },
     { label: 'Edit playbook and supporter drafts', roles: ['admin', 'editor'] },
@@ -163,7 +160,9 @@ router.get('/preview', (req, res) => {
 });
 
 router.get('/login', (req, res) => {
-  if (req.session?.user?.mfaPassed) return res.redirect('/admin');
+  if (req.session?.user?.mfaPassed) {
+    return res.redirect(req.session.user.role === 'field' ? '/admin/content' : '/admin');
+  }
   renderLogin(req, res, { next: req.query.next });
 });
 
@@ -355,6 +354,7 @@ router.get('/', requirePermission('dashboard:view'), async (req, res) => {
     roleLabel: user.localPreview ? 'Local preview' : (ROLE_LABELS[user.role] || 'Staff'),
     canManageStaff: !user.localPreview && hasPermission(user.role, 'staff:manage'),
     canReadAudit: !user.localPreview && hasPermission(user.role, 'audit:read'),
+    canEditContent: !user.localPreview && hasPermission(user.role, 'content:edit'),
     metrics,
     csrfToken: csrfToken(req),
     stylesheets: ADMIN_STYLESHEETS,

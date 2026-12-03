@@ -95,6 +95,7 @@ app.get('/healthz', (req, res) => res.status(200).send('ok'));
 // answered there; everything else under /admin falls through to Heidi's router.
 app.use('/admin', require('./routes/admin-field'));
 app.use('/admin', require('./routes/admin-inquiries'));
+app.use('/admin', require('./routes/admin-content'));
 app.use('/admin', require('./routes/admin'));
 app.use('/field', require('./routes/field'));
 app.use('/', require('./routes/public'));

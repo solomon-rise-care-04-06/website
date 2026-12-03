@@ -1,0 +1,43 @@
+<%- include('field/head') %>
+<main id="main" class="review-main">
+  <h1>Public website content</h1>
+  <p>Edit page text and save it as a draft. Drafts are private until an Editor or Admin publishes them.</p>
+  <% if (notice) { %><p class="srca-notice" role="status"><%= notice %></p><% } %>
+  <% if (error) { %><p class="srca-notice srca-notice--error" role="alert"><%= error %></p><% } %>
+
+  <% if (!blocks.length) { %>
+    <p>No editable content blocks are configured yet.</p>
+  <% } %>
+  <% for (const block of blocks) { %>
+  <section class="review-section" aria-labelledby="block-<%= block.block_id %>">
+    <h2 id="block-<%= block.block_id %>" class="srca-h3"><%= block.label %></h2>
+    <p class="srca-small">Page: <%= block.page_key %> · <%= block.version_count %> saved version<%= block.version_count === 1 ? '' : 's' %></p>
+    <dl class="review-facts">
+      <dt>Published</dt><dd><%= block.published_at ? new Date(block.published_at).toLocaleString() : 'No published version' %></dd>
+      <dt>Draft</dt><dd><%= block.draft_at ? new Date(block.draft_at).toLocaleString() : 'No saved draft' %></dd>
+    </dl>
+    <% if (canEdit) { %>
+    <form method="post" action="/admin/content/<%= block.block_id %>/drafts">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <label for="body-<%= block.block_id %>">Draft text<% if (block.max_length) { %> (up to <%= block.max_length %> characters)<% } %></label>
+      <textarea id="body-<%= block.block_id %>" name="body" rows="5"<% if (block.max_length) { %> maxlength="<%= block.max_length %>"<% } %> required><%= block.draft_body || block.published_body || '' %></textarea>
+      <button class="srca-button" type="submit">Save draft</button>
+    </form>
+    <% } else { %>
+      <p><strong>Current published text</strong></p>
+      <pre class="srca-pre"><%= block.published_body || 'No version has been published.' %></pre>
+    <% } %>
+    <p><a class="srca-link" href="/admin/content/<%= block.block_id %>/history">View version history</a></p>
+    <% if (canPublish && block.draft_version_id) { %>
+    <form method="post" action="/admin/content/<%= block.block_id %>/versions/<%= block.draft_version_id %>/publish">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button class="srca-button srca-button--secondary" type="submit">Publish saved draft</button>
+    </form>
+    <% } %>
+    <% if (block.draft_version_id) { %>
+    <p><a class="srca-link" href="/admin/content/<%= block.block_id %>/preview/<%= block.draft_version_id %>">Preview saved draft</a></p>
+    <% } %>
+  </section>
+  <% } %>
+</main>
+<%- include('field/foot') %>

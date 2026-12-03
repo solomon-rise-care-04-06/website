@@ -83,6 +83,15 @@
           <a class="srca-button srca-button--secondary" href="/admin/staff">Field staff</a>
         </article>
         <% } %>
+        <article class="admin-card admin-tool-card">
+          <h3>Public website content</h3>
+          <% if (canEditContent) { %>
+          <p>Edit page text, save drafts, and review earlier versions. Editors and admins can publish approved changes.</p>
+          <% } else { %>
+          <p>Read published page text and review earlier versions.</p>
+          <% } %>
+          <a class="srca-button srca-button--secondary" href="/admin/content">Open content editor</a>
+        </article>
         <% if (canReadAudit) { %>
         <article class="admin-card admin-tool-card">
           <h3>Staff account activity</h3>

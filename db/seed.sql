@@ -94,10 +94,10 @@ INSERT INTO newsletter (newsletter_id, period_start, period_end, subject, body_h
   (2, '2026-09-15', '2026-09-28', 'SRCA update: September 15-28', '<p>12 Gizo roofs measured for cyclone repairs.</p>', 'draft', true, NULL, NULL, NULL, '2026-09-29 09:00');
 
 INSERT INTO content_version (version_id, block_id, body, status, created_by, created_at, published_by, published_at) VALUES
-  (1, 1, 'Rising together in the Solomon Islands', 'published', 2, '2026-08-30 10:00', 1, '2026-08-30 12:00'),
+  (1, 1, 'Our Mission', 'published', 2, '2026-08-30 10:00', 1, '2026-08-30 12:00'),
   (2, 1, 'Rise and care, together', 'draft', 2, '2026-09-12 15:00', NULL, NULL),
-  (3, 2, 'Founded in 2025 by Daniel and Ruth Kelly while serving a mission in Honiara.', 'published', 2, '2026-09-01 09:00', 2, '2026-09-03 11:20'),
-  (4, 3, 'Questions? Reach a named person below.', 'published', 2, '2026-08-28 10:00', 2, '2026-08-28 10:30');
+  (3, 2, 'Corey and Janis Lindley founded Solomon Rise and Care Association in 2025 with support from Solomon Islanders. While serving an 18-month mission for The Church of Jesus Christ of Latter-day Saints, they saw needs in education, housing, and livelihoods that the association was established to address.', 'published', 2, '2026-09-01 09:00', 2, '2026-09-03 11:20'),
+  (4, 3, 'Get in touch with the Honiara team to ask about giving, propose a partnership, or learn more about our work.', 'published', 2, '2026-08-28 10:00', 2, '2026-08-28 10:30');
 
 INSERT INTO governance_document (document_id, title, doc_type, fiscal_year, s3_key, file_bytes, is_public, uploaded_by, published_at) VALUES
   (1, '2025 Annual Report', 'annual_report', 2025, 'docs/annual-2025.pdf', 2400000, true, 1, '2026-02-15 10:00'),

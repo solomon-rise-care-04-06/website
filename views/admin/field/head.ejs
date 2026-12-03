@@ -23,7 +23,7 @@
       <img src="/brand/03-symbol-only.svg" alt="">
       <span><strong>Solomon Rise &amp; Care</strong><small>Staff workspace</small></span>
     </a>
-    <%- include('../navigation', { navClass: 'srca-nav', activePage: locals.navCurrent || 'review', showFieldLinks: true, canManageStaff: locals.canManageStaff, canReadAudit: locals.canReadAudit }) %>
+    <%- include('../navigation', { navClass: 'srca-nav', activePage: locals.navCurrent || 'review', showFieldLinks: true, canManageStaff: locals.canManageStaff, canReadAudit: locals.canReadAudit, canViewDashboard: locals.canViewDashboard, canFieldReview: locals.canFieldReview }) %>
     <%# Same account area as Heidi's dashboard (views/admin/dashboard.ejs):
         email, role, and Log out posting to her /admin/logout with _csrf. %>
     <% if (locals.account) { %>
