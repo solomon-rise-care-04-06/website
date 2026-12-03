@@ -125,6 +125,7 @@ app.use('/admin', require('./routes/admin-okrs'));
 app.use('/admin', require('./routes/admin-field'));
 app.use('/admin', require('./routes/admin-inquiries'));
 app.use('/admin', require('./routes/admin-projects'));
+app.use('/admin', require('./routes/admin-places'));
 app.use('/admin', require('./routes/admin-content'));
 app.use('/admin', require('./routes/admin'));
 app.use('/field', require('./routes/field'));

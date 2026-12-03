@@ -1,0 +1,168 @@
+<%# Add (place null) or edit one project or business (routes/admin-places.js).
+    Editors and admins get the form; viewers get the facts. A business's
+    "what it does" line is typed here only when it's created; after that it
+    is edited in Site content, so its version history stays in one place.
+    The server checks everything again (lib/places.js, zod). %>
+<%- include('field/shell-head') %>
+<% const isNew = !place; const isBiz = kind === 'business'; const e = errors || {};
+   const val = (k) => (values[k] == null ? '' : values[k]);
+   const errAttr = (k, help) => (e[k] ? ` aria-invalid="true" aria-describedby="${k}-error${help ? ` ${help}` : ''}"` : (help ? ` aria-describedby="${help}"` : ''));
+   const errText = (k) => (e[k] ? `<p id="${k}-error" class="srca-error">${e[k].replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))}</p>` : ''); %>
+<main id="main" class="admin-main">
+  <section class="admin-welcome" aria-labelledby="page-title">
+    <p class="admin-eyebrow"><%= isBiz ? 'Business' : 'Project' %></p>
+    <h1 id="page-title" class="srca-heading--hunter"><%= isNew ? `Add a ${isBiz ? 'business' : 'project'}` : place.name %></h1>
+    <p class="admin-intro"><a class="srca-link" href="/admin/places">All projects &amp; businesses</a></p>
+  </section>
+
+  <% if (message) { %>
+  <p class="srca-notice<%= message.type === 'error' ? ' srca-notice--error' : '' %>" role="<%= message.type === 'error' ? 'alert' : 'status' %>"><%= message.text %></p>
+  <% } %>
+
+  <% if (!isNew) { %>
+  <section class="admin-section" aria-labelledby="status-title">
+    <div class="admin-section-heading"><h2 id="status-title">At a glance</h2></div>
+    <dl class="review-facts admin-card">
+      <dt>Status</dt><dd><%= STATUS_LABELS[place.status] || place.status || 'Not set' %></dd>
+      <dt>Public site</dt><dd><%= place.is_public ? 'Shown on the map and public pages' : 'Hidden from the public site' %></dd>
+      <dt>Web address name</dt><dd><%= place.slug %> <span class="srca-small">(made from the name when it was added; it stays the same so links keep working)</span></dd>
+      <% if (!canEditPlaces) { %>
+      <dt>Pillar</dt><dd><%= place.pillar_name %></dd>
+      <% if (isBiz) { %><dt>Project</dt><dd><%= place.project_name %></dd><% } %>
+      <dt>Province</dt><dd><%= place.province_name || 'Not set' %></dd>
+      <dt>Default location</dt><dd><%= place.latitude == null ? 'Not set' : `${Number(place.latitude)}, ${Number(place.longitude)}` %></dd>
+      <% if (!isBiz) { %><dt>Summary</dt><dd><%= place.summary || 'Not set' %></dd><% } %>
+      <% if (isBiz) { %>
+      <dt>Started</dt><dd><%= showDate(place.start_date) || 'Not set' %></dd>
+      <dt>Monthly target to cover its costs</dt><dd><%= place.self_sustain_target_sbd == null ? 'Not set' : sbd(place.self_sustain_target_sbd) %></dd>
+      <dt>Target date</dt><dd><%= showDate(place.target_date) || 'Not set' %></dd>
+      <% } %>
+      <% } %>
+    </dl>
+  </section>
+  <% } %>
+
+  <% if (isBiz && !isNew) { %>
+  <section class="admin-section" aria-labelledby="what-title">
+    <div class="admin-section-heading"><h2 id="what-title">What it does</h2></div>
+    <div class="admin-card">
+      <p><%= place.what_it_does || 'Not written yet.' %></p>
+      <p class="srca-small">This line is edited in Site content, with drafts, publishing and its version history.</p>
+      <p><a class="srca-link" href="/admin/content/businesses/<%= place.id %>">Edit “What it does” in Site content</a></p>
+    </div>
+  </section>
+  <% } %>
+
+  <% if (canEditPlaces) { %>
+  <section class="admin-section" aria-labelledby="form-title">
+    <div class="admin-section-heading"><h2 id="form-title"><%= isNew ? 'Details' : 'Edit details' %></h2></div>
+    <form method="post" action="<%= isNew ? `/admin/places/new?kind=${kind}` : `/admin/places/${kind}/${place.id}` %>" class="admin-card" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="review-edit-grid">
+        <div class="srca-field">
+          <label class="srca-label" for="name">Name</label>
+          <input class="srca-control" id="name" name="name" maxlength="120" required autocomplete="off" value="<%= val('name') %>"<%- errAttr('name') %>>
+          <%- errText('name') %>
+        </div>
+        <% if (isBiz) { %>
+        <div class="srca-field">
+          <label class="srca-label" for="project_id">Project that started it</label>
+          <select class="srca-control" id="project_id" name="project_id" required<%- errAttr('project_id') %>>
+            <option value="">Choose a project…</option>
+            <% for (const p of options.projects) { %><option value="<%= p.project_id %>"<%= String(val('project_id')) === String(p.project_id) ? ' selected' : '' %>><%= p.name %><%= p.status === 'closed' ? ' (closed)' : '' %></option><% } %>
+          </select>
+          <%- errText('project_id') %>
+        </div>
+        <% } %>
+        <div class="srca-field">
+          <label class="srca-label" for="pillar_id">Pillar</label>
+          <select class="srca-control" id="pillar_id" name="pillar_id" required<%- errAttr('pillar_id') %>>
+            <option value="">Choose a pillar…</option>
+            <% for (const p of options.pillars) { %><option value="<%= p.pillar_id %>"<%= String(val('pillar_id')) === String(p.pillar_id) ? ' selected' : '' %>><%= p.name %></option><% } %>
+          </select>
+          <%- errText('pillar_id') %>
+        </div>
+        <div class="srca-field">
+          <label class="srca-label" for="province_id">Province</label>
+          <select class="srca-control" id="province_id" name="province_id"<%- errAttr('province_id') %>>
+            <option value="">Not set</option>
+            <% for (const p of options.provinces) { %><option value="<%= p.province_id %>"<%= String(val('province_id')) === String(p.province_id) ? ' selected' : '' %>><%= p.name %></option><% } %>
+          </select>
+          <%- errText('province_id') %>
+        </div>
+        <div class="srca-field">
+          <label class="srca-label" for="status">Status</label>
+          <select class="srca-control" id="status" name="status" required<%- errAttr('status') %>>
+            <%# An older row can hold a status this kind doesn't use (e.g. a business
+                marked "active"): ask for a choice instead of silently picking one. %>
+            <% if (!KINDS[kind].statuses.includes(val('status'))) { %><option value="" selected>Choose a status…</option><% } %>
+            <% for (const s of KINDS[kind].statuses) { %><option value="<%= s %>"<%= val('status') === s ? ' selected' : '' %>><%= STATUS_LABELS[s] %></option><% } %>
+          </select>
+          <%- errText('status') %>
+        </div>
+        <div class="srca-field">
+          <label class="srca-label" for="latitude">Latitude</label>
+          <input class="srca-control" id="latitude" name="latitude" inputmode="decimal" value="<%= val('latitude') %>"<%- errAttr('latitude', 'location-help') %>>
+          <%- errText('latitude') %>
+        </div>
+        <div class="srca-field">
+          <label class="srca-label" for="longitude">Longitude</label>
+          <input class="srca-control" id="longitude" name="longitude" inputmode="decimal" value="<%= val('longitude') %>"<%- errAttr('longitude', 'location-help') %>>
+          <%- errText('longitude') %>
+        </div>
+      </div>
+      <p id="location-help" class="srca-help">The place’s default location, used for entries saved without GPS. Inside Solomon Islands: latitude <%= BOUNDS.lat[0] %> to <%= BOUNDS.lat[1] %>, longitude <%= BOUNDS.lng[0] %> to <%= BOUNDS.lng[1] %>. Leave both empty if you don’t know it.</p>
+      <% if (!isBiz) { %>
+      <div class="srca-field">
+        <label class="srca-label" for="summary">Summary</label>
+        <textarea class="srca-control" id="summary" name="summary" rows="3" maxlength="300"<%- errAttr('summary') %>><%= val('summary') %></textarea>
+        <%- errText('summary') %>
+      </div>
+      <% } else { %>
+      <% if (isNew) { %>
+      <div class="srca-field">
+        <label class="srca-label" for="what_it_does">What it does</label>
+        <p id="what-help" class="srca-help">One line for the public site, plain text, up to 300 characters. Later changes go through Site content.</p>
+        <textarea class="srca-control" id="what_it_does" name="what_it_does" rows="2" maxlength="300"<%- errAttr('what_it_does', 'what-help') %>><%= val('what_it_does') %></textarea>
+        <%- errText('what_it_does') %>
+      </div>
+      <% } %>
+      <div class="review-edit-grid">
+        <div class="srca-field">
+          <label class="srca-label" for="start_date">Start date</label>
+          <input class="srca-control" id="start_date" name="start_date" type="date" value="<%= val('start_date') %>"<%- errAttr('start_date') %>>
+          <%- errText('start_date') %>
+        </div>
+        <div class="srca-field">
+          <label class="srca-label" for="self_sustain_target_sbd">Monthly target to cover its costs (SBD)</label>
+          <input class="srca-control" id="self_sustain_target_sbd" name="self_sustain_target_sbd" inputmode="decimal" value="<%= val('self_sustain_target_sbd') %>"<%- errAttr('self_sustain_target_sbd') %>>
+          <%- errText('self_sustain_target_sbd') %>
+        </div>
+        <div class="srca-field">
+          <label class="srca-label" for="target_date">Target date</label>
+          <input class="srca-control" id="target_date" name="target_date" type="date" value="<%= val('target_date') %>"<%- errAttr('target_date') %>>
+          <%- errText('target_date') %>
+        </div>
+      </div>
+      <% } %>
+      <div class="review-inline-check">
+        <input class="srca-checkbox" type="checkbox" id="is_public" name="is_public"<%= val('is_public') === 'on' || val('is_public') === true ? ' checked' : '' %>>
+        <label class="srca-label" for="is_public">Show on the public site (map and public pages)</label>
+      </div>
+      <button class="srca-button" type="submit"><%= isNew ? `Add ${isBiz ? 'business' : 'project'}` : 'Save changes' %></button>
+    </form>
+  </section>
+
+  <% if (!isNew && place.status !== 'closed') { %>
+  <section class="admin-section" aria-labelledby="archive-title">
+    <div class="admin-section-heading"><h2 id="archive-title">Archive</h2></div>
+    <form method="post" action="/admin/places/<%= kind %>/<%= place.id %>/archive" class="admin-card">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <p>Sets the status to Closed. Field staff can’t pick it for new entries after their next sync. Nothing is deleted: old entries and reports keep it, and you can set the status back at any time.</p>
+      <button class="srca-button srca-button--secondary" type="submit">Archive this <%= isBiz ? 'business' : 'project' %></button>
+    </form>
+  </section>
+  <% } %>
+  <% } %>
+</main>
+<%- include('field/shell-foot') %>
