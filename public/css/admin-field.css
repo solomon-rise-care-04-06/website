@@ -79,3 +79,9 @@
   .conflict-table tr { border-bottom: 1px solid var(--border-subtle); }
   .conflict-table td[data-label]::before { content: attr(data-label); display: block; font-size: var(--text-small); color: var(--disabled-text); }
 }
+
+/* Newsletter preview (/admin/newsletters/:id): the issue's own headings sit
+   one step below the page's section headings; photos fit the card. */
+.newsletter-preview h2 { font-size: var(--text-h3); }
+.newsletter-preview figure { margin: var(--space-4) 0; }
+.newsletter-preview img { display: block; }

@@ -120,6 +120,45 @@ If the agent gets stuck at step 3 or 5 (for example, they deleted the authentica
 
 **The old workaround.** Before field agent accounts existed, Editors sometimes signed in to the field app with their own staff account, and that still works. It isn't recommended: an Editor can also approve entries, so the same person could record an entry and approve it, and their Coach questions and entries mix with their review work. Give everyone who collects data in the field a Field agent account.
 
+## 8. Making, checking and publishing a newsletter
+
+A newsletter issue is a short update for supporters, built from approved field entries. It goes on the public **News** page (`/news`) once an Admin or Editor approves it. Email sending isn't switched on yet: it turns on after SRCA's email service (Amazon SES) gets production access.
+
+**Viewers** can read every issue and its figures but see no buttons.
+
+**Making a draft**
+
+1. Open **Newsletter** in the menu (`/admin/newsletters`).
+2. Under **New draft**, choose the period (the last 14 days are filled in) and choose **New draft**. It can take up to 15 seconds.
+3. The draft uses only **approved** entries dated in that period, their **published** stories, and photos where everyone in them agreed to the **Newsletter** as well as the website. Pending and rejected entries are never counted. Entries you ticked **Feature in newsletter** are mentioned first.
+
+The AI writes the first version of the text, but never the numbers: every number comes straight from the entries. If the AI is down or slow, the draft comes from a plain built-in template with the same numbers; the page tells you which.
+
+**Checking it**
+
+- **Figures and their source entries** lists every number with the entries it came from. Open an entry to check a number. A number that looks wrong usually means an entry needs correcting, not the newsletter.
+- **Preview, as /news shows it** is exactly what the public will see.
+- Read every sentence. The AI is told to use only the facts given, but you're the check.
+- Stories and photos appear only while consent allows them. If someone later withdraws consent, their story or photo disappears from every issue, past ones included, by itself.
+
+**Editing**
+
+Change the **Subject**, **Summary** (shown in the list on /news) and **Text**, then choose **Save draft**. The text is simple HTML: `<p>` paragraphs, `<h2>`/`<h3>` headings, `<ul>`/`<ol>` lists with `<li>`, `<strong>`, `<em>`, and links starting `https://` or `/`. Anything else is removed when you save. Placeholders:
+- `{fig:3}` shows figure 3 from the table. Don't type numbers yourself if a figure exists for it.
+- A paragraph holding only `<p>{story:…}</p>` or `<p>{photo:…}</p>` shows that story or photo. Delete the paragraph to leave it out; move it to move it.
+
+**Publishing**
+
+Choose **Approve and publish to /news**. The issue appears on the News page at once, at `/news/<start date>-to-<end date>`, with your name and the time recorded. After that it can't be edited (so what supporters read is what was approved).
+
+**Taking it down**
+
+On a published issue, write a short **Reason** (required, only staff see it) and choose **Hide from /news**. It leaves the News page at once and its link shows "page not found". It can't be shown again from this page; ask the technical contact if you need that.
+
+**Deleting a draft**
+
+**Delete draft** (drafts only) asks you to confirm on the next page. The entries it used aren't touched, and you can make a new draft for the same period afterwards. One period can have only one issue.
+
 ---
 
 **Something not working?** The technical contact has a runbook (`docs/runbook.md`) for sync problems, photo uploads, the Coach and lost phones.

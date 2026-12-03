@@ -22,8 +22,12 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const TEAMMATE_SELECTORS = [{ owner: 'Heidi (views/admin/navigation.ejs)', test: (t) => /\.srca-nav\b|nav\[aria-label/.test(t) }];
 
 const report = { generated_at: new Date().toISOString(), tags: TAGS, pages: [] };
-async function scan(page, name) {
-  const res = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+// include: scan only that part of the page (the public /news pages: only
+// <main>, which our code renders; the donor layout around it is a teammate's).
+async function scan(page, name, { include } = {}) {
+  const builder = new AxeBuilder({ page }).withTags(TAGS);
+  if (include) builder.include(include);
+  const res = await builder.analyze();
   const violations = res.violations.map((v) => {
     const targets = v.nodes.map((n) => n.target.join(' '));
     const owner = TEAMMATE_SELECTORS.find((o) => targets.every((t) => o.test(t)))?.owner || 'ours';
@@ -175,6 +179,50 @@ test.describe('admin pages (desktop)', () => {
     await db.query(`DELETE FROM sync_conflict WHERE entry_id = $1 OR other_entry_id = $1`, [entryId]);
     await db.query(`DELETE FROM alert WHERE entity_type = 'sync_conflict' AND entity_id = $1`, [String(c.conflict_id)]);
 
+    expect(ours).toEqual([]);
+  });
+
+  test('/admin/newsletters (list, draft, published issue, delete confirm) and the public /news pages', async ({ page, context }) => {
+    const ours = [];
+    const check = async (name, opts) => ours.push(...(await scan(page, name, opts)).filter((v) => v.owner === 'ours'));
+    const { rows: [editor] } = await db.query(`SELECT user_id FROM app_user WHERE email = 'editor@example.org'`);
+    const { rows: [school] } = await db.query(`SELECT project_id FROM project WHERE slug = 'test-school-literacy'`);
+    const entryId = crypto.randomUUID();
+    await db.query(
+      `INSERT INTO field_entry (entry_id, project_id, entry_type, entry_date, people_served, recorded_by, recorded_at, review_status)
+       VALUES ($1, $2, 'visit', '2025-05-02', 9, $3, now(), 'approved')`, [entryId, school.project_id, editor.user_id]);
+    const body = '<p>Our teams served {fig:1} people at {fig:2} site visits.</p><h2>In numbers</h2><ul><li>People served: Education: {fig:1}</li></ul>';
+    const { rows: [draft] } = await db.query(
+      `INSERT INTO newsletter (period_start, period_end, subject, summary, body_html)
+       VALUES ('2025-05-01', '2025-05-14', 'May draft', 'A short summary.', $1) RETURNING newsletter_id`, [body]);
+    const { rows: [issue] } = await db.query(
+      `INSERT INTO newsletter (period_start, period_end, subject, summary, body_html, status, approved_by, approved_at, slug, web_published_at)
+       VALUES ('2025-05-15', '2025-05-28', 'Late May update', 'What the field teams reported.', $1, 'approved', $2, now(), '2025-05-15-to-2025-05-28', now())
+       RETURNING newsletter_id`, [body, editor.user_id]);
+    for (const id of [draft.newsletter_id, issue.newsletter_id]) {
+      await db.query(`INSERT INTO newsletter_source (newsletter_id, entry_id) VALUES ($1, $2)`, [id, entryId]);
+    }
+    const staff = await createStaffSession(db, { id: editor.user_id, role: 'editor' }, 'e2e-only-secret');
+    await context.addCookies([{ name: staff.name, value: encodeURIComponent(staff.value), domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax' }]);
+
+    await page.goto('/admin/newsletters');
+    await expect(page.getByRole('heading', { level: 1, name: 'Newsletter' })).toBeVisible();
+    await check('admin: newsletter list');
+    await page.goto(`/admin/newsletters/${draft.newsletter_id}`);
+    await expect(page.getByRole('heading', { level: 2, name: 'Figures and their source entries' })).toBeVisible();
+    await check('admin: newsletter draft');
+    await page.goto(`/admin/newsletters/${issue.newsletter_id}`);
+    await check('admin: newsletter published');
+    await page.goto(`/admin/newsletters/${draft.newsletter_id}/delete`);
+    await check('admin: newsletter delete confirm');
+    await page.goto('/news');
+    await expect(page.getByRole('link', { name: 'Late May update' })).toBeVisible();
+    await check('public (main only): /news', { include: 'main' });
+    await page.goto('/news/2025-05-15-to-2025-05-28');
+    await expect(page.getByRole('heading', { level: 1, name: 'Late May update' })).toBeVisible();
+    await check('public (main only): /news/<slug>', { include: 'main' });
+
+    await db.query(`DELETE FROM newsletter WHERE newsletter_id = ANY($1::int[])`, [[draft.newsletter_id, issue.newsletter_id]]);
     expect(ours).toEqual([]);
   });
 });

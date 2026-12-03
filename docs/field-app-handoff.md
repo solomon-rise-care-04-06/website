@@ -15,6 +15,7 @@ Owner: Michael (backup: Ash). The design and the reasons behind it are in [field
 | **Photo uploads to S3** | The bucket is **private** (block public access). The phone gets a **presigned POST** valid for 15 minutes, for one key, JPEG only, with `content-length-range` capping it at 1.5 MB; S3 enforces both. Photos are read back only through 1-hour presigned GET links, issued only for photos that may be shown. The server then **re-encodes** each upload with sharp, so a file that isn't a real image is rejected. | A presigned POST stolen within its 15 minutes can upload one JPEG to that one key. |
 | **Location leak in photo metadata** | EXIF (including GPS) is stripped twice: on the phone (drawing through a canvas drops it) and on the server (sharp never keeps metadata). Tested with a real EXIF photo. | The entry itself keeps the GPS point on purpose; it's shown only to staff. |
 | **Personal data sent to AI** | The Coach sends only what's in the AI table below. Before sending, `lib/scrub.js` replaces names from this agent's consent records, phone numbers and email addresses. The business name is never sent. Calls go from our server; the phone never talks to Anthropic. | The scrubber catches known names and number patterns, not every possible identifier typed in free text. |
+| **Newsletter and `/news`** | Every newsletter POST needs Admin or Editor, Heidi's CSRF token and a same-origin `Origin`; each change writes `audit_log`. Only approved issues are public, through `v_public_newsletters`; database constraints refuse a public issue without approval, slug and approver. HTML is sanitized with an allowlist on save **and** on render (no scripts, no images except our own `{photo:}` placeholders, links https or relative only). Stories and photos are re-checked against consent every time a page is shown. | Staff can still write something unwise in the text; approval is the control. |
 | **Replayed or duplicated sync** | Every entry, photo and consent has an ID made on the phone, plus a payload hash; re-sending is harmless (counted as duplicate). Stale edits become conflicts for staff instead of overwriting. | |
 
 ## AI disclosure: the Coach
@@ -29,6 +30,18 @@ Owner: Michael (backup: Ash). The design and the reasons behind it are in [field
 | **When the API is down** | Nothing breaks. The phone already shows the matching playbook cards (offline). The question stays queued and is retried on the agent's next sync; the answer arrives with a later sync. Setting `AI_DRIVER=fake` turns the AI off entirely. |
 | **Who gets the answers** | Only the field agent who asked, who is SRCA staff. Answers never go to the businesses or the public directly: the agent decides what, if anything, to pass on, in their own words. |
 | **Pijin** | Answers come in the question's language. Pijin card texts are drafts until SRCA staff approve them. |
+
+## AI disclosure: the newsletter draft
+
+| | |
+|---|---|
+| **Service** | Same as the Coach: Anthropic API, model `claude-opus-5-5` by default, `inference_geo: "us"` (United States only), through `lib/ai.js`. Each call is logged in `ai_call_log` with `feature = 'newsletter_draft'`. |
+| **When it runs** | Only when an Admin or Editor chooses **New draft** on `/admin/newsletters`. One call per draft. |
+| **What's sent** | The period; SRCA's pillar names; the names of the projects and businesses with approved entries in the period (which are marked to highlight); each figure as a placeholder (`{fig:3}`) with its label and value, all computed by SQL; each story as a placeholder (`{story:<id>}`) with only its project and pillar. The text also goes through `lib/scrub.js` (names from the period's consent records, phone numbers, emails). `buildNewsletterPrompt()` is a pure function and a test checks exactly what it produces. |
+| **Never sent** | Story titles or bodies, people's names, photos or photo ids, GPS locations, consent records, notes, agents' names, anything about the people served. |
+| **What comes back, and the checks** | Prose only. Numbers can't come from the AI: a reply containing any digit outside a figure placeholder is thrown away and the template is used. The HTML is sanitized (allowlist), unknown placeholders are dropped, and every figure, story and photo is filled by our code. Nothing reaches the public until an Admin or Editor approves it. |
+| **Monthly cost estimate** | About 1,000 tokens in and up to 2,000 out per draft: about **$0.05 a draft**, so **well under $1 a month** at a few drafts. Actual cost per call is in `ai_call_log.cost_usd`. |
+| **When the API is down or slow** | Nothing breaks. After 15 seconds (or any failure, refusal or unusable reply) the draft is built from the plain template with the same figures and `ai_generated = false`; the page says so. `AI_DRIVER=fake` turns the AI off entirely. |
 
 ## AI disclosure: conflict merge suggestion (`conflict_merge`)
 
@@ -57,6 +70,9 @@ Owner: Michael (backup: Ash). The design and the reasons behind it are in [field
 - **The merge suggestion is lost on refresh.** It isn't stored, so reloading the page after **Suggest a merge** asks the browser to send the form again (another AI call). **Use suggestion** keeps the choices in the page address instead.
 - **The scrubber in the merge suggestion only knows names it has been told about** (the two agents, their consent records, businesses). A name of someone else typed into a note would still be sent. Same limit as the Coach (threat model above).
 - **Old conflicts with partial snapshots** show "Not recorded in this copy" for the fields they lack. The seed's two conflicts are now full snapshots.
+- **Newsletter email sending isn't enabled yet.** Issues go on the public `/news` page only. Sending by email needs SES production access (SES starts in a sandbox that can only send to verified addresses); there's no "Send email" control until then, and `newsletter.recipient_count` / `sent_at` stay empty.
+- **A hidden newsletter issue can't be shown again from the admin page** (runbook, "Newsletter issues", has the SQL), and an approved issue can't be edited: hide it and make a new one for a different period.
+- **Heidi's inquiry pages still use the old admin header**, not her shell (see #32).
 
 ## Quality checks
 

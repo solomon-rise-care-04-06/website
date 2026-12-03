@@ -1,0 +1,134 @@
+<%# /admin/newsletters/:id: edit a draft, preview it exactly as /news will
+    show it, check every figure against its source entries, then approve and
+    publish, hide, or delete. Buttons only for admin and editor. %>
+<%- include('field/shell-head') %>
+<% const n = newsletter; const isDraft = n.status === 'draft'; const onWeb = n.web_published_at && !n.web_hidden_at; %>
+<main id="main" class="admin-main">
+  <section class="admin-welcome" aria-labelledby="page-title">
+    <p class="admin-eyebrow">Newsletter</p>
+    <h1 id="page-title" class="srca-heading--hunter"><%= isDraft ? 'Draft' : 'Issue' %>: <%= n.periodLabel %></h1>
+    <p class="admin-intro"><a class="srca-link" href="/admin/newsletters">All issues</a></p>
+  </section>
+
+  <% if (flash) { %>
+  <p class="srca-notice<%= flash.type === 'error' ? ' srca-notice--error' : '' %>" role="status"><%= flash.text %></p>
+  <% } %>
+  <% if (error) { %>
+  <p class="srca-notice srca-notice--error" role="alert"><%= error %></p>
+  <% } %>
+
+  <section class="admin-section" aria-labelledby="status-title">
+    <div class="admin-section-heading"><h2 id="status-title">Status</h2></div>
+    <dl class="review-facts admin-card">
+      <dt>Status</dt><dd><% if (state.chip) { %><span class="review-chip <%= state.chip %>"><%= state.text %></span><% } else { %><%= state.text %><% } %></dd>
+      <dt>Period</dt><dd><%= n.periodLabel %></dd>
+      <dt>First draft</dt><dd><%= n.ai_generated ? 'Written by the AI from the figures below' : 'Built-in template (no AI)' %>, <%= fmtTime(n.created_at) %></dd>
+      <% if (n.approved_at) { %><dt>Approved</dt><dd><%= fmtTime(n.approved_at) %><% if (n.approved_by_name) { %> by <%= n.approved_by_name %><% } %></dd><% } %>
+      <% if (n.web_published_at) { %>
+      <dt>Public page</dt>
+      <dd><% if (onWeb) { %><a class="srca-link" href="/news/<%= n.slug %>">/news/<%= n.slug %></a><% } else { %>/news/<%= n.slug %> (hidden)<% } %></dd>
+      <% } %>
+      <% if (n.web_hidden_at) { %><dt>Hidden</dt><dd><%= fmtTime(n.web_hidden_at) %><% if (n.hidden_by_name) { %> by <%= n.hidden_by_name %><% } %>: <%= n.web_hidden_reason %></dd><% } %>
+      <dt>Email</dt><dd>Not sent. Email sending turns on after SES production access.</dd>
+    </dl>
+  </section>
+
+  <% if (canWrite && isDraft) { %>
+  <section class="admin-section" aria-labelledby="edit-title">
+    <div class="admin-section-heading"><h2 id="edit-title">Edit</h2></div>
+    <form method="post" action="/admin/newsletters/<%= n.newsletter_id %>" class="admin-card">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="srca-field">
+        <label class="srca-label" for="subject">Subject</label>
+        <input class="srca-control" id="subject" name="subject" maxlength="<%= limits.subject %>" value="<%= values.subject %>" required>
+      </div>
+      <div class="srca-field">
+        <label class="srca-label" for="summary">Summary</label>
+        <p id="summary-help" class="srca-help">One or two sentences, shown in the list on /news. Up to <%= limits.summary %> characters.</p>
+        <textarea class="srca-control" id="summary" name="summary" maxlength="<%= limits.summary %>" rows="3" aria-describedby="summary-help" required><%= values.summary %></textarea>
+      </div>
+      <div class="srca-field">
+        <label class="srca-label" for="body_html">Text</label>
+        <p id="body-help" class="srca-help">HTML with &lt;p&gt;, &lt;h2&gt;, &lt;h3&gt;, &lt;ul&gt;, &lt;ol&gt;, &lt;li&gt;, &lt;strong&gt;, &lt;em&gt; and links (https or /path). Anything else is removed when you save. {fig:N} shows figure N from the table below; a paragraph holding only {story:…} or {photo:…} shows that story or photo while consent allows it.</p>
+        <textarea class="srca-control" id="body_html" name="body_html" rows="18" aria-describedby="body-help"><%= values.body %></textarea>
+      </div>
+      <button class="srca-button srca-button--secondary" type="submit">Save draft</button>
+    </form>
+  </section>
+
+  <section class="admin-section" aria-labelledby="decide-title">
+    <div class="admin-section-heading"><h2 id="decide-title">Approve or delete</h2></div>
+    <div class="review-actions">
+      <form method="post" action="/admin/newsletters/<%= n.newsletter_id %>/publish" class="admin-card">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <h3>Approve and publish</h3>
+        <p>Puts the issue, exactly as in the preview below, on the public News page at /news/<%= `${n.period_start}-to-${n.period_end}` %>. Save your edits first. After this the text can’t be edited.</p>
+        <button class="srca-button" type="submit">Approve and publish to /news</button>
+      </form>
+      <div class="admin-card">
+        <h3>Delete draft</h3>
+        <p>Removes this draft. The field entries aren’t touched.</p>
+        <a class="srca-button srca-button--secondary" href="/admin/newsletters/<%= n.newsletter_id %>/delete">Delete draft</a>
+      </div>
+    </div>
+  </section>
+  <% } %>
+
+  <% if (canWrite && onWeb) { %>
+  <section class="admin-section" aria-labelledby="hide-title">
+    <div class="admin-section-heading"><h2 id="hide-title">Hide from /news</h2></div>
+    <form method="post" action="/admin/newsletters/<%= n.newsletter_id %>/hide" class="admin-card">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="srca-field">
+        <label class="srca-label" for="reason">Reason (required)</label>
+        <p id="reason-help" class="srca-help">Only staff see it. Up to 200 characters. Hiding takes the issue off /news at once; it can’t be undone here.</p>
+        <input class="srca-control" id="reason" name="reason" maxlength="200" required aria-describedby="reason-help">
+      </div>
+      <button class="srca-button" type="submit">Hide from /news</button>
+    </form>
+  </section>
+  <% } %>
+
+  <section class="admin-section" aria-labelledby="preview-title">
+    <div class="admin-section-heading"><h2 id="preview-title">Preview, as /news shows it</h2></div>
+    <div class="admin-card newsletter-preview">
+      <p class="srca-small"><%= n.periodLabel %></p>
+      <p><strong><%= n.subject || '(no subject yet)' %></strong></p>
+      <p><em><%= n.summary || '(no summary yet)' %></em></p>
+      <%- previewHtml %>
+    </div>
+  </section>
+
+  <section class="admin-section" aria-labelledby="figures-title">
+    <div class="admin-section-heading"><h2 id="figures-title">Figures and their source entries</h2></div>
+    <% if (!figures.length) { %>
+    <p>No figures: none of this issue’s source entries is approved any more.</p>
+    <% } else { %>
+    <div class="srca-table-wrap">
+      <table class="srca-table">
+        <caption>Computed from approved field entries, never by the AI. Open an entry to check a number.</caption>
+        <thead><tr><th scope="col">Placeholder</th><th scope="col">Figure</th><th scope="col" class="srca-numeric">Value</th><th scope="col">Source entries</th></tr></thead>
+        <tbody>
+          <% for (const f of figures) { %>
+          <tr>
+            <td><code>{fig:<%= f.n %>}</code></td>
+            <th scope="row"><%= f.label %></th>
+            <td class="srca-numeric"><%= f.display %></td>
+            <td>
+              <% if (f.sources.length === 1) { const e = f.sources[0]; %>
+              <a class="srca-link" href="/admin/review/<%= e.entry_id %>"><%= e.place_name %>, <%= e.entry_date %><span class="srca-visually-hidden"> (source of <%= f.label %>)</span></a>
+              <% } else { %>
+              <ul class="review-people">
+                <% for (const e of f.sources) { %><li><a class="srca-link" href="/admin/review/<%= e.entry_id %>"><%= e.place_name %>, <%= e.entry_date %><span class="srca-visually-hidden"> (source of <%= f.label %>)</span></a></li><% } %>
+              </ul>
+              <% } %>
+            </td>
+          </tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+  </section>
+</main>
+<%- include('field/shell-foot') %>
