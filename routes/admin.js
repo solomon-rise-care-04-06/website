@@ -4,6 +4,7 @@
 // for field agents, who may choose "Skip for now" at first sign-in.
 const express = require('express');
 const rateLimit = require('express-rate-limit');
+const QRCode = require('qrcode');
 const { pool, query } = require('../db/pool');
 const requireLogin = require('../middleware/requireLogin');
 const { ROLE_LABELS, hasPermission, requirePermission } = require('../middleware/permissions');
@@ -124,10 +125,37 @@ function renderMfa(req, res, { email, error = '', status = 200 }) {
 }
 
 // optional: a field agent, who sees "(recommended)" and a Skip for now button.
-function renderEnrollment(req, res, { email, secret = '', error = '', status = 200, optional = false }) {
+function totpProvisioningUri(email, secret) {
+  const issuer = 'Solomon Rise & Care';
+  const label = `${encodeURIComponent(issuer)}:${encodeURIComponent(email)}`;
+  const params = new URLSearchParams({
+    secret,
+    issuer,
+    algorithm: 'SHA1',
+    digits: '6',
+    period: '30',
+  });
+  return `otpauth://totp/${label}?${params.toString()}`;
+}
+
+async function renderEnrollment(req, res, { email, secret = '', error = '', status = 200, optional = false }) {
+  let qrCode = '';
+  let qrError = '';
+  if (secret) {
+    try {
+      qrCode = await QRCode.toDataURL(totpProvisioningUri(email, secret), {
+        errorCorrectionLevel: 'M',
+        margin: 2,
+        width: 240,
+      });
+    } catch {
+      // Keep manual setup available if QR rendering fails.
+      qrError = 'The QR code could not be generated. Use the setup key below instead.';
+    }
+  }
   res.set('Cache-Control', 'no-store');
   res.status(status).render('admin/enroll-mfa', {
-    title: optional ? 'Set up an authenticator (recommended)' : 'Set up MFA', email, secret, error, optional,
+    title: optional ? 'Set up an authenticator (recommended)' : 'Set up MFA', email, secret, error, optional, qrCode, qrError,
     csrfToken: csrfToken(req), stylesheets: AUTH_STYLESHEETS,
   });
 }
@@ -288,9 +316,9 @@ router.get('/enroll-mfa', async (req, res) => {
       req.session.pendingTotpSecret = encryptedSecret;
     }
     const secret = decryptTotpSecret(encryptedSecret);
-    renderEnrollment(req, res, { email: account.email, secret, optional: MFA_OPTIONAL_ROLES.includes(account.role) });
+    await renderEnrollment(req, res, { email: account.email, secret, optional: MFA_OPTIONAL_ROLES.includes(account.role) });
   } catch (error) {
-    renderEnrollment(req, res, {
+    await renderEnrollment(req, res, {
       email: 'your account',
       error: error.message.includes('MFA_ENCRYPTION_KEY')
         ? 'MFA setup is unavailable until MFA_ENCRYPTION_KEY is configured.'
@@ -310,7 +338,7 @@ router.post('/enroll-mfa', mfaLimiter, requireCsrf, async (req, res) => {
     const secret = decryptTotpSecret(encryptedSecret);
     const token = typeof req.body.code === 'string' ? req.body.code : '';
     const matchedStep = verifyTotp(secret, token);
-    if (matchedStep === null) return renderEnrollment(req, res, { email: account.email, secret, error: 'That code was not accepted. Check the current code and try again.', status: 401, optional: MFA_OPTIONAL_ROLES.includes(account.role) });
+    if (matchedStep === null) return await renderEnrollment(req, res, { email: account.email, secret, error: 'That code was not accepted. Check the current code and try again.', status: 401, optional: MFA_OPTIONAL_ROLES.includes(account.role) });
 
     const result = await query(
       `WITH enabled AS (
@@ -328,7 +356,7 @@ router.post('/enroll-mfa', mfaLimiter, requireCsrf, async (req, res) => {
     if (!result.rowCount) return renderLogin(req, res, { error: 'MFA setup could not be saved. Contact an administrator.', status: 503 });
     return await completeLogin(req, res, { ...account, role: result.rows[0].role });
   } catch (error) {
-    renderEnrollment(req, res, {
+    await renderEnrollment(req, res, {
       email: account?.email || 'your account',
       error: error.message.includes('MFA_ENCRYPTION_KEY')
         ? 'MFA setup is unavailable until MFA_ENCRYPTION_KEY is configured.'

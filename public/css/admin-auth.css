@@ -18,5 +18,8 @@ body:has(.admin-auth-page) { min-height: 100vh; background: var(--cream); color:
 .admin-otp-input { max-width: 13rem; font-size: 1.4rem; font-variant-numeric: tabular-nums; letter-spacing: .25em; }
 .admin-secret { overflow-wrap: anywhere; margin: var(--space-4) 0; padding: var(--space-4); border: 1px dashed var(--border-control); border-radius: var(--radius); background: var(--cream); color: var(--navy); text-align: center; }
 .admin-secret code { font-size: 1.2rem; font-weight: 700; letter-spacing: .13em; }
+.admin-mfa-qr { width: fit-content; max-width: 100%; margin: var(--space-4) auto; padding: var(--space-3); border-radius: var(--radius); background: #fff; text-align: center; }
+.admin-mfa-qr img { display: block; width: min(15rem, 100%); height: auto; margin: 0 auto; image-rendering: pixelated; }
+.admin-mfa-qr figcaption { margin-top: var(--space-2); color: var(--navy); font-size: var(--text-small); }
 body:has(.admin-auth-page) .site-footer { margin: 0; border-top: 1px solid var(--border-subtle); background: var(--white); color: var(--navy); font-family: var(--font-family); font-size: var(--text-small); }
 @media (max-width: 40rem) { .admin-auth-page { min-height: calc(100vh - 5rem); padding: 1rem; } .admin-auth-brand { margin-block-end: var(--space-6); } }
