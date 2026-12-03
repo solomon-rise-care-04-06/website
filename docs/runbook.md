@@ -390,7 +390,7 @@ Staff make, check, publish and hide issues on **Newsletter** (`/admin/newsletter
   SELECT status, count(*) FROM email_log WHERE template = 'newsletter' AND newsletter_id = <id> GROUP BY 1;
   ```
   If rows sit at `approved` after a deploy or restart (the sender stopped mid-run), an Editor presses **Resume sending** on the issue. It's safe to press while a send is running: each row is locked while it sends. Each press writes a `newsletter_retry` audit row.
-- **Subscribers** are contacts with `newsletter_opt_in = true` and no `unsubscribed_at`, listed on **Communications → Newsletter subscribers** (`/admin/newsletters/subscribers`). `contact.newsletter_source` says how they joined: `inquiry` (the inquiry form checkbox), `signup` (the box on `/news` and the site footer) or `staff`. Every email has an unsubscribe link and a one-click `List-Unsubscribe` header; both lead to `/news/unsubscribe/<token>`. Someone who unsubscribed can only be re-added by signing up again themselves, never by staff.
+- **Subscribers** are contacts with `newsletter_opt_in = true` and no `unsubscribed_at`, listed on **Communications → Newsletter subscribers** (`/admin/newsletters/subscribers`). `contact.newsletter_source` records how they joined. `signup` is the form on News, `staff` is a staff addition, and `inquiry` represents a previous Contact option. Every email has an unsubscribe link and a one-click `List-Unsubscribe` header. Both lead to `/news/unsubscribe/<token>`. Staff additions respect existing opt-outs.
 
 ## Apply migration 002 (AI conflict merge suggestion) on RDS
 

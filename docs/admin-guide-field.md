@@ -224,10 +224,10 @@ On a published issue, write a short **Reason** (required, only staff see it) and
 
 **Subscribers**
 
-**Communications → Newsletter subscribers** (`/admin/newsletters/subscribers`) lists everyone on the list, how they joined, and who has unsubscribed. People join by ticking the newsletter box on the contact form, or with the sign-up box on the News page and at the bottom of every page.
+**Communications → Newsletter subscribers** (`/admin/newsletters/subscribers`) lists everyone on the list, how they joined, and who has unsubscribed. Visitors can use **Subscribe to Newsletter** on News or follow the footer link to the same form.
 
 - **Add subscriber** (Admins and Editors): only add a person who asked you for the newsletter, and tick the box saying they asked. The addition is recorded with your name.
-- **Unsubscribe** removes someone at their request. It's recorded. You can't add back someone who unsubscribed: they have to sign up again themselves.
+- **Unsubscribe** records a request and removes the person from future sends. Staff additions respect existing opt-outs.
 - **Export subscribers (CSV)** (Admins only) exports the list. The download is recorded. Keep the file private and delete it when you're done.
 - Viewers can see the list but not change it.
 

@@ -164,7 +164,7 @@ router.post('/newsletters/subscribers', ...guardPost, wrap(async (req, res) => {
   if (out.result === 'unsubscribed') {
     return renderSubscribers(req, res, {
       status: 409, values,
-      error: 'This person unsubscribed, so staff can’t add them back. They can sign up again themselves on the News page.',
+      error: 'This person unsubscribed. They can sign up again on the News page.',
     });
   }
   await subscribers.audit({ userId: req.session.user.id, action: 'subscriber_add', recordId: out.contactId, details: { source: 'staff' }, ip: req.ip });
