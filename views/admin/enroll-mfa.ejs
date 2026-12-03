@@ -9,8 +9,16 @@
     <% } else { %>
     <h1 id="enroll-title">Set up your authenticator</h1>
     <% } %>
-    <p class="admin-auth-intro">In your authenticator app, add an account named <strong>Solomon Rise &amp; Care</strong> for <strong><%= email %></strong>. Enter this key manually:</p>
+    <p class="admin-auth-intro">Add an account for <strong><%= email %></strong> in your authenticator app.</p>
     <% if (error) { %><p class="admin-auth-error" role="alert"><%= error %></p><% } %>
+    <% if (qrCode) { %>
+    <figure class="admin-mfa-qr">
+      <img src="<%= qrCode %>" width="240" height="240" alt="QR code to add the Solomon Rise &amp; Care authenticator account for <%= email %>">
+      <figcaption>Scan this QR code with your authenticator app.</figcaption>
+    </figure>
+    <% } %>
+    <% if (qrError) { %><p class="admin-auth-footnote" role="status"><%= qrError %></p><% } %>
+    <p class="admin-auth-footnote">You can also add an account named <strong>Solomon Rise &amp; Care</strong> and enter this setup key manually:</p>
     <p class="admin-secret"><code><%= secret %></code></p>
     <p class="admin-auth-footnote">Choose a time-based one-time password (TOTP), with a 6-digit code and a 30-second period. Keep this setup key private.</p>
     <form method="post" action="/admin/enroll-mfa" class="admin-auth-form">

@@ -19,6 +19,7 @@ async function submitPassword(page, email, password, next = '') {
 }
 
 async function submitEnrollment(page) {
+  await expect(page.locator('.admin-mfa-qr img')).toHaveAttribute('src', /^data:image\/png;base64,/);
   const secret = await page.locator('.admin-secret code').innerText();
   const step = Math.floor(Date.now() / 30_000);
   const code = totpCode(secret, step);
