@@ -1,6 +1,7 @@
 <%- include('auth-head') %>
 <main id="main" class="admin-auth-page srca-typography">
   <section class="admin-auth-content admin-enroll-content" aria-labelledby="enroll-title">
+    <% if (error) { %><p class="admin-auth-error" role="alert"><%= error %></p><% } %>
     <h1 id="enroll-title"><%= optional ? 'Set up an authenticator (recommended)' : 'Set up your authenticator' %></h1>
     <% if (secret) { %>
     <p class="admin-auth-intro"><%= qrCode ? 'Scan the QR code with your authenticator app, then enter its 6-digit code.' : 'Use the setup key in your authenticator app, then enter its 6-digit code.' %></p>
@@ -20,7 +21,6 @@
       </div>
 
       <div class="admin-enroll-confirm">
-        <% if (error) { %><p class="admin-auth-error" role="alert"><%= error %></p><% } %>
         <form method="post" action="/admin/enroll-mfa" class="admin-auth-form">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <label for="code">Authenticator code</label>
@@ -39,7 +39,6 @@
       </div>
     </div>
     <% } else { %>
-    <% if (error) { %><p class="admin-auth-error" role="alert"><%= error %></p><% } %>
     <a class="srca-link admin-enroll-action" href="/admin/login">Go back to sign-in</a>
     <% } %>
   </section>

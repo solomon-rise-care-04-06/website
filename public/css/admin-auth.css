@@ -78,7 +78,6 @@
 .admin-enroll-manual,
 .admin-enroll-qr .admin-auth-footnote,
 .admin-enroll-confirm .admin-auth-form,
-.admin-enroll-confirm .admin-auth-error,
 .admin-auth-actions {
   inline-size: min(100%, var(--admin-enroll-control-width));
 }
