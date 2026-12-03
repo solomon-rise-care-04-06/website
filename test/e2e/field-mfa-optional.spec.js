@@ -9,6 +9,7 @@ const STAMP = Date.now();
 const FIELD = `mfa-skip-agent-${STAMP}@example.org`;
 const PLAIN_ADMIN = `mfa-noskip-admin-${STAMP}@example.org`;
 const MFA_ADMIN = `mfa-code-admin-${STAMP}@example.org`;
+const MFA_FIELD = `mfa-code-field-${STAMP}@example.org`;
 const PASSWORD = 'Browser-test password for MFA 321';
 let db;
 
@@ -21,7 +22,7 @@ test.beforeAll(async () => {
     [FIELD, PLAIN_ADMIN, hash]);
 });
 test.afterAll(async () => {
-  const emails = [FIELD, PLAIN_ADMIN, MFA_ADMIN];
+  const emails = [FIELD, PLAIN_ADMIN, MFA_ADMIN, MFA_FIELD];
   await db.query(`DELETE FROM field_session WHERE user_id IN (SELECT user_id FROM app_user WHERE email::text = ANY($1))`, [emails]);
   await db.query(`DELETE FROM audit_log WHERE user_id IN (SELECT user_id FROM app_user WHERE email::text = ANY($1))
                      OR (table_name = 'app_user' AND record_id IN (SELECT user_id::text FROM app_user WHERE email::text = ANY($1)))`, [emails]);
@@ -43,17 +44,17 @@ test('a field agent skips the authenticator, then signs in on the phone without 
   await expect(page.locator('.admin-secret code')).toBeHidden();
   await page.getByRole('button', { name: 'Skip for now' }).click();
   await expect(page.getByRole('heading', { name: 'You’re set up.' })).toBeVisible();
-  await expect(page.getByText('Leave the authenticator code empty.')).toBeVisible();
+  await expect(page.getByText('Open the field app and sign in with the same email and password.')).toBeVisible();
   const { rows } = await db.query(
     `SELECT count(*)::int AS n FROM audit_log WHERE action = 'mfa_skip' AND record_id = (SELECT user_id::text FROM app_user WHERE email = $1)`, [FIELD]);
   expect(rows[0].n).toBe(1);
 
   // The field app, from the link. The test server's stub password stands in
-  // for the real one here; the code field stays empty.
+  // for the real one here; this account goes straight to PIN setup.
   await page.getByRole('link', { name: 'Open the field app' }).click();
   await page.getByLabel('Email').fill(FIELD);
   await page.getByLabel('Password').fill('test-only-password');
-  await expect(page.getByLabel('Authenticator code (only if you set one up)')).toHaveValue('');
+  await expect(page.getByLabel('Authenticator code')).toHaveCount(0);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByLabel('Choose a 4-number PIN').fill('1357');
   await page.getByLabel('Type the PIN again').fill('1357');
@@ -72,6 +73,29 @@ test('a field agent skips the authenticator, then signs in on the phone without 
   await page.getByRole('link', { name: 'Me', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Me', level: 1 })).toBeVisible();
   await expect(page.getByText('Recommended: add an authenticator')).toHaveCount(0);
+});
+
+test('the field app asks for a code only after verifying the password', async ({ page }) => {
+  await createStaffLogin(db, { email: MFA_FIELD, role: 'field', fullName: 'Field Agent With Authenticator' });
+  await page.goto('/field/');
+  const code = page.getByLabel('Authenticator code');
+  await expect(code).toHaveCount(0);
+  await page.getByLabel('Email').fill(MFA_FIELD);
+  await page.getByLabel('Password').fill('wrong password');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText('Email or password is incorrect.');
+  await expect(code).toHaveCount(0);
+
+  await page.getByLabel('Password').fill('test-only-password');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(code).toBeFocused();
+  await expect(page.getByLabel('Password')).toHaveCount(0);
+  await code.fill('111111');
+  await page.getByRole('button', { name: 'Verify and sign in' }).click();
+  await expect(page.getByText('That code was not accepted.', { exact: false })).toBeVisible();
+  await code.fill('000000');
+  await page.getByRole('button', { name: 'Verify and sign in' }).click();
+  await expect(page.getByLabel('Choose a 4-number PIN')).toBeVisible();
 });
 
 test('an admin gets no skip, and an admin with an authenticator still needs the code', async ({ page }) => {

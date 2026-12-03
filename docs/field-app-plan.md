@@ -216,19 +216,19 @@ tests/
 
 ## 4. Screens (360 px wide first; bottom tab bar: Home · New · Coach · Me)
 
-Everything follows the walkthrough mockup and its colors. All tap targets are at least 48 px. The sync state shows as text plus an icon, never color alone.
+Everything follows the walkthrough mockup and its colors. All tap targets are at least 48 px. The sync state has a written label.
 
 1. **Sign in** (online only): email, password, 6-digit code → **Set PIN**. Has a link to the privacy policy (the public team writes the page; the service worker caches it so it opens offline).
 2. **Unlock**: PIN pad with the agent's name, plus a "Not you? Switch user" link.
 3. **Home**
-   - Sync banner (in an `aria-live` region): "All synced ✓", "3 entries and 7 photos waiting · No signal," "4 photos waiting for Wi-Fi," or "1 entry needs your attention." The "Sync now" button sits next to it.
+   - Sync banner (in an `aria-live` region): "All synced", "3 entries and 7 photos waiting · No signal," "4 photos waiting for Wi-Fi," or "1 entry needs your attention." The "Sync now" button sits next to it.
    - A big **New entry** button.
    - **Recent entries** list, each with a status pill: *On this phone* · *Sent* · *Approved, now on the map* · *Needs fixing* (shows the reviewer's note) · *Reviewer is checking a conflict*.
    - A Coach badge when an answer has arrived (#14).
 4. **New entry** (one scrolling form; the type buttons at the top change the fields #5):
    - **Place:** one searchable list of projects and businesses from `ref`. Picking a business sets only `business_id` (its project shows as read-only text from `business.project_id`); picking a project sets only `project_id`. The pillar shows as read-only text, filled in automatically from the place.
    - **Date:** today by default.
-   - **Location chip:** GPS starts when the form opens, using `enableHighAccuracy: true`, a 30 s timeout and up to 5 minutes' cached position. It shows "Location ✓ ±12 m," and after 30 s falls back to "Using project location (approximate)", which is the business's own location for a business entry (#8). A Retry button is next to it.
+   - **Location chip:** GPS starts when the form opens, using `enableHighAccuracy: true`, a 30 s timeout and up to 5 minutes' cached position. It shows "Location ±12 m," and after 30 s falls back to "Using project location (approximate)", which is the business's own location for a business entry (#8). A Retry button is next to it.
    - **Fields by type:**
      - *Visit:* people present (optional), what happened (note)
      - *People served:* total (required) (#6)
@@ -249,7 +249,7 @@ Everything follows the walkthrough mockup and its colors. All tap targets are at
 6. **Coach** (#14)
    - **Playbook:** cards grouped by topic, with offline keyword search and an EN/PIS toggle (default EN, #4). Each card shows signs of the problem, what to say, an exercise and key phrases.
    - **Ask a question:** an optional "About which business?" picker. Before sending, the app warns "Don't include names or phone numbers"; the server scrubs them again anyway. Offline, it shows matching cards right away and says "Question saved, you'll get an answer after the next sync."
-   - **Answers** list with thumbs up and down, which writes to `coach_question.helpful`.
+   - **Answers** list with Helpful and Not helpful buttons, which write to `coach_question.helpful`.
 7. **Me**: name; the Wi-Fi-only photos toggle; playbook language; storage used; last sync time; "Data used this month" (estimated from bytes sent); Switch user; Sign out (warns if anything is unsynced).
 
 **Validation** happens on the phone and again on the server. Numbers can't be negative. Revenue gets a sanity cap with a "Are you sure?" prompt above 1,000,000 SBD. The date can't be in the future. Error messages are tied to their fields with `aria-describedby`.

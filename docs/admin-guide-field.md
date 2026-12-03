@@ -122,9 +122,9 @@ Only an **Admin** can do this. Each agent gets their own account; never share on
    - **Set it up:** scan the QR code in their authenticator app. If they cannot scan it, choose **QR code not working?** and use the manual setup key. Enter the 6-digit code from the app and choose **Confirm and sign in**.
    - **Skip for now:** they go straight on. They can set one up later by signing in at `/admin/login` again; the same page comes back each time until they do.
 4. They see **"You’re set up."** with a button **Open the field app**. That's all the staff site does for them: field agents can't open any admin page (trying sends them back to the sign-in page).
-5. **They sign in to the field app** (`/field`, or the button) with the **same email and password**. The field **Authenticator code (only if you set one up)**:
-   - With an authenticator: they type the **next** code it shows. The code they used for setup can't be used again, so they wait for a new one (codes change every 30 seconds). Once set up, the code is **always** needed; there's no going back to password only, except through **Reset MFA**.
-   - Without one: they leave it empty.
+5. **They sign in to the field app** (`/field`, or the button) with the **same email and password**.
+   - With an authenticator: the app asks for the **next** code after it verifies their password. They wait for a new code if they just used one for setup. Codes change every 30 seconds. Once set up, the code is **always** needed unless an admin resets MFA.
+   - Without one: the app proceeds directly to PIN setup.
    Then they choose a 4-number PIN for everyday use. Agents without an authenticator see a short note on the **Me** tab recommending one, with how to set it up. They can dismiss it; it doesn't appear anywhere else.
 
 **Who has an authenticator.** The **MFA** column on **Staff and roles** shows **On**, **Not set up**, or, for field agents, **Not set up (optional)**. Encourage agents who handle many entries to turn it on.

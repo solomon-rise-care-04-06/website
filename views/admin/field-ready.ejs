@@ -3,9 +3,10 @@
   <section class="admin-auth-content" aria-labelledby="field-ready-title">
     <h1 id="field-ready-title">You’re set up.</h1>
     <% if (withAuthenticator) { %>
-    <p class="admin-auth-intro">Sign in to the field app with your email, password, and a new code from your authenticator.</p>
+    <p class="admin-auth-intro">Open the field app and enter the same email and password. When prompted, enter a new code from your authenticator.</p>
     <% } else { %>
-    <p class="admin-auth-intro">Sign in to the field app with your email and password. Leave the authenticator code empty.</p>
+    <p class="admin-auth-intro">Open the field app and sign in with the same email and password.</p>
+    <p class="admin-auth-footnote">We still recommend an authenticator: sign in here again any time to set one up.</p>
     <% } %>
     <a class="srca-button" href="/field">Open the field app</a>
   </section>

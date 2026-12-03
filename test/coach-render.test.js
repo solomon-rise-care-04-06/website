@@ -38,14 +38,12 @@ const BUSINESSES = [{ business_id: 5, project_id: 2, name: 'Test Bakery', status
 
 const DB_STUB = `
 const questions = new Map();
-let settings = { playbook_lang: 'en' };
 export const db = async () => ({
   getAllFromIndex: async (_store, _index, userId) => [...questions.values()].filter((q) => q.user_id === userId),
   put: async (_store, q) => { questions.set(q.question_id, q); },
   get: async (_store, id) => questions.get(id),
 });
-export const getSettings = async () => settings;
-export const saveSettings = async (s) => { settings = { ...settings, ...s }; };
+export const getSettings = async () => ({ playbook_lang: 'pis' });
 export const getRef = async (kind) => (kind === 'cards' ? ${JSON.stringify(CARDS)} : kind === 'businesses' ? ${JSON.stringify(BUSINESSES)} : []);
 `;
 
@@ -69,7 +67,6 @@ describe('Coach screens in a real DOM', () => {
     `import('/field/js/${mod}').then((m) => m[${JSON.stringify(fn)}](${JSON.stringify(arg ?? null)}))`);
   const show = (fn, arg) => call('coach.js', fn, arg);
   const takePrefill = () => call('router.js', 'takeEntryPrefill');
-  const setLang = (lang) => call('db.js', 'saveSettings', { playbook_lang: lang });
 
   beforeAll(async () => {
     browser = await chromium.launch();
@@ -117,13 +114,12 @@ describe('Coach screens in a real DOM', () => {
     await page.fill('#coach-search', '');
   });
 
-  it('Pijin: draft badges on the list, English-only cards say so', async () => {
-    await page.getByRole('button', { name: 'Pijin' }).click();
+  it('uses one playbook view even for devices with a saved Pijin preference', async () => {
     const list = page.locator('#coach-playbook');
-    await expect.poll(() => list.locator('.coach-draft').count()).toBeGreaterThan(0);
-    expect(await list.innerText()).toContain('Seperetim mani blong bisnis an famili');
-    expect(await list.innerText()).toContain('(no Pijin text yet)');
-    await page.getByRole('button', { name: 'English' }).click();
+    expect(await list.innerText()).toContain('Keep business and family money apart');
+    expect(await list.innerText()).not.toContain('Seperetim mani blong bisnis an famili');
+    expect(await page.getByRole('group', { name: 'Playbook language' }).count()).toBe(0);
+    expect(await page.locator('.coach-intro p').count()).toBe(2);
   });
 
   it('"Cards that may help now" links to the matching cards after a question is saved', async () => {
@@ -139,6 +135,7 @@ describe('Coach screens in a real DOM', () => {
   it('a v2 card shows the four numbered steps, the Ask first box, Needs chips and the Next card link', async () => {
     await show('coachCardScreen', { code: 'PB-PRC-01' });
     await expect.poll(() => page.locator('h1').innerText()).toBe('Price that covers every cost');
+    expect(await page.getByRole('group', { name: 'Playbook language' }).count()).toBe(0);
     expect(await page.locator('.coach-step h2').allInnerTexts()).toEqual([
       '1. Look, then ask', '2. Say it simply', '3. Do it together now', '4. Close with one step']);
     expect(await page.locator('.coach-ask li').allInnerTexts()).toEqual([
@@ -177,16 +174,13 @@ describe('Coach screens in a real DOM', () => {
     // Taken once: the next New entry starts blank.
     expect(await takePrefill()).toBeNull();
 
-    // The business stays picked for the next card in this visit; the note
-    // is English even with Pijin on screen.
-    await setLang('pis');
+    // The business stays picked for the next card in this visit.
     await show('coachCardScreen', { code: 'PB-REC-01' });
-    await expect.poll(() => page.locator('h1').innerText()).toBe('Raetem evri sel');
+    await expect.poll(() => page.locator('h1').innerText()).toBe('Write down every sale');
     expect(await page.getByLabel('Business you’re visiting (optional)').inputValue()).toBe('5');
     await page.getByRole('button', { name: 'Record the commitment' }).click();
     const p2 = await takePrefill();
     expect(p2.note).toBe('Card PB-REC-01. Commitment: Write every sale for seven days and add up each day. Next visit check: Look at the week\'s pages and find the best day and the best product.');
-    await setLang('en');
   });
 
   it('Find the right card: one question per screen, progress, the card a "yes" opens, and the end screen', async () => {

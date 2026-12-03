@@ -34,7 +34,7 @@ test('Find a place narrows the native list, selects a single match, and recovers
   await page.getByLabel('Choose a 4-number PIN').fill('2580');
   await page.getByLabel('Type the PIN again').fill('2580');
   await page.getByRole('button', { name: 'Set PIN' }).click();
-  await expect(page.locator('#sync-banner-text')).toHaveText('All synced ✓');
+  await expect(page.locator('#sync-banner-text')).toHaveText('All synced');
 
   await page.locator('#tabs a[data-tab=new]').click();
   await expect(page.getByRole('heading', { name: 'New entry' })).toBeVisible();
