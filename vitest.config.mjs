@@ -48,6 +48,10 @@ export default defineConfig({
       SESSION_SECRET: 'vitest-only-session-secret',
       DATABASE_URL: testDb,
       DATABASE_URL_TEST: testDb,
+      // Newsletter emails: no one-second pause between sends in tests, and the
+      // default sender address (a developer's .env can't change either).
+      NEWSLETTER_SEND_INTERVAL_MS: '0',
+      NEWSLETTER_FROM_EMAIL: '',
     },
 
     // Rebuilds the test database once per run (skipped if DATABASE_URL_TEST

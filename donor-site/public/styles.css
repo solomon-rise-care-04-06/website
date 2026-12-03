@@ -200,6 +200,35 @@ body {
   block-size: auto;
 }
 
+/* Newsletter signup in the footer (posts to /news/subscribe). */
+.site-footer-signup {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  max-inline-size: 26rem;
+}
+
+.site-footer-signup-title {
+  margin: 0;
+  color: var(--jasmine);
+  font-size: var(--text-small);
+}
+
+.site-footer-signup-row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.site-footer-signup-row .srca-control {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.site-footer-signup-consent {
+  color: var(--cream);
+  font-size: var(--text-small);
+}
+
 .site-footer-slogan {
   margin: 0;
   padding-inline-start: var(--footer-gap);
