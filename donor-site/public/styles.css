@@ -1275,7 +1275,12 @@ body {
 .pillar-intro p,
 .news-intro p { text-wrap: pretty; }
 
-#business-pilots { border-block-start: 0; }
+#business-pilots {
+  padding-block: 0 var(--space-5);
+  border-block-start: 0;
+}
+
+#business-pilots > ul { margin-block-end: 0; }
 
 .news-pilot-heading {
   display: flex;
