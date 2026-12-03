@@ -1,5 +1,5 @@
 // Hash routing (plan §2): #/home, #/new, #/entry/<id>, #/entry/<id>/edit,
-// #/coach, #/me. The hash never reaches the server, so the one cached
+// #/coach, #/coach/card/<code>, #/coach/find/<n>, #/me. The hash never reaches the server, so the one cached
 // index.html serves every screen, online or offline. (Python equivalent:
 // Flask's URL routing, but done in the browser.)
 export function parseHash(hash = location.hash) {
@@ -28,3 +28,10 @@ export function markTab(name) {
 let leaveGuard = null;
 export function setLeaveGuard(guard) { leaveGuard = guard; }
 export function getLeaveGuard() { return leaveGuard; }
+
+// One-time start values for the next New entry form, e.g. a Coach card's
+// "Record the commitment" ({ entry_type, business_id, note }). The form
+// takes them once; reopening New entry later starts blank as usual.
+let entryPrefill = null;
+export function setEntryPrefill(values) { entryPrefill = values; }
+export function takeEntryPrefill() { const v = entryPrefill; entryPrefill = null; return v; }

@@ -1,5 +1,5 @@
 // axe accessibility scan (Phase 6 B): the field screens on the target phone
-// (sign in, PIN, home, new entry, Coach, sync status) and our two admin page
+// (sign in, PIN, home, new entry, Coach and its cards v2 screens, sync status) and our two admin page
 // trees (review list + detail, conflicts list + detail, with a merge
 // suggestion and pre-filled, and at phone width) on a desktop.
 // WCAG 2.0/2.1/2.2 A and AA rules. Every finding is written to
@@ -101,6 +101,62 @@ test.describe('field screens (360x740 phone)', () => {
     await expect(page.getByRole('button', { name: 'Unlock' })).toBeVisible();
     await check('PIN unlock');
 
+    expect(ours).toEqual([]);
+  });
+
+  // Coach cards v2 with the real 30 cards: Coach home with no signal, a v2
+  // card, an old free-text card, "Find the right card" (a question and the
+  // end screen), and the visit form "Record the commitment" opens.
+  test('Coach cards: offline home, card, old card, Find the right card, pre-filled visit', async ({ page, context }) => {
+    const seed = fs.readFileSync(path.join(__dirname, '..', '..', 'db', 'seed', 'playbook_cards.sql'), 'utf8');
+    await db.query(seed);
+    const ours = [];
+    const check = async (name) => ours.push(...(await scan(page, `field: ${name}`)).filter((v) => v.owner === 'ours'));
+    try {
+      await context.grantPermissions(['geolocation']);
+      await context.setGeolocation({ latitude: -9.4319, longitude: 159.9556, accuracy: 12 });
+      await page.goto('/field/');
+      await page.getByLabel('Email').fill('agent@example.org');
+      await page.getByLabel('Password').fill('test-only-password');
+      await page.getByRole('button', { name: 'Sign in' }).click();
+      await page.getByLabel('Choose a 4-number PIN').fill('3690');
+      await page.getByLabel('Type the PIN again').fill('3690');
+      await page.getByRole('button', { name: 'Set PIN' }).click();
+      await expect(page.locator('#sync-banner-text')).toHaveText('All synced ✓');
+      await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+
+      await context.setOffline(true);
+      await page.locator('#tabs a[data-tab=coach]').click();
+      await expect(page.getByText(/^No signal\. All \d+ cards work offline\.$/)).toBeVisible();
+      await check('Coach home, no signal');
+      await page.getByRole('button', { name: 'Pijin' }).click();
+      await expect(page.locator('#coach-playbook .coach-draft').first()).toBeVisible();
+      await check('Coach home, Pijin');
+      await page.getByRole('button', { name: 'English' }).click();
+
+      await page.getByRole('link', { name: 'Start the questions' }).click();
+      await expect(page.getByText('Question 1 of 5')).toBeVisible();
+      await check('Find the right card: question');
+      await page.goto('/field/#/coach/find/done');
+      await expect(page.getByText('Search the playbook or ask the Coach when you have signal.')).toBeVisible();
+      await check('Find the right card: no match');
+
+      await page.goto('/field/#/coach/card/PB-PRC-01');
+      await expect(page.getByRole('heading', { name: 'Price that covers every cost', level: 1 })).toBeVisible();
+      await check('card (v2)');
+      await page.goto('/field/#/coach/card/T-PRICE');
+      await expect(page.getByRole('heading', { name: 'Test pricing card', level: 1 })).toBeVisible();
+      await check('card (old free text)');
+
+      await page.goto('/field/#/coach/card/PB-CSH-01');
+      await page.getByRole('button', { name: 'Record the commitment' }).click();
+      await expect(page.locator('#f-note')).toHaveValue(/^Card PB-CSH-01\. Commitment: /);
+      await check('visit pre-filled from a card');
+      await context.setOffline(false);
+    } finally {
+      await db.query(`DELETE FROM coach_question_card WHERE card_id IN (SELECT card_id FROM playbook_card WHERE card_code LIKE 'PB-%')`);
+      await db.query(`DELETE FROM playbook_card WHERE card_code LIKE 'PB-%'`);
+    }
     expect(ours).toEqual([]);
   });
 });

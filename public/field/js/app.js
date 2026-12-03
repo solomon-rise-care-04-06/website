@@ -12,7 +12,7 @@
 import { h, render, toast, announce, confirmDialog } from './ui.js';
 import * as store from './db.js';
 import { api, onAuthFailure } from './api.js';
-import { parseHash, go, markTab, getLeaveGuard, setLeaveGuard } from './router.js';
+import { parseHash, go, markTab, getLeaveGuard, setLeaveGuard, takeEntryPrefill } from './router.js';
 import { startIdleTimer } from './pin.js';
 import { syncNow, onSyncStatus, backoffDelay } from './sync-engine.js';
 // The entry form and the Coach load when first opened, not at start-up:
@@ -22,6 +22,8 @@ import { syncNow, onSyncStatus, backoffDelay } from './sync-engine.js';
 const entryForm = async (opts) => (await import('./forms.js')).entryForm(opts);
 const coachModule = () => import('./coach.js');
 const coachScreen = async (opts) => (await coachModule()).coachScreen(opts);
+const coachCardScreen = async (opts) => (await coachModule()).coachCardScreen(opts);
+const diagnoseScreen = async (opts) => (await coachModule()).diagnoseScreen(opts);
 // The badge is a nice-to-have: if the module can't load, just skip it.
 const updateCoachBadge = (user) => coachModule().then((m) => m.updateCoachBadge(user)).catch(() => {});
 import * as screens from './screens.js';
@@ -199,11 +201,15 @@ async function route() {
   markTab(name);
   const user = state.user;
   switch (name) {
-    case 'new': return entryForm({ user });
+    // keep: a Coach card's "Record the commitment" values, if it just set them.
+    case 'new': return entryForm({ user, keep: takeEntryPrefill() });
     case 'entry':
       if (params[1] === 'edit') return entryForm({ user, entryId: params[0] });
       return screens.entryDetailScreen({ user, entryId: params[0] });
-    case 'coach': return coachScreen({ user });
+    case 'coach':
+      if (params[0] === 'card') return coachCardScreen({ user, code: params[1] });
+      if (params[0] === 'find') return diagnoseScreen({ user, step: params[1] });
+      return coachScreen({ user });
     case 'me': return screens.meScreen({ user, onSwitch: pickUser, onSignOut: signOut });
     case 'home':
     default:

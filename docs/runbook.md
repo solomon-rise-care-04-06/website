@@ -145,7 +145,9 @@ Deleting a key that's already gone is harmless.
 
 ## Approving a Pijin playbook card
 
-Staff with `playbook:edit` (Admin, Editor) do this on **Playbook Pijin text** (`/admin/playbook`) → **Approve Pijin text**. It strips the "(DRAFT, needs SRCA review.)" marker from the `pis` title, bumps `playbook_card.updated_at` and `version` (phones only fetch cards whose `updated_at` moved), and writes an `audit_log` row (`pis_card_approved`). There's still no editor for the card text itself: corrections are SQL updates to `playbook_card_text`, followed by `UPDATE playbook_card SET updated_at = now(), version = version + 1 WHERE card_code = '<code>';` so phones pick them up.
+Staff with `playbook:edit` (Admin, Editor) do this on **Playbook Pijin text** (`/admin/playbook`) → **Approve Pijin text**. It strips the "(DRAFT, needs SRCA review.)" marker from the `pis` title, bumps `playbook_card.updated_at` and `version` (phones only fetch cards whose `updated_at` moved), sets `updated_by`, and writes an `audit_log` row (`pis_card_approved`). There's still no editor for the card text itself: corrections are SQL updates to `playbook_card_text`, followed by `UPDATE playbook_card SET updated_at = now(), version = version + 1, updated_by = <your user_id> WHERE card_code = '<code>';` so phones pick them up. **Always set `updated_by`:** `db/seed/playbook_cards_v2.sql` only rewrites cards where it is NULL, so that's what keeps a correction from being overwritten if the file runs again.
+
+**Card text layout (cards v2).** Each text column starts its lines with fixed English labels, in both languages, and the phone lays the card out by them (`public/field/js/card-format.js`): `problem_signs` = `You'll see:` then `Ask first:` and one question per line; `what_to_say` = `Say:`, `Check:`, optional `Local example:`; `exercise` = `Needs: a, b, c`, `Do it together now:` and numbered steps, `They commit to:`, `Next visit, check:`, `Next card: <code>`. Keep the labels when correcting text. A `Local example:` left as `[add one from a real SRCA visit]` (or empty, `TBC`, `-`) is hidden on the phone. A card without the labels still shows, as plain text. The text of record is `db/seed/playbook-cards-v2.js`; after changing it, run `node db/seed/build-playbook-sql.js` and commit the two SQL files it writes.
 
 ## Creating a field agent account
 
@@ -178,7 +180,39 @@ Both scripts are safe to run twice: the migration only adds what's missing, and 
         -v ON_ERROR_STOP=1 -f db/seed/playbook_cards.sql
    unset PGPASSWORD
    ```
-4. Check: `SELECT count(*) FROM playbook_card WHERE card_code LIKE 'PB-%';` returns 24, and `\d admin_auth_rate_limit` shows the table.
+4. Check: `SELECT count(*) FROM playbook_card WHERE card_code LIKE 'PB-%';` returns 30 (24 before cards v2; a database that already has the 24 gets the v2 text from the next section instead), and `\d admin_auth_rate_limit` shows the table.
+
+## Coach cards v2 on RDS (`db/seed/playbook_cards_v2.sql`)
+
+Rewrites the 24 existing cards into the numbered-step layout and adds six new ones (`PB-VIS-01`..`04` visit flow, `PB-GRP-01`..`02` group sessions). No schema change.
+
+What it does, in one transaction:
+- adds the six new cards (and any of the 24 that are missing), skipping codes that exist;
+- rewrites English and Pijin text **only** on `PB-` cards with `updated_by IS NULL`. A card a staff member edited or approved (approving sets `updated_by`) is never touched, and the two old demo cards (`PRICE-01`, `CASH-02`) aren't in the file;
+- bumps `version` and `updated_at` on each card whose text changed, so phones download it on their next sync.
+
+**Safe to run twice:** the second run finds nothing different and changes nothing (tested in `test/playbook-cards-v2-sql.test.js`). **Order:** deploy the app first (service worker `srca-field-v17`), then run this. The old app shows v2 text with its labels as plain lines (readable, not pretty); the new app shows old text as before.
+
+1. Open `srca-rds-shell` and get the file there: `git pull` in the repo clone (or copy `db/seed/playbook_cards_v2.sql`).
+2. Run it as the owner login, `postgres` (its password from Secrets Manager; `global-bundle.pem` for TLS, never committed):
+   ```bash
+   export PGPASSWORD='<postgres password>'   # or use a ~/.pgpass file
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
+        -v ON_ERROR_STOP=1 -f db/seed/playbook_cards_v2.sql
+   unset PGPASSWORD
+   ```
+   It ends with `COMMIT`. Any error stops it and nothing changes.
+3. Check, in the same `psql` connection string with `-c`:
+   ```sql
+   SELECT count(*) FROM playbook_card WHERE card_code LIKE 'PB-%';                -- 30
+   SELECT card_code, version, updated_by FROM playbook_card
+    WHERE card_code LIKE 'PB-%' AND updated_by IS NOT NULL;                       -- staff-edited cards: left as they were
+   SELECT count(*) FROM playbook_card_text t JOIN playbook_card c USING (card_id)
+    WHERE c.card_code LIKE 'PB-%' AND t.exercise LIKE 'Needs:%';                  -- 60 minus 2 per staff-edited card
+   ```
+4. On a phone: sync, open Coach, open a card: it shows four numbered steps. A staff-edited card still shows its old text, as plain text.
+
+There's no undo script. The v1 text of every card is in `test/fixtures/playbook_cards_v1.sql` if one needs restoring by hand (an `UPDATE` as in "Approving a Pijin playbook card" above, with `updated_by` set).
 
 ## Apply migration 001 (newsletter and the /news page) on RDS
 
