@@ -135,7 +135,9 @@ describeDb('/admin/inquiries', () => {
     await query(`DELETE FROM organization WHERE org_id = $1`, [orgId]);
   });
 
-  const names = (html) => [...html.matchAll(/href="\/admin\/inquiries\/(\d+)"/g)].map((m) => Number(m[1]));
+  // One per row: the row header's link (each row also has an "Open inquiry"
+  // link for the phone card layout, to the same place).
+  const names = (html) => [...html.matchAll(/<th scope="row">\s*<a class="srca-link" href="\/admin\/inquiries\/(\d+)"/g)].map((m) => Number(m[1]));
 
   it('list: in Heidi\'s shell, spam hidden by default, needs-reply count and badge', async () => {
     const res = await get('/admin/inquiries');

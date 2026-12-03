@@ -105,16 +105,16 @@
     <p>No figures: none of this issue’s source entries is approved any more.</p>
     <% } else { %>
     <div class="srca-table-wrap">
-      <table class="srca-table">
+      <table class="srca-table admin-cards">
         <caption>Computed from approved field entries, never by the AI. Open an entry to check a number.</caption>
         <thead><tr><th scope="col">Placeholder</th><th scope="col">Figure</th><th scope="col" class="srca-numeric">Value</th><th scope="col">Source entries</th></tr></thead>
         <tbody>
           <% for (const f of figures) { %>
           <tr>
-            <td><code>{fig:<%= f.n %>}</code></td>
+            <td data-label="Placeholder"><code>{fig:<%= f.n %>}</code></td>
             <th scope="row"><%= f.label %></th>
-            <td class="srca-numeric"><%= f.display %></td>
-            <td>
+            <td class="srca-numeric" data-label="Value"><%= f.display %></td>
+            <td data-label="Source entries">
               <% if (f.sources.length === 1) { const e = f.sources[0]; %>
               <a class="srca-link" href="/admin/review/<%= e.entry_id %>"><%= e.place_name %>, <%= e.entry_date %><span class="srca-visually-hidden"> (source of <%= f.label %>)</span></a>
               <% } else { %>

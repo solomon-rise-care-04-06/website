@@ -122,7 +122,7 @@ Docs:
 
 ### Never run `npm run db:init` against RDS
 
-`db:init` applies `db/schema.sql` and Frankie's **demo** data (`db/seed.sql`). On the production database that would clash with or overwrite real records. On RDS, run only the two scripts that are safe to repeat, as `srca_owner` from the jump box: `db/admin_auth_migration.sql` and `db/seed/playbook_cards.sql`. Exact steps are in the [runbook](docs/runbook.md#run-the-admin-auth-migration-and-playbook-cards-on-rds).
+`db:init` applies `db/schema.sql` and Frankie's **demo** data (`db/seed.sql`). On the production database that would clash with or overwrite real records. On RDS, run only the two scripts that are safe to repeat, as `postgres` from `srca-rds-shell`: `db/admin_auth_migration.sql` and `db/seed/playbook_cards.sql`. Exact steps are in the [runbook](docs/runbook.md#run-the-admin-auth-migration-and-playbook-cards-on-rds).
 
 ### Updating the phone app
 

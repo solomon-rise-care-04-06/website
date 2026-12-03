@@ -198,7 +198,7 @@ test('10 entries with photos made offline arrive exactly once', async ({ page, c
   const rows = admin.getByRole('table').locator('tbody tr').filter({ hasText: 'Acceptance Agent' });
   await expect(rows).toHaveCount(10);
   // Each row links to its detail page, which opens for the editor.
-  await rows.first().getByRole('link').click();
+  await rows.first().getByRole('rowheader').getByRole('link').click();
   await expect(admin.getByRole('button', { name: 'Approve' })).toBeVisible();
   await admin.close();
 

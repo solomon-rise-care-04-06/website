@@ -21,7 +21,7 @@
   <p>No <%= status %> entries.</p>
   <% } else { %>
   <div class="srca-table-wrap">
-    <table class="srca-table">
+    <table class="srca-table admin-cards">
       <caption>
         <%= status[0].toUpperCase() + status.slice(1) %> entries<%= status === 'pending' ? ', oldest first' : ', most recently reviewed first' %>.
         Page <%= page %>. Times are Honiara time.
@@ -42,15 +42,16 @@
         <% for (const r of rows) { %>
         <tr>
           <th scope="row"><a class="srca-link" href="/admin/review/<%= r.entry_id %>"><%= r.place %></a></th>
-          <td><%= entryTypes[r.entry_type] || r.entry_type %></td>
-          <td><%= r.agent %></td>
-          <td><%= fmtTime(r.recorded_at) %></td>
-          <td><%= fmtTime(r.synced_at) %></td>
-          <td class="srca-numeric">
+          <td data-label="Type"><%= entryTypes[r.entry_type] || r.entry_type %></td>
+          <td data-label="Agent"><%= r.agent %></td>
+          <td data-label="Recorded"><%= fmtTime(r.recorded_at) %></td>
+          <td data-label="Synced"><%= fmtTime(r.synced_at) %></td>
+          <td class="srca-numeric" data-label="Photos">
             <%= r.photo_count %><% if (r.photos_uploading) { %><br><span class="srca-small"><%= r.photos_uploading %> still uploading</span><% } %>
           </td>
-          <td><%- include('field/chips', { alerts: r.alerts, hasOpenConflict: r.has_open_conflict }) %></td>
-          <td class="srca-numeric"><%= r.gps.label %></td>
+          <td data-label="Flags"><%- include('field/chips', { alerts: r.alerts, hasOpenConflict: r.has_open_conflict }) %></td>
+          <td class="srca-numeric" data-label="GPS distance"><%= r.gps.label %></td>
+          <td class="admin-cards-action"><a class="srca-link" href="/admin/review/<%= r.entry_id %>">Review entry<span class="srca-visually-hidden">: <%= r.place %></span></a></td>
         </tr>
         <% } %>
       </tbody>

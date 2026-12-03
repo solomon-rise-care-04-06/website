@@ -4,7 +4,7 @@
 -- For a database made BEFORE this change. A new database gets the same CHECK
 -- from db/schema.sql, so `npm run db:init` never runs this file.
 --
--- Run ONCE on RDS as srca_owner from the jump box, BEFORE deploying the code
+-- Run ONCE on RDS as postgres from srca-rds-shell, BEFORE deploying the code
 -- (docs/runbook.md). It runs in one transaction: if anything fails, nothing
 -- changes. Running it a second time is harmless (it re-creates the same CHECK).
 --
