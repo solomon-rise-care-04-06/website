@@ -83,14 +83,18 @@ describeDb('Overview page', () => {
   });
   const get = (role) => request(app).get('/admin').set('Host', HOST).set('Cookie', made[role].session.cookie);
 
-  it('has the Goals strip and "Needs action today", not the old cards', async () => {
+  it('shows goals, field metrics, and admin tool cards', async () => {
     const res = await get('admin');
     expect(res.status).toBe(200);
-    expect(res.text).toContain('Needs action today');
+    expect(res.text).toContain('Field activity');
     expect(res.text).toContain('href="/admin/okrs">See all goals</a>');
     expect(res.text.match(/class="okr-bar-svg"[^>]*role="img"/g)).toHaveLength(2);
-    expect(res.text).not.toContain('Your admin tools');
-    expect(res.text).not.toContain('admin-metric');
+    expect(res.text.match(/class="admin-metric"/g)).toHaveLength(3);
+    expect(res.text).toContain('class="srca-button" href="/admin/review?status=pending">Review queue');
+    expect(res.text).toContain('class="srca-button" href="/admin/conflicts">View conflicts');
+    expect(res.text).toContain('class="admin-tool-card" href="/admin/review"');
+    expect(res.text).toContain('class="admin-tool-card" href="/admin/staff"');
+    expect(res.text).toContain('class="admin-tool-card" href="/admin/audit"');
   });
 
   it('a viewer never gets the review or conflicts lines', async () => {
@@ -101,9 +105,16 @@ describeDb('Overview page', () => {
               (SELECT user_id FROM app_user WHERE role = 'field' ORDER BY user_id LIMIT 1), now()
        RETURNING entry_id`, [crypto.randomUUID()]);
     try {
-      expect((await get('admin')).text).toContain('href="/admin/review?status=pending"');
+      const admin = await get('admin');
+      expect(admin.text).toContain('href="/admin/review?status=pending"');
+      expect(admin.text).not.toContain('Field entries waiting for review');
       const res = await get('viewer');
       expect(res.status).toBe(200);
+      expect(res.text).toContain('Needs action today');
+      expect(res.text).not.toContain('id="field-activity-title"');
+      expect(res.text).toContain('class="admin-tool-card" href="/admin/review"');
+      expect(res.text).not.toContain('class="admin-tool-card" href="/admin/staff"');
+      expect(res.text).not.toContain('class="admin-tool-card" href="/admin/audit"');
       expect(res.text).not.toContain('Field entries waiting for review');
       expect(res.text).not.toContain('Open sync conflicts');
     } finally {
@@ -118,7 +129,7 @@ describeDb('Overview page', () => {
       const res = await get('admin');
       expect(res.status).toBe(200);
       expect(res.text).not.toContain('See all goals');
-      expect(res.text).toContain('Needs action today');
+      expect(res.text).toContain('Field activity');
     } finally {
       await client.query('ALTER VIEW v_okr_activation_off RENAME TO v_okr_activation');
       client.release();

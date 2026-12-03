@@ -88,6 +88,32 @@ for (const width of [360, 1280]) {
 test.describe('keyboard and axe (1280px)', () => {
   test.use({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
 
+  test('the field queue buttons align and the full admin tool cards work as links', async ({ page, context }) => {
+    await signIn(context);
+    await page.goto('/admin');
+    const metrics = page.getByRole('region', { name: 'Field activity' });
+    const buttons = await metrics.getByRole('link').all();
+    expect(buttons).toHaveLength(2);
+    const buttonBoxes = [];
+    for (const button of buttons) {
+      const buttonBox = await button.boundingBox();
+      const metric = await button.locator('xpath=../..').boundingBox();
+      const padding = await button.locator('xpath=../..').evaluate((el) =>
+        parseFloat(getComputedStyle(el).paddingInlineStart) + parseFloat(getComputedStyle(el).borderInlineStartWidth));
+      expect(buttonBox.x).toBeCloseTo(metric.x + padding, 0);
+      buttonBoxes.push(buttonBox);
+    }
+    expect(buttonBoxes[0].y).toBeCloseTo(buttonBoxes[1].y, 0);
+
+    const tools = page.getByRole('region', { name: 'Admin tools' });
+    const auditCard = tools.getByRole('link', { name: /Audit log/ });
+    await expect(tools.getByRole('link')).toHaveCount(3);
+    await auditCard.hover();
+    await expect(auditCard).not.toHaveCSS('transform', 'none');
+    await auditCard.click();
+    await expect(page).toHaveURL(/\/admin\/audit$/);
+  });
+
   test('each group: Enter opens, Tab moves into it, Escape closes and returns focus', async ({ page, context }) => {
     await signIn(context);
     await page.goto('/admin');

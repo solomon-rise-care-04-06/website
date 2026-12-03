@@ -1,0 +1,27 @@
+<section class="admin-section" aria-labelledby="field-activity-title">
+  <div class="admin-section-heading">
+    <h2 id="field-activity-title">Field activity</h2>
+  </div>
+
+  <% if (metrics) { %>
+  <dl class="admin-metrics">
+    <div class="admin-metric">
+      <dt>Entries awaiting review</dt>
+      <dd class="admin-metric-value"><%= metrics.pending_entries.toLocaleString('en-AU') %></dd>
+      <dd class="admin-metric-action"><a class="srca-button" href="/admin/review?status=pending">Review queue</a></dd>
+    </div>
+    <div class="admin-metric">
+      <dt>Open conflicts</dt>
+      <dd class="admin-metric-value"><%= metrics.open_conflicts.toLocaleString('en-AU') %></dd>
+      <dd class="admin-metric-action"><a class="srca-button" href="/admin/conflicts">View conflicts</a></dd>
+    </div>
+    <div class="admin-metric">
+      <dt>Field team activity</dt>
+      <dd class="admin-metric-value"><%= metrics.recently_synced_staff.toLocaleString('en-AU') %></dd>
+      <dd class="admin-metric-note">Active field staff who synced in the past 7 days.</dd>
+    </div>
+  </dl>
+  <% } else { %>
+  <p class="srca-notice srca-notice--error" role="status">Could not load dashboard totals. Try refreshing the page.</p>
+  <% } %>
+</section>
