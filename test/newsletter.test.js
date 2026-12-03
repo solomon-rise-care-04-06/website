@@ -266,8 +266,6 @@ describeDb('newsletter', () => {
     ['body text', 'Text that remains', async (id) => query('UPDATE newsletter SET body_html = $2 WHERE newsletter_id = $1',
       [id, `<script>Hidden text</script><p>&nbsp;&#8203;</p><p>{photo:${P.plain}}</p>`])],
     ['source', 'At least one source', async (id) => query('DELETE FROM newsletter_source WHERE newsletter_id = $1', [id])],
-    ['eligible photo', 'At least one photo', async (id) => query('UPDATE newsletter SET body_html = $2 WHERE newsletter_id = $1',
-      [id, `<p><a href="/{photo:${P.plain}}">Read on.</a></p><p>{photo:${P.notForNewsletter}}</p><p>{photo:${P.pendingEntry}}</p>`])],
   ])('blocks publication without %s in the form and on the server', async (_, label, makeIncomplete) => {
     const { id } = await newsletter.createDraft({ start: START, end: END, userId: ids.editor, makeAi: recorder().makeAi });
     const url = `/admin/newsletters/${id}`;
@@ -280,6 +278,25 @@ describeDb('newsletter', () => {
     expect((await post(`${url}/publish`)).status).toBe(422);
     expect((await query('SELECT status FROM newsletter WHERE newsletter_id = $1', [id])).rows[0].status).toBe('draft');
     expect(await audits('newsletter_publish', id)).toHaveLength(0);
+  });
+
+  it.each([
+    ['no photo', '<p>Read on.</p>'],
+    ['only ineligible photos', `<p>Read on.</p><p>{photo:${P.notForNewsletter}}</p><p>{photo:${P.pendingEntry}}</p>`],
+  ])('publishes with %s and displays the issue without a cover', async (_, body) => {
+    const { id } = await newsletter.createDraft({ start: START, end: END, userId: ids.editor, makeAi: recorder().makeAi });
+    const url = `/admin/newsletters/${id}`;
+    expect((await post(url, { subject: 'Library update', summary: 'New books arrived.', body_html: body })).status).toBe(303);
+    const page = await get(url);
+    expect(page.text.match(/<button[^>]*>Approve and publish to \/news<\/button>/)?.[0]).toMatch(/<button(?![^>]*disabled)/);
+    expect((await post(`${url}/publish`)).status).toBe(303);
+    const published = await newsletter.getPublished(SLUG);
+    expect(await newsletter.getNewsletterCover(published)).toBeNull();
+    const publicPage = await pub(`/news/${SLUG}`);
+    expect(publicPage.status).toBe(200);
+    expect(publicPage.text).toContain('Read on.');
+    expect(publicPage.text).not.toContain('/admin/newsletters/public-cover/');
+    expect(publicPage.text).not.toContain('{photo:');
   });
 
   it('rejects an overlong summary and accepts 300 characters', async () => {
