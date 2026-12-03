@@ -28,6 +28,13 @@ body {
   margin: 0;
 }
 
+.public-screen body {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100vh;
+  min-block-size: 100dvh;
+}
+
 .page {
   display: grid;
   place-items: center;
@@ -151,6 +158,7 @@ body {
 
 .site-footer {
   --footer-gap: var(--space-4);
+  margin-block-start: auto;
   padding-block: var(--space-4);
   border-block-start-color: color-mix(in srgb, var(--cream) 28%, var(--navy));
   background: var(--navy);
