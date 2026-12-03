@@ -7,7 +7,7 @@
 //   * GET: admin, editor, viewer (viewer reads everything, no buttons).
 //   * POST: admin and editor only, plus a same-origin Origin header
 //     (lib/same-origin.js) and Heidi's CSRF token (middleware/csrf.js).
-//   * Every create, approve-and-publish, hide and delete writes audit_log
+//   * Create, approve-and-publish, source changes, hide and delete write audit_log
 //     in the same transaction (lib/newsletter.js).
 const express = require('express');
 const requireLogin = require('../middleware/requireLogin');
@@ -28,6 +28,15 @@ const idParam = (req) => {
   const id = Number(req.params.id);
   return Number.isInteger(id) && id > 0 && id < 2 ** 31 ? id : null;
 };
+
+// Public image only. The library checks the public issue and current cover
+// consent again when the browser requests it.
+router.get('/newsletters/public-cover/:slug/:photoId', wrap(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const bytes = await newsletter.readPublishedCover(req.params.slug, req.params.photoId);
+  if (!bytes) return res.sendStatus(404);
+  res.type('jpeg').send(bytes);
+}));
 
 // Same headers as the review pages: drafts can hold unpublished text, and
 // previews carry short-lived photo links, so never cache. same-origin
@@ -133,6 +142,33 @@ router.post('/newsletters/:id', ...guardPost, wrap(async (req, res) => {
     : { type: 'info', text: 'Only drafts can be edited. Nothing was changed.' };
   res.redirect(303, `/admin/newsletters/${id}`);
 }));
+
+router.post('/newsletters/:id/cover', ...guardPost, wrap(async (req, res) => {
+  const id = idParam(req);
+  if (!id) return notFound(res);
+  const out = await newsletter.selectCover({ id, photoId: req.body.photo_id });
+  if (out.result === 'not_found') return notFound(res);
+  if (out.result === 'invalid') return renderDetail(req, res, id, { status: 422, error: out.error });
+  req.session.newsletterFlash = out.result === 'ok'
+    ? { type: 'success', text: 'Cover photo saved at the start of the text.' }
+    : { type: 'info', text: 'Only drafts can be edited.' };
+  res.redirect(303, `/admin/newsletters/${id}`);
+}));
+
+for (const action of ['add', 'remove']) {
+  router.post(`/newsletters/:id/sources/${action}`, ...guardPost, wrap(async (req, res) => {
+    const id = idParam(req);
+    if (!id) return notFound(res);
+    const remove = action === 'remove';
+    const out = await newsletter.changeSource({ id, entryId: req.body.entry_id, remove, userId: req.session.user.id, ip: req.ip });
+    if (out.result === 'not_found') return notFound(res);
+    if (out.result === 'invalid') return renderDetail(req, res, id, { status: 422, error: out.error });
+    req.session.newsletterFlash = out.result === 'ok'
+      ? { type: 'success', text: remove ? 'Source removed.' : 'Source added.' }
+      : { type: 'info', text: out.result === 'unchanged' ? 'The source list is already up to date.' : 'Only drafts can be edited.' };
+    res.redirect(303, `/admin/newsletters/${id}#sources-title`);
+  }));
+}
 
 router.post('/newsletters/:id/publish', ...guardPost, wrap(async (req, res) => {
   const id = idParam(req);

@@ -34,6 +34,32 @@
   </section>
 
   <% if (canWrite && isDraft) { %>
+  <section class="admin-section" aria-labelledby="cover-title">
+    <div class="admin-section-heading"><h2 id="cover-title">Cover photo</h2></div>
+    <% if (coverChoices.length) { %>
+    <form method="post" action="/admin/newsletters/<%= n.newsletter_id %>/cover" class="admin-card">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <fieldset>
+        <legend>Choose a photo from this issue’s sources</legend>
+        <ul class="review-people">
+          <% for (const photo of coverChoices) { %>
+          <li>
+            <label>
+              <input type="radio" name="photo_id" value="<%= photo.id %>" <%= photo.id === coverId ? 'checked' : '' %> required>
+              <% if (photo.url) { %><img src="<%= photo.url %>" alt="" width="80" height="<%= Math.round(80 * photo.height / photo.width) %>" loading="lazy"><% } %>
+              <%= photo.alt %><% if (photo.place) { %> · <%= photo.place %><% } %>
+            </label>
+          </li>
+          <% } %>
+        </ul>
+      </fieldset>
+      <button class="srca-button srca-button--secondary" type="submit">Set cover photo</button>
+    </form>
+    <% } else { %>
+    <p>No photos with newsletter consent are available from this issue’s sources. Add a source with an eligible photo to choose one.</p>
+    <% } %>
+  </section>
+
   <section class="admin-section" aria-labelledby="edit-title">
     <div class="admin-section-heading"><h2 id="edit-title">Edit</h2></div>
     <form method="post" action="/admin/newsletters/<%= n.newsletter_id %>" class="admin-card">
@@ -44,8 +70,8 @@
       </div>
       <div class="srca-field">
         <label class="srca-label" for="summary">Summary</label>
-        <p id="summary-help" class="srca-help">One or two sentences, shown in the list on /news. Up to <%= limits.summary %> characters.</p>
-        <textarea class="srca-control" id="summary" name="summary" maxlength="<%= limits.summary %>" rows="3" aria-describedby="summary-help" required><%= values.summary %></textarea>
+        <p id="summary-help" class="srca-help">One or two sentences for the News list and the top of the issue. Up to <%= limits.summary %> characters.</p>
+        <textarea class="srca-control" id="summary" name="summary" maxlength="<%= limits.summary %>" rows="3" aria-describedby="summary-help"><%= values.summary %></textarea>
       </div>
       <div class="srca-field">
         <label class="srca-label" for="body_html">Text</label>
@@ -55,15 +81,63 @@
       <button class="srca-button srca-button--secondary" type="submit">Save draft</button>
     </form>
   </section>
+  <% } %>
 
+  <section class="admin-section" aria-labelledby="sources-title">
+    <div class="admin-section-heading"><h2 id="sources-title">Sources</h2></div>
+    <% if (sources.length) { %>
+    <ul class="review-people">
+      <% for (const source of sources) { %>
+      <li>
+        <a class="srca-link" href="/admin/review/<%= source.entry_id %>"><%= source.place_name %>, <%= source.entry_date %> · <%= source.entry_type.replace(/_/g, ' ') %></a>
+        <% if (source.review_status !== 'approved') { %><span class="srca-small">(<%= source.review_status %>)</span><% } %>
+        <% if (canWrite && isDraft) { %>
+        <form method="post" action="/admin/newsletters/<%= n.newsletter_id %>/sources/remove">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="entry_id" value="<%= source.entry_id %>">
+          <button class="srca-button srca-button--secondary" type="submit">Remove<span class="srca-visually-hidden"> <%= source.place_name %>, <%= source.entry_date %></span></button>
+        </form>
+        <% } %>
+      </li>
+      <% } %>
+    </ul>
+    <% } else { %>
+    <p>No source entries are linked to this issue.</p>
+    <% } %>
+    <% if (canWrite && isDraft && sourceChoices.length) { %>
+    <form method="post" action="/admin/newsletters/<%= n.newsletter_id %>/sources/add" class="admin-card">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="srca-field">
+        <label class="srca-label" for="source-entry">Add a source</label>
+        <select class="srca-control" id="source-entry" name="entry_id" required>
+          <option value="">Choose an approved entry</option>
+          <% for (const source of sourceChoices) { %>
+          <option value="<%= source.entry_id %>"><%= source.place_name %>, <%= source.entry_date %> · <%= source.entry_type.replace(/_/g, ' ') %></option>
+          <% } %>
+        </select>
+      </div>
+      <button class="srca-button srca-button--secondary" type="submit">Add source</button>
+    </form>
+    <% } else if (canWrite && isDraft) { %>
+    <p>There are no more approved entries from public projects or businesses in this period.</p>
+    <% } %>
+  </section>
+
+  <% if (canWrite && isDraft) { %>
   <section class="admin-section" aria-labelledby="decide-title">
     <div class="admin-section-heading"><h2 id="decide-title">Approve or delete</h2></div>
     <div class="review-actions">
       <form method="post" action="/admin/newsletters/<%= n.newsletter_id %>/publish" class="admin-card">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <h3>Approve and publish</h3>
-        <p>Puts the issue, exactly as in the preview below, on the public News page at /news/<%= `${n.period_start}-to-${n.period_end}` %>. Save your edits first. After this the text can’t be edited.</p>
-        <button class="srca-button" type="submit">Approve and publish to /news</button>
+        <p>Save a subject and your edits first. The checklist reflects the saved draft.</p>
+        <ul aria-label="Publishing checklist">
+          <% for (const item of checklist) { %>
+          <li><%= item.label %> <strong>· <%= item.met ? 'Ready' : 'Needed' %></strong></li>
+          <% } %>
+        </ul>
+        <p>The issue appears at /news/<%= `${n.period_start}-to-${n.period_end}` %>. After approval, the text can’t be edited.</p>
+        <button class="srca-button" type="submit" <%= canPublish ? '' : 'disabled' %>>Approve and publish to /news</button>
       </form>
       <div class="admin-card">
         <h3>Delete draft</h3>
