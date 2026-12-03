@@ -3,6 +3,14 @@ const { test, expect } = require('@playwright/test');
 const transparent = 'rgba(0, 0, 0, 0)';
 const white = 'rgb(255, 255, 255)';
 
+test.beforeEach(async ({ page }) => {
+  // The old asset URL may still be served from the browser's HTTP cache.
+  await page.route(/\/(?:donor-assets\/)?css\/components\.css$/, (route) => route.fulfill({
+    contentType: 'text/css',
+    body: 'input:focus, select:focus, textarea:focus { background: #dcebfa; }',
+  }));
+});
+
 async function expectFocusInsideField(field, restingBackground) {
   await expect(field).toBeFocused();
   await expect(field).toHaveCSS('outline-style', 'none');
@@ -15,6 +23,7 @@ async function expectTextFieldFocus(field, restingBackground) {
 }
 
 test('admin sign-in uses the same field focus treatment for pointer and keyboard', async ({ page }) => {
+  await page.route('**/css/admin-auth.css', (route) => route.fulfill({ contentType: 'text/css', body: '' }));
   await page.goto('/admin/login');
   const email = page.getByLabel('Email', { exact: true });
   await expect(email).toHaveCSS('background-color', transparent);

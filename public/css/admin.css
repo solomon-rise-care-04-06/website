@@ -1,14 +1,3 @@
-/* 12px between nav links (was 24px), so all 11 staff links (with Uni projects and Site content) fit on one row at 1280px (#32). Michael, Dec 2026. */
-.admin-nav { flex: 1; gap: var(--space-5) var(--space-3); }
-.admin-nav-item { display: inline-flex; align-items: center; gap: .4rem; color: #536476; font-size: var(--text-small); }
-.admin-coming { padding: .05rem .45rem; border-radius: var(--radius-pill); background: #F1F3ED; color: #536476; font-size: .7rem; line-height: 1.6; }
-.admin-account { display: flex; align-items: center; gap: var(--space-4); }
-.admin-account-copy { display: grid; line-height: 1.35; }
-.admin-account-name { max-width: 14rem; overflow: hidden; color: var(--navy); font-size: var(--text-small); font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.admin-role { color: #536476; font-size: .8rem; text-transform: capitalize; }
-.admin-account form { margin: 0; }
-.admin-logout { min-block-size: 2.6rem; margin: 0; padding: .4rem .85rem; font-size: .875rem; }
-
 .admin-main { width: min(100% - 2rem, var(--content-width)); max-width: none; margin-inline: auto; padding: clamp(2rem, 5vw, 4rem) 0 var(--space-8); }
 .admin-welcome { margin-block-end: clamp(2.5rem, 5vw, 4rem); }
 .admin-eyebrow { margin: 0 0 .5rem; color: var(--hunter); font-size: .78rem; font-weight: 700; letter-spacing: .11em; text-transform: uppercase; }
@@ -18,21 +7,57 @@
 .admin-section-heading { display: flex; align-items: end; justify-content: space-between; gap: var(--space-4); margin-block-end: var(--space-5); }
 .admin-section-heading h2 { margin: 0; font-size: var(--text-h2); }
 .admin-updated { max-width: 24rem; margin: 0 0 .25rem; color: #536476; font-size: var(--text-small); text-align: right; }
-.admin-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+.admin-overview > section.admin-section:not(.admin-card) { border-block-start-color: var(--jasmine); }
+.admin-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-5);
+  margin: 0;
+}
+.admin-metric { display: flex; flex-direction: column; gap: var(--space-1); }
+.admin-metric + .admin-metric {
+  padding-inline-start: var(--space-5);
+  border-inline-start: 1px solid var(--jasmine);
+}
+.admin-metric dt { line-height: 1.35; text-wrap: balance; }
+.admin-metric-value {
+  order: -1;
+  margin: 0;
+  color: var(--hunter);
+  font-size: var(--text-h1);
+  font-weight: var(--font-weight-heading);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-heading);
+}
+.admin-metric-action { margin: auto 0 0; padding-block-start: var(--space-2); }
+.admin-metric-action .srca-button { margin: 0; }
+.admin-metric-note { margin: var(--space-2) 0 0; max-inline-size: 30ch; font-size: var(--text-small); }
 .admin-card { min-width: 0; padding: var(--space-5); border: 1px solid var(--border-subtle); border-radius: var(--radius-card); background: var(--white); box-shadow: 0 5px 20px rgb(16 42 67 / 4%); }
-.admin-metric-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.admin-metric-icon { display: grid; place-items: center; inline-size: 2.25rem; block-size: 2.25rem; border-radius: var(--radius); background: #E8F2E9; color: var(--hunter); font-size: .75rem; font-weight: 700; }
 .admin-status { color: #536476; font-size: .75rem; }
-.admin-metric-label { margin: 0; color: #43566A; font-size: .92rem; font-weight: 700; }
-.admin-metric-value { margin: .1rem 0; color: var(--navy); font-size: 2.5rem; font-weight: 700; line-height: 1.2; }
-.admin-metric-value--text { font-size: 2.25rem; }
-.admin-metric-note { margin: .35rem 0 0; color: #536476; font-size: .82rem; line-height: 1.5; }
-.admin-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
-.admin-tool-card { display: flex; flex-direction: column; align-items: flex-start; min-height: 13.25rem; }
-.admin-tool-kicker { color: var(--hunter); font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-.admin-tool-card h3 { margin: var(--space-3) 0 .25rem; font-size: var(--text-h3); }
-.admin-tool-card p { max-width: 38rem; margin: 0 0 var(--space-4); color: #43566A; font-size: .95rem; line-height: 1.55; }
-.admin-tool-state { margin-top: auto; padding: .2rem .7rem; border-radius: var(--radius-pill); background: #F1F3ED; color: #43566A; font-size: .78rem; font-weight: 700; }
+.admin-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); }
+.admin-tool-card {
+  display: block;
+  min-inline-size: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--white);
+  color: var(--navy);
+  text-decoration: none;
+}
+.admin-tool-card h3 { margin: 0 0 var(--space-2); color: var(--hunter); }
+.admin-tool-card p { margin: 0; }
+.admin-tool-card:is(:hover, :focus-visible) h3 { color: var(--navy); }
+.admin-tool-card:focus-visible { outline: var(--focus-ring); outline-offset: -4px; }
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .admin-tool-card { transition: transform 180ms ease, box-shadow 180ms ease; }
+  .admin-tool-card:is(:hover, :focus-visible) {
+    z-index: 1;
+    transform: translateY(-0.375rem) scale(1.03);
+    box-shadow: 0 0.75rem 1.5rem color-mix(in srgb, var(--navy) 28%, transparent);
+  }
+}
+
 .admin-note { display: flex; align-items: flex-start; gap: var(--space-3); margin-block-start: var(--space-7); padding: var(--space-4) var(--space-5); border-inline-start: 4px solid var(--hunter); border-radius: var(--radius); background: #E8F2E9; color: var(--navy); }
 .admin-note-mark { display: grid; flex: none; place-items: center; inline-size: 1.4rem; block-size: 1.4rem; margin-block-start: .1rem; border: 1px solid var(--hunter); border-radius: 50%; color: var(--hunter); font-size: .8rem; font-weight: 700; line-height: 1; }
 .admin-note p { margin: 0; font-size: .9rem; }
@@ -49,104 +74,34 @@
 .admin-staff-table { min-width: 64rem; }
 .admin-permissions-table { min-width: 42rem; }
 
-.admin-nav { align-self: stretch; }
-.admin-nav a { display: inline-flex; align-items: center; min-block-size: 2.75rem; }
-.admin-account-name, .admin-form-field label, .admin-nav-item, .admin-coming,
-.admin-role, .admin-status, .admin-metric-icon, .admin-metric-label,
-.admin-metric-value, .admin-tool-state, .admin-note-mark {
+.admin-form-field label, .admin-status, .admin-note-mark {
   font-weight: var(--font-weight-body);
 }
-.admin-role, .admin-status, .admin-updated, .admin-metric-note { color: var(--navy); }
-.admin-eyebrow, .admin-tool-kicker { font-weight: var(--font-weight-body); }
+.admin-status, .admin-updated { color: var(--navy); }
+.admin-eyebrow { font-weight: var(--font-weight-body); }
 .admin-welcome h1, .admin-section-heading h2, .admin-tool-card h3 {
   font-family: var(--font-family);
   font-weight: var(--font-weight-heading);
 }
 .admin-welcome h1 { font-size: clamp(2.25rem, 4.5vw, 3rem); }
-.admin-intro, .admin-metric-label, .admin-tool-card p { color: var(--navy); }
-.admin-metric-value { font-weight: var(--font-weight-heading); }
-.admin-metric-icon { border-radius: var(--radius-pill); background: var(--success-bg); }
+.admin-intro { color: var(--navy); }
 .admin-card { box-shadow: 0 5px 20px rgb(16 42 67 / 5%); }
-.admin-tool-state { background: var(--pale-blue); color: var(--navy); font-weight: var(--font-weight-body); }
 .admin-note { background: var(--success-bg); }
 .admin-audit-table { min-width: 52rem; }
 .admin-staff-email { color: var(--navy); font-size: var(--text-small); font-weight: var(--font-weight-body); }
 
-/* The navigation has its own full-width row under the brand and account at
-   every width (as below 58rem already), so all its links fit on one line at
-   desktop widths: with Field phones and Playbook (Michael's pages) it needs
-   about 920px, more than the space left between brand and account. */
-.admin-header { flex-wrap: wrap; row-gap: var(--space-3); }
-.admin-nav { order: 3; flex-basis: 100%; }
-.admin-account { margin-inline-start: auto; }
-
-@media (max-width: 58rem) {
-  .admin-header { flex-wrap: wrap; gap: var(--space-3) var(--space-5); }
-  .admin-nav { order: 3; flex-basis: 100%; }
-  .admin-account { margin-inline-start: auto; }
-}
 @media (max-width: 42rem) {
   .admin-main { width: min(100% - 1.5rem, var(--content-width)); }
-  .admin-nav { gap: var(--space-3); }
-  .admin-account-name { max-width: 8rem; }
-  .admin-account { gap: var(--space-2); }
-  .admin-logout { padding-inline: .65rem; }
   .admin-metrics { grid-template-columns: 1fr; }
+  .admin-metric + .admin-metric {
+    padding-inline-start: 0;
+    padding-block-start: var(--space-3);
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--jasmine);
+  }
   .admin-tools { grid-template-columns: 1fr; }
   .admin-section-heading { align-items: flex-start; flex-direction: column; }
   .admin-updated { text-align: left; }
-  .admin-tool-card { min-height: 11rem; }
   .admin-staff-create { grid-template-columns: 1fr; }
   .admin-password-field { grid-column: auto; }
-}
-
-/* Phone menu on Michael's pages (views/admin/field/shell-head.ejs), added
-   with Heidi's OK. Below 640px the nav links fold into one "Menu" button (a
-   <details>) instead of wrapping onto three rows; the list opens under the
-   header. Above 640px the menu is not shown and the nav is as before. Pages
-   without the .admin-menu markup are unchanged at every width. */
-.admin-menu { display: none; }
-@media (max-width: 40rem) {
-  .admin-header:has(.admin-menu) { position: relative; }
-  .admin-header:has(.admin-menu) .admin-brand { flex-basis: 100%; }
-  .admin-nav--wide { display: none; }
-  .admin-menu { display: block; order: 2; }
-  .admin-menu-button {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-block-size: var(--space-7);
-    padding-inline: var(--space-4);
-    border-radius: var(--radius);
-    box-shadow: inset 0 0 0 2px var(--hunter);
-    color: var(--hunter);
-    cursor: pointer;
-    list-style: none;
-  }
-  .admin-menu-button::-webkit-details-marker { display: none; }
-  .admin-menu-button::after {
-    content: "";
-    inline-size: var(--space-2);
-    block-size: var(--space-2);
-    border-inline-end: 2px solid currentColor;
-    border-block-end: 2px solid currentColor;
-    transform: translateY(-25%) rotate(45deg);
-  }
-  .admin-menu[open] .admin-menu-button::after { transform: translateY(25%) rotate(-135deg); }
-  .admin-menu-button:hover { background: var(--navy); color: var(--white); box-shadow: none; }
-  .admin-menu-button:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
-  .admin-menu-nav {
-    position: absolute;
-    inset-inline: 0;
-    inset-block-start: 100%;
-    z-index: 10;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0;
-    padding: var(--space-2) var(--space-3);
-    border-block-end: 1px solid var(--border-subtle);
-    background: var(--white);
-  }
-  .admin-menu-nav a { display: flex; align-items: center; min-block-size: var(--space-7); border-block-end: 1px solid var(--border-subtle); }
-  .admin-menu-nav a:last-child { border-block-end: 0; }
 }

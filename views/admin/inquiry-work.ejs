@@ -1,0 +1,48 @@
+<%- include('field/shell-head') %>
+<%
+  const isBusiness = kind === 'business';
+  const choiceField = isBusiness ? 'project_id' : 'pillar';
+  const raw = (key) => typeof values[key] === 'string' ? values[key] : '';
+%>
+<main id="main" class="admin-main">
+  <header class="admin-welcome">
+    <h1 class="srca-heading--hunter"><%= title %></h1>
+    <p class="admin-intro"><a class="srca-link" href="/admin/inquiries/<%= work.inquiry_id %>#inquiry-work-title">Back to inquiry from <%= contactName(work) %></a></p>
+  </header>
+  <% if (Object.keys(errors).length) { %>
+  <p class="srca-notice srca-notice--error" role="alert">Check the highlighted fields.</p>
+  <% } %>
+  <% if (isBusiness && !choices.length) { %>
+  <p>A business needs an active project. Create the related project first.</p>
+  <% } else { %>
+  <form class="admin-card" method="post" action="/admin/inquiries/<%= work.inquiry_id %>/work/<%= kind %>">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="review-edit-grid">
+      <div class="srca-field">
+        <label class="srca-label" for="work-name">Name</label>
+        <input class="srca-control" id="work-name" name="name" required maxlength="120" value="<%= raw('name') %>"<% if (errors.name) { %> aria-invalid="true" aria-describedby="work-name-error"<% } %>>
+        <% if (errors.name) { %><p class="srca-error" id="work-name-error"><%= errors.name %></p><% } %>
+      </div>
+      <div class="srca-field">
+        <label class="srca-label" for="work-choice"><%= isBusiness ? 'Related project' : 'Pillar' %></label>
+        <div class="crm-select">
+          <select class="srca-control" id="work-choice" name="<%= choiceField %>" required<% if (errors[choiceField]) { %> aria-invalid="true" aria-describedby="work-choice-error"<% } %>>
+            <option value="">Choose <%= isBusiness ? 'a project' : 'a pillar' %></option>
+            <% for (const choice of choices) {
+              const value = String(isBusiness ? choice.project_id : choice.slug);
+            %><option value="<%= value %>"<%= raw(choiceField) === value ? ' selected' : '' %>><%= choice.name %></option><% } %>
+          </select>
+        </div>
+        <% if (errors[choiceField]) { %><p class="srca-error" id="work-choice-error"><%= errors[choiceField] %></p><% } %>
+      </div>
+    </div>
+    <div class="srca-field">
+      <label class="srca-label" for="work-summary">Description (optional)</label>
+      <textarea class="srca-control" id="work-summary" name="summary" maxlength="300"<% if (errors.summary) { %> aria-invalid="true" aria-describedby="work-summary-error"<% } %>><%= raw('summary') %></textarea>
+      <% if (errors.summary) { %><p class="srca-error" id="work-summary-error"><%= errors.summary %></p><% } %>
+    </div>
+    <button class="srca-button" type="submit">Create <%= kind %></button>
+  </form>
+  <% } %>
+</main>
+<%- include('field/shell-foot') %>

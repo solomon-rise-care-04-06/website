@@ -1,0 +1,24 @@
+<section class="admin-section" aria-labelledby="work-title">
+  <div class="admin-section-heading">
+    <h2 id="work-title">Admin tools</h2>
+  </div>
+
+  <div class="admin-tools">
+    <a class="admin-tool-card" href="/admin/review">
+      <h3>Field review</h3>
+      <p>Check field updates, consent, and alerts before approving entries for public reporting.</p>
+    </a>
+    <% if (canManageStaff) { %>
+    <a class="admin-tool-card" href="/admin/staff">
+      <h3>Staff and access</h3>
+      <p>Manage staff accounts, permissions, and MFA.</p>
+    </a>
+    <% } %>
+    <% if (canReadAudit) { %>
+    <a class="admin-tool-card" href="/admin/audit">
+      <h3>Audit log</h3>
+      <p>See changes to staff roles, account status, and MFA.</p>
+    </a>
+    <% } %>
+  </div>
+</section>

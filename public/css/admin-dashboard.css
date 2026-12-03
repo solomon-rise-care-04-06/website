@@ -1,16 +1,4 @@
 /* SR&C dashboard layout. Shared brand tokens and components load first. */
-/* 12px between nav links (was 24px), so all 11 staff links (with Uni projects and Site content) fit on one row at 1280px (#32). Michael, Dec 2026. */
-.admin-nav { flex: 1; gap: var(--space-5) var(--space-3); align-self: stretch; }
-.admin-nav a { display: inline-flex; align-items: center; min-block-size: 2.75rem; }
-.admin-nav-item { display: inline-flex; align-items: center; gap: .4rem; color: var(--navy); font-size: var(--text-small); }
-.admin-coming { padding: .05rem .45rem; border-radius: var(--radius-pill); background: var(--success-bg); color: var(--navy); font-size: .7rem; line-height: 1.6; }
-.admin-account { display: flex; align-items: center; gap: var(--space-4); }
-.admin-account-copy { display: grid; line-height: 1.35; }
-.admin-account-name { max-width: 14rem; overflow: hidden; color: var(--navy); font-size: var(--text-small); font-weight: var(--font-weight-body); text-overflow: ellipsis; white-space: nowrap; }
-.admin-role { color: var(--navy); font-size: .8rem; text-transform: capitalize; }
-.admin-account form { margin: 0; }
-.admin-logout { min-block-size: 2.6rem; margin: 0; padding: .4rem .85rem; font-size: .875rem; }
-
 .admin-main { width: min(100% - 2rem, var(--content-width)); max-width: none; margin-inline: auto; padding: clamp(2rem, 5vw, 4rem) 0 var(--space-8); }
 .admin-welcome { margin-block-end: clamp(2.5rem, 5vw, 4rem); }
 .admin-eyebrow { margin: 0 0 .5rem; color: var(--hunter); font-size: .78rem; font-weight: var(--font-weight-body); letter-spacing: .11em; text-transform: uppercase; }
@@ -39,17 +27,8 @@
 .admin-note-mark { display: grid; flex: none; place-items: center; inline-size: 1.4rem; block-size: 1.4rem; margin-block-start: .1rem; border: 1px solid var(--hunter); border-radius: 50%; color: var(--hunter); font-size: .8rem; line-height: 1; }
 .admin-note p { margin: 0; font-size: .9rem; }
 
-@media (max-width: 58rem) {
-  .admin-header { flex-wrap: wrap; gap: var(--space-3) var(--space-5); }
-  .admin-nav { order: 3; flex-basis: 100%; }
-  .admin-account { margin-inline-start: auto; }
-}
 @media (max-width: 42rem) {
   .admin-main { width: min(100% - 1.5rem, var(--content-width)); }
-  .admin-nav { gap: var(--space-3); }
-  .admin-account-name { max-width: 8rem; }
-  .admin-account { gap: var(--space-2); }
-  .admin-logout { padding-inline: .65rem; }
   .admin-metrics, .admin-tools { grid-template-columns: 1fr; }
   .admin-section-heading { align-items: flex-start; flex-direction: column; }
   .admin-updated { text-align: left; }

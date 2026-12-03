@@ -1,11 +1,10 @@
-<%# /admin/projects: every university project with its application counts.
+<%# /admin/projects/university: every university project with its application counts.
     Editors and admins also get "Add a project". %>
 <%- include('field/shell-head') %>
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
-    <p class="admin-eyebrow">University project board</p>
     <h1 id="page-title" class="srca-heading--hunter">University projects</h1>
-    <p class="admin-intro">University teams apply through the contact form. Open an application from its project to score it, approve it and pay its milestones.</p>
+    <p class="admin-intro"><a class="srca-link" href="/admin/projects">Back to open projects</a></p>
   </section>
 
   <% if (message) { %>
@@ -42,8 +41,8 @@
 
   <% if (canEditProjects) { %>
   <section class="admin-section" aria-labelledby="add-title">
-    <div class="admin-section-heading"><h2 id="add-title">Add a project</h2></div>
-    <%- include('project-form', { action: '/admin/projects', button: 'Add project', idp: 'new-', values }) %>
+    <div class="admin-section-heading"><h2 id="add-title">Add a university project</h2></div>
+    <%- include('project-form', { action: '/admin/projects', button: 'Add university project', idp: 'new-', values }) %>
   </section>
   <% } %>
 </main>

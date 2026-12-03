@@ -1,36 +1,23 @@
 <%- include('../partials/head', { adminChrome: true }) %>
 
 <div class="admin-shell srca-typography">
-  <header class="admin-header">
-    <%- include('brand', { brandHref: '/admin', brandDestination: 'staff dashboard' }) %>
+  <%- include('staff-header', { activePage: 'overview', showFieldLinks: !user.localPreview, canManageStaff, canReadAudit, showLogout: true }) %>
 
-    <%- include('navigation', { navClass: 'admin-nav srca-nav', activePage: 'overview', showFieldLinks: !user.localPreview, canManageStaff, canReadAudit }) %>
-
-    <div class="admin-account">
-      <div class="admin-account-copy">
-        <span class="admin-account-name"><%= user.email || 'Staff member' %></span>
-        <span class="admin-role"><%= typeof roleLabel !== 'undefined' ? roleLabel : (user.role || 'Staff') %></span>
-      </div>
-      <form method="post" action="/admin/logout">
-        <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
-        <button class="srca-button srca-button--secondary admin-logout" type="submit">Log out</button>
-      </form>
-    </div>
-  </header>
-
-  <main id="main" class="admin-main">
+  <main id="main" class="admin-main admin-overview">
     <section class="admin-welcome" aria-labelledby="page-title">
-      <p class="admin-eyebrow">Solomon Rise &amp; Care Association</p>
-      <h1 id="page-title" class="srca-heading--hunter">Good to see you.</h1>
-      <p class="admin-intro">Your workspace for field updates, review, and team activity.</p>
+      <h1 id="page-title" class="srca-heading--hunter">Overview</h1>
     </section>
 
-    <%# Michael, Dec 2026 (listed for Heidi in the PR): the metric cards and tool cards
-        repeated the navigation, so the Overview is now the Goals strip and
-        one "Needs action today" list. Both are partials so this file stays
-        small; their logic is in lib/okr.js and lib/dashboard.js. %>
     <%- include('overview-goals') %>
+    <% if (showFieldMetrics) { %>
+    <%- include('overview-field-metrics') %>
+    <% } %>
+    <% if (showActions) { %>
     <%- include('overview-actions') %>
+    <% } %>
+    <% if (!user.localPreview) { %>
+    <%- include('overview-tools') %>
+    <% } %>
   </main>
 
 </div>

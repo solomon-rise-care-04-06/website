@@ -37,28 +37,29 @@ describe('buildNav: who sees what', () => {
     });
   }
 
-  it('top level is Overview, Goals, Field, Supporters, Newsletter, Site, Settings (admin)', () => {
+  it('top level is Ash\'s structure plus Goals (admin)', () => {
     expect(buildNav({ role: 'admin' }).map((i) => i.label))
-      .toEqual(['Overview', 'Goals', 'Field', 'Supporters', 'Newsletter', 'Site', 'Settings']);
-    // Newsletter is a group since #73 added Subscribers; every role that
-    // reads issues also reads subscribers (the route's canRead).
+      .toEqual(['Overview', 'Goals', 'Field work', 'Communications', 'Open projects', 'Site content', 'Administration']);
+    // Communications holds the inquiries, the newsletter and #73's
+    // subscribers; every role that reads issues also reads subscribers.
     for (const role of ['admin', 'editor', 'viewer']) {
-      const nl = buildNav({ role }).find((i) => i.label === 'Newsletter');
-      expect(nl.type).toBe('group');
-      expect(nl.links.map((l) => [l.label, l.href])).toEqual([
-        ['Newsletter issues', '/admin/newsletters'], ['Subscribers', '/admin/newsletters/subscribers']]);
+      const c = buildNav({ role }).find((i) => i.label === 'Communications');
+      expect(c.type).toBe('group');
+      expect(c.links.map((l) => [l.label, l.href])).toEqual([
+        ['Contact inquiries', '/admin/inquiries'], ['Newsletter', '/admin/newsletters'],
+        ['Newsletter subscribers', '/admin/newsletters/subscribers']]);
     }
-    const onSubs = buildNav({ role: 'viewer', activePage: 'newsletter-subscribers' }).find((i) => i.label === 'Newsletter');
+    const onSubs = buildNav({ role: 'viewer', activePage: 'newsletter-subscribers' }).find((i) => i.label === 'Communications');
     expect(onSubs.current).toBe(true);
-    expect(onSubs.links.find((l) => l.current).label).toBe('Subscribers');
+    expect(onSubs.links.find((l) => l.current).label).toBe('Newsletter subscribers');
   });
 
-  it('Settings is admin-only, and a group with no visible links is not drawn', () => {
-    expect(groupsOf({ role: 'admin' })).toContain('Settings');
-    expect(groupsOf({ role: 'editor' })).not.toContain('Settings');
-    expect(groupsOf({ role: 'viewer' })).not.toContain('Settings');
-    // A page that turns off its only Site link loses the whole Site group.
-    expect(groupsOf({ role: 'admin', flags: { navContent: false } })).not.toContain('Site');
+  it('Administration is admin-only, and a group with no visible links is not drawn', () => {
+    expect(groupsOf({ role: 'admin' })).toContain('Administration');
+    expect(groupsOf({ role: 'editor' })).not.toContain('Administration');
+    expect(groupsOf({ role: 'viewer' })).not.toContain('Administration');
+    // A page that turns off both Administration links loses the whole group.
+    expect(groupsOf({ role: 'admin', flags: { canManageStaff: false, canReadAudit: false } })).not.toContain('Administration');
     // An unknown or missing role sees nothing at all, not empty menus.
     expect(buildNav({ role: 'field' })).toEqual([]);
     expect(buildNav({})).toEqual([]);
@@ -75,18 +76,18 @@ describe('buildNav: who sees what', () => {
   });
 
   it('marks the current child link and its group', () => {
-    const field = buildNav({ role: 'editor', activePage: 'conflicts' }).find((i) => i.label === 'Field');
+    const field = buildNav({ role: 'editor', activePage: 'conflicts' }).find((i) => i.label === 'Field work');
     expect(field.current).toBe(true);
     expect(field.links.filter((l) => l.current).map((l) => l.href)).toEqual(['/admin/conflicts']);
-    expect(buildNav({ role: 'editor', activePage: 'conflicts' }).find((i) => i.label === 'Supporters').current).toBe(false);
+    expect(buildNav({ role: 'editor', activePage: 'conflicts' }).find((i) => i.label === 'Communications').current).toBe(false);
   });
 });
 
 describe('navigation.ejs draws buildNav', () => {
   const render = (role, extra = {}) => ejs.renderFile(NAV_VIEW, {
-    adminNav, navRole: role, navClass: 'admin-nav srca-nav', activePage: 'inquiries', showFieldLinks: true, ...extra,
+    adminNav, navRole: role, navClass: 'admin-staff-nav--desktop', navName: 'admin-desktop-navigation', activePage: 'inquiries', showFieldLinks: true, ...extra,
   });
-  const hrefs = (html) => [...html.matchAll(/<a class="admin-nav-link" href="([^"]+)"/g)].map((m) => m[1]);
+  const hrefs = (html) => [...html.matchAll(/<a class="admin-nav-control" href="([^"]+)"/g)].map((m) => m[1]);
 
   for (const role of Object.keys(EXPECTED)) {
     it(`${role}: the rendered links equal the permitted set`, async () => {
@@ -94,17 +95,18 @@ describe('navigation.ejs draws buildNav', () => {
     });
   }
 
-  it('groups are native <details>; aria-current on the child; the group summary gets is-current', async () => {
+  it('Ash\'s markup: <details name> groups, aria-current on the child, admin-nav-current on its group', async () => {
     const html = await render('admin');
-    expect(html.match(/<details class="admin-nav-group"/g)).toHaveLength(5); // Field, Supporters, Newsletter, Site, Settings
+    expect(html).toContain('<nav class="admin-staff-nav admin-staff-nav--desktop" aria-label="Staff navigation">');
+    expect(html.match(/<details class="admin-nav-group" name="admin-desktop-navigation">/g)).toHaveLength(3); // Field work, Communications, Administration
     expect(html).toMatch(/href="\/admin\/inquiries" aria-current="page"/);
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
-    expect(html).toMatch(/<summary class="admin-nav-summary is-current">Supporters<span class="srca-visually-hidden"> \(current section\)<\/span>/);
+    expect(html).toContain('<summary class="admin-nav-control admin-nav-current">Communications</summary>');
     expect(html).toContain('<script src="/js/admin-nav.js" defer></script>');
   });
 
   it('the phone Menu copy of the nav does not load the script a second time', async () => {
-    expect(await render('admin', { navClass: 'admin-menu-nav srca-nav' })).not.toContain('admin-nav.js');
+    expect(await render('admin', { navClass: 'admin-staff-nav--mobile', navName: 'admin-mobile-navigation' })).not.toContain('admin-nav.js');
   });
 });
 
@@ -155,8 +157,8 @@ describeDb('a hidden link is not the security: viewers still get 403', () => {
   it('the pages in the viewer nav do open, and the nav shows exactly them', async () => {
     const res = await get('/admin/okrs');
     expect(res.status).toBe(200);
-    const nav = res.text.match(/<nav class="admin-nav srca-nav[^"]*" aria-label="Staff navigation">([\s\S]*?)<\/nav>/)[1];
-    const links = [...nav.matchAll(/<a class="admin-nav-link" href="([^"]+)"/g)].map((m) => m[1]);
+    const nav = res.text.match(/<nav class="admin-staff-nav admin-staff-nav--desktop" aria-label="Staff navigation">([\s\S]*?)<\/nav>/)[1];
+    const links = [...nav.matchAll(/<a class="admin-nav-control" href="([^"]+)"/g)].map((m) => m[1]);
     expect(links.sort()).toEqual([...EXPECTED.viewer].sort());
   });
 });

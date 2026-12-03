@@ -1,0 +1,45 @@
+<%- include('field/shell-head') %>
+<%
+  const kinds = { project: 'Project', business: 'Business', university: 'University project' };
+  const statuses = { active: 'Active', startup: 'Startup', operating: 'Operating', open: 'Open for applications', funded: 'Funded' };
+%>
+<main id="main" class="admin-main">
+  <header class="admin-welcome">
+    <h1 class="srca-heading--hunter">Open projects</h1>
+  </header>
+  <section class="admin-section" aria-labelledby="work-title">
+    <div class="admin-section-heading">
+      <h2 id="work-title">Active work</h2>
+      <a class="srca-button srca-button--secondary" href="/admin/projects/university">University applications</a>
+    </div>
+    <% if (!work.length) { %>
+    <p>No active projects or businesses.</p>
+    <% } else { %>
+    <div class="srca-table-wrap">
+      <table class="srca-table crm-table admin-cards">
+        <caption class="srca-visually-hidden">Active projects and businesses, alphabetically by name</caption>
+        <thead><tr>
+          <th scope="col">Name</th><th scope="col">Type</th><th scope="col">Pillar</th><th scope="col">Status</th><th scope="col">Source</th>
+        </tr></thead>
+        <tbody>
+          <% for (const item of work) {
+            const href = { university: '/admin/projects/', business: '/admin/businesses/' }[item.kind];
+          %>
+          <tr id="<%= item.kind %>-<%= item.id %>">
+            <th scope="row">
+              <% if (href) { %><a class="srca-link" href="<%= href + item.id %>"><%= item.name %></a><% } else { %><%= item.name %><% } %>
+              <% if (item.related_project) { %><br><span class="srca-small"><%= item.related_project %></span><% } %>
+            </th>
+            <td data-label="Type"><%= kinds[item.kind] %></td>
+            <td data-label="Pillar"><%= item.pillar || 'No pillar' %></td>
+            <td data-label="Status"><%= statuses[item.status] %><% if (item.is_public === false) { %><br><span class="srca-small">Internal</span><% } %></td>
+            <td data-label="Source"><% if (item.inquiry_id) { %><a class="srca-link" href="/admin/inquiries/<%= item.inquiry_id %>">Inquiry <%= item.inquiry_id %></a><% } else { %>—<% } %></td>
+          </tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+  </section>
+</main>
+<%- include('field/shell-foot') %>

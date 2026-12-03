@@ -205,7 +205,9 @@ describeDb('/admin/inquiries AI and email', () => {
 
     const rate = await crmAi.overrideRate();
     expect(rate.decided).toBeGreaterThanOrEqual(3);
-    expect((await get('/admin/inquiries')).text).toMatch(/staff changed <strong>\d+ of \d+<\/strong> suggestions they reviewed \(override rate \d+%\)/);
+    const list = (await get('/admin/inquiries')).text;
+    expect(list).toMatch(/<details class="crm-ai-summary" id="ai-rate">\s*<summary>AI suggestions summary<\/summary>/);
+    expect(list).toMatch(/Staff changed \d+ of the \d+ suggestions they reviewed \(\d+%\)/);
     expect((await post(url('/triage/pillars'), { decision: 'change' })).status).toBe(400); // no pillar ticked
   });
 

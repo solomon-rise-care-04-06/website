@@ -388,9 +388,12 @@ test.describe('admin pages (desktop)', () => {
     await context.addCookies([{ name: staff.name, value: encodeURIComponent(staff.value), domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax' }]);
 
     await page.goto('/admin/projects');
+    await expect(page.getByRole('heading', { level: 1, name: 'Open projects' })).toBeVisible();
+    await check('open projects list');
+    await page.getByRole('link', { name: 'University applications' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'University projects' })).toBeVisible();
-    await check('projects list');
-    await page.getByRole('button', { name: 'Add project' }).click(); // empty: refused, errors shown
+    await check('university projects list');
+    await page.getByRole('button', { name: 'Add university project' }).click(); // empty: refused, errors shown
     await expect(page.getByText('Give the project a title')).toBeVisible();
     await check('projects list with form errors');
     await page.goto(`/admin/projects/${proj.uproject_id}`);

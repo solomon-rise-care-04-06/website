@@ -19,7 +19,7 @@ const { createStaffSession } = require('../helpers/staff-session');
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const SHOT_DIR = process.env.SHOT_DIR;
-const GROUPS = { Field: 'Field review', Supporters: 'Contact inquiries', Newsletter: 'Newsletter issues', Site: 'Site content', Settings: 'Staff' };
+const GROUPS = { 'Field work': 'Field review', Communications: 'Contact inquiries', Administration: 'Staff' };
 
 let db;
 let adminId;
@@ -77,7 +77,7 @@ for (const width of [360, 1280]) {
           o = await overflow(page);
           expect(o.scrollWidth, `${url} at ${width} with ${group} open`).toBeLessThanOrEqual(o.innerWidth);
           for (const el of await nav.locator('a:visible, summary:visible').all()) {
-            expect((await el.boundingBox()).height, `${group}: ${await el.textContent()}`).toBeGreaterThanOrEqual(48);
+            expect((await el.boundingBox()).height, `${group}: ${await el.textContent()}`).toBeGreaterThanOrEqual(44); // Ash's 2.75rem nav controls (#75)
           }
         }
       }
@@ -87,6 +87,32 @@ for (const width of [360, 1280]) {
 
 test.describe('keyboard and axe (1280px)', () => {
   test.use({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
+
+  test('the field queue buttons align and the full admin tool cards work as links', async ({ page, context }) => {
+    await signIn(context);
+    await page.goto('/admin');
+    const metrics = page.getByRole('region', { name: 'Field activity' });
+    const buttons = await metrics.getByRole('link').all();
+    expect(buttons).toHaveLength(2);
+    const buttonBoxes = [];
+    for (const button of buttons) {
+      const buttonBox = await button.boundingBox();
+      const metric = await button.locator('xpath=../..').boundingBox();
+      const padding = await button.locator('xpath=../..').evaluate((el) =>
+        parseFloat(getComputedStyle(el).paddingInlineStart) + parseFloat(getComputedStyle(el).borderInlineStartWidth));
+      expect(buttonBox.x).toBeCloseTo(metric.x + padding, 0);
+      buttonBoxes.push(buttonBox);
+    }
+    expect(buttonBoxes[0].y).toBeCloseTo(buttonBoxes[1].y, 0);
+
+    const tools = page.getByRole('region', { name: 'Admin tools' });
+    const auditCard = tools.getByRole('link', { name: /Audit log/ });
+    await expect(tools.getByRole('link')).toHaveCount(3);
+    await auditCard.hover();
+    await expect(auditCard).not.toHaveCSS('transform', 'none');
+    await auditCard.click();
+    await expect(page).toHaveURL(/\/admin\/audit$/);
+  });
 
   test('each group: Enter opens, Tab moves into it, Escape closes and returns focus', async ({ page, context }) => {
     await signIn(context);
@@ -117,7 +143,7 @@ test.describe('keyboard and axe (1280px)', () => {
     await page.goto('/admin');
     const nav = page.getByRole('navigation', { name: 'Staff navigation' });
     await nav.locator('summary', { hasText: 'Field' }).click();
-    await nav.locator('summary', { hasText: 'Supporters' }).click();
+    await nav.locator('summary', { hasText: 'Communications' }).click();
     await expect(nav.locator('details[open]')).toHaveCount(1);
 
     const noJs = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1280, height: 900 } });

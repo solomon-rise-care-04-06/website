@@ -120,12 +120,21 @@ describeDb('university board', () => {
   });
 
   describe('pages and permissions', () => {
-    it('lists projects for a viewer, without the add form', async () => {
+    it('lists active projects, businesses and eligible university projects for a viewer', async () => {
+      const funded = await project({ title: 'Funded university work', status: 'funded' });
+      const closed = await project({ title: 'Closed university work', status: 'closed' });
+      const expired = await project({ title: 'Expired university work', applyBy: '2020-01-31' });
       const res = await get('/admin/projects', 'viewer');
       expect(res.status).toBe(200);
-      expect(res.text).toContain('University projects');
-      expect(res.text).not.toContain('Add a project');
-      expect((await get('/admin/projects')).text).toContain('Add a project');
+      expect(res.text).toContain('Open projects');
+      expect(res.text).toContain('Test School Literacy');
+      expect(res.text).toContain('Test Bakery');
+      for (const id of [ids.open, funded]) expect(res.text).toContain(`href="/admin/projects/${id}"`);
+      for (const id of [closed, expired]) expect(res.text).not.toContain(`href="/admin/projects/${id}"`);
+      expect(res.text).not.toContain('Add a university project');
+      expect((await get('/admin/projects/university', 'viewer')).text).not.toContain('Add a university project');
+      expect((await get('/admin/projects/university')).text).toContain('Add a university project');
+      expect((await post(`/admin/inquiries/${ids.inquiry}/work/approve`)).status).toBe(409);
     });
 
     it('refuses every change from a viewer (403), and a POST without the CSRF token', async () => {

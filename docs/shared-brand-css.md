@@ -30,6 +30,9 @@ on the actual background, especially sage small text and pale-blue chart marks.
 
 ## Typography and shared components
 
+Separate major page sections with a thin `--border-subtle` rule. Align the rule
+with the content edges and keep related controls within the same group.
+
 Use `srca-typography` on a section to apply the responsive type scale and
 navy body text. Headings default to navy; add `srca-heading--hunter` or
 `srca-heading--sage-large` where appropriate. Sage on cream or white is for

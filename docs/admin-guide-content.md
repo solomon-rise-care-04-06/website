@@ -9,7 +9,7 @@ How to change what the public website says about each business, and short pieces
 
 ## Edit and publish a business profile or page text
 
-1. In the staff menu, open **Site → Site content**. You'll see two lists:
+1. In the staff menu, open **Site content**. You'll see two lists:
    - **Business profiles:** the "what it does" line shown on each business's public profile (Job Creation page and Impact Map).
    - **Page text:** short pieces of text on the public pages, such as the mission line on the home page.
 
