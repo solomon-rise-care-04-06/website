@@ -25,6 +25,7 @@ const router = express.Router();
 const canRead = [requireLogin('admin', 'editor', 'viewer'), requirePermission('crm:read')];
 const canEdit = [requireLogin('admin', 'editor'), requirePermission('crm:edit')];
 const canExport = [requireLogin('admin'), requirePermission('crm:export')];
+const canCreateWork = [...canEdit, requirePermission('projects:edit')];
 const guardPost = [requireSameOrigin, requireCsrf];
 
 const dateFormat = new Intl.DateTimeFormat('en-AU', { timeZone: crm.TZ, day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -57,6 +58,9 @@ router.param('inquiryId', (_req, res, next, id) => {
   if (!/^[1-9]\d{0,9}$/.test(id) || Number(id) > 2147483647) return notFound(res);
   next();
 });
+router.param('workKind', (_req, res, next, kind) => (
+  kind === 'project' || kind === 'business' ? next() : notFound(res)
+));
 
 // Query string for the list with these filters (and optional page).
 const listQuery = (filters, page) => {
@@ -127,9 +131,10 @@ async function renderRecord(req, res, inquiryId, { status = 200, message = null,
   // routes/admin-projects.js): only when this inquiry has an application
   // and the role may see projects.
   const canSeeProjects = hasPermission(user.role, 'projects:read');
-  const [record, staff, pillars, triage, draft, application] = await Promise.all([
+  const [record, staff, pillars, triage, draft, application, work] = await Promise.all([
     crm.getRecord(inquiryId), crm.listStaff(), crm.listPillars(), crmAi.getTriage(inquiryId), mail.currentDraft(inquiryId),
     canSeeProjects ? university.getPanel(inquiryId, user.id) : null,
+    canSeeProjects ? crm.inquiryWorkEnabled().then((enabled) => enabled ? crm.getInquiryWork(inquiryId) : null) : null,
   ]);
   if (!record) return notFound(res);
   // What was typed in a panel form that didn't save (set by admin-projects).
@@ -139,12 +144,69 @@ async function renderRecord(req, res, inquiryId, { status = 200, message = null,
   await saveSession(req); // the flash is gone for good before the page is sent (lib/session-save.js)
   res.status(status).render('admin/inquiry-detail', {
     title: contactName(record.inquiry), ...record, staff, pillars, triage, draft, message: flash, values,
-    application, panelValues, canEditProjects: hasPermission(user.role, 'projects:edit'),
+    application, panelValues, work, canEditProjects: hasPermission(user.role, 'projects:edit'),
   });
 }
 
 router.get('/inquiries/:inquiryId', ...canRead, privatePage, async (req, res, next) => {
   try { await renderRecord(req, res, Number(req.params.inquiryId)); } catch (error) { next(error); }
+});
+
+function workSection(inquiryId) {
+  return `/admin/inquiries/${inquiryId}#inquiry-work-title`;
+}
+
+async function requireInquiryWork(_req, res, next) {
+  try {
+    if (!await crm.inquiryWorkEnabled()) return res.status(503).send('Creating work from inquiries is temporarily unavailable.');
+    next();
+  } catch (error) { next(error); }
+}
+
+router.post('/inquiries/:inquiryId/work/approve', ...canCreateWork, ...guardPost, requireInquiryWork, privatePage, async (req, res, next) => {
+  const inquiryId = Number(req.params.inquiryId);
+  try {
+    const out = await crm.approveInquiryWork({ inquiryId, userId: req.session.user.id, ip: req.ip });
+    if (out.notFound) return notFound(res);
+    if (!out.ok) return renderRecord(req, res, inquiryId, { status: 409, message: { type: 'error', text: out.error } });
+    req.session.crmFlash = { type: 'success', text: 'Inquiry approved for a project or business.' };
+    await saveSession(req);
+    res.redirect(303, workSection(inquiryId));
+  } catch (error) { next(error); }
+});
+
+async function renderWorkForm(req, res, { status = 200, values = {}, errors = {} } = {}) {
+  const inquiryId = Number(req.params.inquiryId);
+  const kind = req.params.workKind;
+  const work = await crm.getInquiryWork(inquiryId);
+  if (!work) return notFound(res);
+  if (work.project_id || work.business_id) return res.redirect(303, workSection(inquiryId));
+  const error = crm.inquiryWorkRestriction(work) || (!work.approved_at ? 'Approve the inquiry before creating a record.' : null);
+  if (error) return renderRecord(req, res, inquiryId, { status: 409, message: { type: 'error', text: error } });
+  const choices = kind === 'business' ? await crm.listActiveProjects() : await crm.listPillars();
+  res.status(status).render('admin/inquiry-work', { title: `Create ${kind}`, kind, work, choices, values, errors });
+}
+
+router.get('/inquiries/:inquiryId/work/:workKind', ...canCreateWork, requireInquiryWork, privatePage, async (req, res, next) => {
+  try { await renderWorkForm(req, res); } catch (error) { next(error); }
+});
+
+router.post('/inquiries/:inquiryId/work/:workKind', ...canCreateWork, ...guardPost, requireInquiryWork, privatePage, async (req, res, next) => {
+  const inquiryId = Number(req.params.inquiryId);
+  const kind = req.params.workKind;
+  try {
+    const out = await crm.createInquiryWork({
+      inquiryId, userId: req.session.user.id, kind, values: req.body || {}, ip: req.ip,
+    });
+    if (out.notFound) return notFound(res);
+    if (out.errors) return renderWorkForm(req, res, { status: 422, values: req.body, errors: out.errors });
+    if (!out.ok) return renderRecord(req, res, inquiryId, { status: 409, message: { type: 'error', text: out.error } });
+    if (!out.already) {
+      req.session.crmFlash = { type: 'success', text: kind === 'business' ? 'Business created.' : 'Project created.' };
+      await saveSession(req);
+    }
+    res.redirect(303, workSection(inquiryId));
+  } catch (error) { next(error); }
 });
 
 // The four editing forms share this: run, then redirect (303) with a flash,

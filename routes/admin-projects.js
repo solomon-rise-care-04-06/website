@@ -1,7 +1,5 @@
-// /admin/projects (the university project board) and the application
-// panel's forms on /admin/inquiries/:id. Owner: Michael.
-// The work and every rule are in lib/university.js; this file checks access,
-// reads forms, renders and redirects.
+// /admin/projects lists active work. The university board and application
+// forms use the workflows in lib/university.js.
 //
 // Access (middleware/permissions.js):
 //   projects:read  viewer, editor, admin   project list and pages, the panel
@@ -15,6 +13,7 @@ const { hasPermission, requirePermission, ROLE_LABELS } = require('../middleware
 const { csrfToken, requireCsrf } = require('../middleware/csrf');
 const { requireSameOrigin } = require('../lib/same-origin');
 const uni = require('../lib/university');
+const { listInquiryWorkSources } = require('../lib/crm');
 const { query } = require('../db/pool');
 const { saveSession } = require('../lib/session-save');
 
@@ -61,7 +60,35 @@ async function renderList(req, res, { status = 200, message = null, values = {} 
     title: 'University projects', projects, pillars, message: flash, values,
   });
 }
-router.get('/projects', ...canRead, privatePage, async (req, res, next) => {
+router.get('/projects', ...canRead, privatePage, async (_req, res, next) => {
+  try {
+    const [{ rows }, universityProjects, sources] = await Promise.all([
+      query(`SELECT 'project' AS kind, p.project_id AS id, p.name, p.status, p.is_public,
+                    pl.name AS pillar, NULL::text AS related_project
+               FROM project p JOIN pillar pl USING (pillar_id)
+              WHERE p.status = 'active'
+              UNION ALL
+             SELECT 'business', b.business_id, b.name, b.status, b.is_public,
+                    pl.name, p.name
+               FROM business b JOIN pillar pl USING (pillar_id)
+               JOIN project p USING (project_id)
+              WHERE b.status IN ('active', 'operating', 'startup')`),
+      uni.listProjects(),
+      listInquiryWorkSources(),
+    ]);
+    const inquiryByWork = new Map(sources.map((row) => [
+      row.project_id ? `project-${row.project_id}` : `business-${row.business_id}`, row.inquiry_id,
+    ]));
+    const work = rows.map((row) => ({ ...row, inquiry_id: inquiryByWork.get(`${row.kind}-${row.id}`) }));
+    work.push(...universityProjects.filter((p) => p.accepting || p.status === 'funded').map((p) => ({
+      kind: 'university', id: p.uproject_id, name: p.title, pillar: p.pillar_name, status: p.status,
+    })));
+    work.sort((a, b) => a.name.localeCompare(b.name, 'en-AU') || a.kind.localeCompare(b.kind) || a.id - b.id);
+    res.render('admin/open-projects', { title: 'Open projects', work });
+  } catch (error) { next(error); }
+});
+
+router.get('/projects/university', ...canRead, privatePage, async (req, res, next) => {
   try { await renderList(req, res); } catch (error) { next(error); }
 });
 router.post('/projects', ...canEdit, ...guardPost, privatePage, async (req, res, next) => {

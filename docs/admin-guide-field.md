@@ -239,7 +239,7 @@ Everyone who writes to SRCA through the website's contact form lands on **Commun
 
 Newest first, 50 to a page. Each row shows the name, organization, type, pillars, status, owner, when it arrived, and how long it has been waiting.
 
-- **Needs a reply** (red badge): no one has marked it responded and it has waited **more than 5 business days** (Monday to Friday, Honiara dates; public holidays aren't skipped). The line at the top says how many there are; **Show them** lists only those.
+- **Needs a reply** (red badge): no one has marked it responded and it has waited **more than 5 business days** (Monday to Friday, Honiara dates; public holidays aren't skipped). When any are overdue, **View overdue inquiries** filters the list to those inquiries.
 - **Filters:** search by name or email, then Type, Status, Pillar, Owner (or **No owner**), and **Needs a reply**. Choose **Apply filters**. **Clear filters** goes back to everything.
 - **Spam** is hidden. Tick **Show spam** to see it; spam rows have a yellow **Spam** badge.
 
@@ -258,6 +258,10 @@ On a computer it has two columns; on a phone they stack.
 
 If someone else sets you as an inquiry's owner (with **Save**, or by accepting the AI's suggested owner), you get an email from SRCA's address: "You've been assigned: <name> (<type>)", with a short summary and a link to the inquiry. It never includes their message, email address or phone number; sign in to see those. Choosing yourself sends no email. If the email can't be sent, the save still works and the page says **Couldn't email the owner**: tell them yourself.
 
+**Create a project or business from an inquiry**
+
+An editor or admin opens the inquiry and chooses **Approve for a project or business**, then **Create project** or **Create business**. Select a pillar for a project. For a business, select the active project it belongs to. The new record appears in **Open projects** as internal and links back to the inquiry. Each inquiry can create one record. A university application already linked to a project stays in the university application workflow.
+
 **AI triage**
 
 Every new inquiry is checked by the AI a moment after it arrives. The **AI triage** box on its page shows what the AI suggests for:
@@ -271,7 +275,7 @@ Every new inquiry is checked by the AI a moment after it arrives. The **AI triag
 Nothing changes until you decide, field by field:
 
 - **Accept** uses the AI's suggestion. Accepting the owner is the same as choosing them under Status and owner, so they get the owner email.
-- **Change** opens a list: pick the right value and choose **Save change**. Your choice is used and recorded next to what the AI said, so we can see how often it's wrong. The list page shows this as the **override rate**.
+- **Change** opens a list: pick the right value and choose **Save change**. Your choice is used and recorded alongside the original suggestion. Once staff review suggestions, the list page's **AI suggestions summary** shows how many they changed in the last 90 days.
 
 The AI only sees the message (with the person's name, email addresses and phone numbers taken out), the type they chose, their organization, role and region, and each staff member's role and pillar focus, never staff names. If the AI is down when an inquiry arrives, the box says **Untriaged**; choose **Run triage** to try again. **Run triage again** replaces the suggestions and clears the decisions (past changes stay recorded).
 

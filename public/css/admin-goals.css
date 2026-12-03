@@ -18,19 +18,17 @@
 .okr-strip-link { display: inline-flex; align-items: center; min-block-size: var(--space-7); }
 
 /* ---- Overview: Needs action today ---- */
-.admin-actions { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border-subtle); border-radius: var(--radius-card); background: var(--white); }
+.admin-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); margin: 0; padding: 0; list-style: none; }
 .admin-action {
-  display: grid;
-  grid-template-columns: 4rem minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-3);
-  min-block-size: var(--space-7);
-  padding: var(--space-2) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
 }
-.admin-action + .admin-action { border-block-start: 1px solid var(--border-subtle); }
-.admin-action-count { color: var(--navy); font-size: var(--text-h3); font-weight: var(--font-weight-heading); text-align: end; }
-.admin-action-label { color: var(--navy); }
-.admin-action-link { display: inline-flex; align-items: center; min-block-size: var(--space-7); padding-inline: var(--space-2); }
+.admin-action:not(:nth-child(3n + 1)) { padding-inline-start: var(--space-5); border-inline-start: 1px solid var(--jasmine); }
+.admin-action-count { color: var(--hunter); font-size: var(--text-h1); font-weight: var(--font-weight-heading); font-variant-numeric: tabular-nums; line-height: var(--leading-heading); }
+.admin-action-label { padding-block-end: var(--space-2); color: var(--navy); }
+.admin-action-link { margin-block-start: auto; }
 .admin-actions-empty { margin: 0; padding: var(--space-4); border-radius: var(--radius-card); background: var(--success-bg); color: var(--navy); }
 
 /* ---- Goals page ---- */
@@ -53,8 +51,8 @@
 .okr-pipeline-bar { display: block; inline-size: 100%; block-size: 1rem; }
 
 @media (max-width: 42rem) {
-  .okr-strip-bars, .okr-cards { grid-template-columns: 1fr; }
-  .admin-action { grid-template-columns: 3rem minmax(0, 1fr); }
-  .admin-action-link { grid-column: 2; justify-self: start; padding-inline: 0; }
+  .okr-strip-bars, .okr-cards, .admin-actions { grid-template-columns: 1fr; }
+  .admin-action:not(:nth-child(3n + 1)) { padding-inline-start: 0; border-inline-start: 0; }
+  .admin-action + .admin-action { padding-block-start: var(--space-3); border-block-start: 1px solid var(--jasmine); }
   .okr-pipeline-row { grid-template-columns: 7rem minmax(0, 1fr) 2.5rem; }
 }

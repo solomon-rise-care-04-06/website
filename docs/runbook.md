@@ -531,6 +531,10 @@ Steps 2 and 3 load **demo data** and make a **draft** newsletter from it, for th
    It prints `Created draft newsletter id <n>: "Three SRCA businesses: November update"`. It uses the built-in template, so there's no AI call and no cost (`--real` uses the live AI instead). Run again, it says the issue already exists and exits 0. It does **not** publish: a staff member opens **Newsletter**, checks the draft and publishes it, which is also the hand-off test of "publish an update".
 4. Deploy, then open **Goals** in the staff menu. On the day the demo data is loaded, activation is about 60% (9 of 15) and retention about 64% (7 of 11), counting db/seed.sql's three field agents. The numbers drift as days pass, because they're "last 30 days" measures.
 
+## Apply migration 008 (inquiry approvals and Open projects) on RDS
+
+Run `db/migrations/008_inquiry_work.sql` as the database owner to enable approval and creation from contact inquiries. Use `psql` with `ON_ERROR_STOP=1` through the same RDS shell as migration 006. The directory and existing CRM screens work before the migration, with the new approval controls hidden. The migration creates the inquiry approval and conversion table and grants the app role permission to insert projects and businesses. It runs in one transaction and can be rerun. Existing inquiries stay unapproved.
+
 ## MFA_ENCRYPTION_KEY
 
 Staff authenticator secrets are stored encrypted with `MFA_ENCRYPTION_KEY`.

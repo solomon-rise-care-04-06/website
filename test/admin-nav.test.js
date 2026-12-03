@@ -39,7 +39,7 @@ describe('buildNav: who sees what', () => {
 
   it('top level is Ash\'s structure plus Goals (admin)', () => {
     expect(buildNav({ role: 'admin' }).map((i) => i.label))
-      .toEqual(['Overview', 'Goals', 'Field work', 'Communications', 'Uni projects', 'Site content', 'Administration']);
+      .toEqual(['Overview', 'Goals', 'Field work', 'Communications', 'Open projects', 'Site content', 'Administration']);
     // Communications holds the inquiries, the newsletter and #73's
     // subscribers; every role that reads issues also reads subscribers.
     for (const role of ['admin', 'editor', 'viewer']) {
