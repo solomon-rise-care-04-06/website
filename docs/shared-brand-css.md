@@ -1,7 +1,6 @@
 # Shared SR&C brand CSS
 
-These files are prepared as opt-in building blocks. They are not linked into the
-existing website yet, so adding them does not change its appearance. The local
+These files provide shared form focus styles and opt-in component classes. The local
 website design supplied by the brand owner takes precedence over the earlier
 standalone brand CSS: in particular, buttons use the site's small-radius corners,
 hunter green at rest, and navy on hover. Page-specific layouts remain in their
@@ -10,8 +9,10 @@ own site styles.
 Load `/css/tokens.css` before `/css/components.css`. The public site and admin
 may also load `/css/fonts.css`; the field app should omit fonts.css and use its
 system font stack. The font files are self-hosted in `public/fonts/`, with the
-Nunito Sans license. Applying a component class is deliberate: loading the
-files does not automatically restyle existing markup.
+Nunito Sans license. Apply the component classes where needed. Text fields,
+text areas, and dropdowns receive the shared focus styling when the CSS is
+loaded. The focused field uses a pale blue fill and a navy underline inside
+the control.
 
 The requested names `--hunter`, `--navy`, `--cream`, `--white`, `--sage`,
 `--jasmine`, `--blue`, `--space-1` through `--space-6`, `--radius`, and
