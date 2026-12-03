@@ -1,4 +1,4 @@
-const solomonIslandsBounds = [[-12.5, 155], [-5, 170.5]];
+const overviewMaxZoom = 10;
 const locationZoom = 13;
 const shortDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'short', timeZone: 'UTC' });
 const section = document.querySelector('[data-impact-map]');
@@ -46,11 +46,13 @@ if (section) {
   }
 
   function showOverview() {
-    const bounds = window.L.latLngBounds(solomonIslandsBounds);
+    const bounds = window.L.latLngBounds();
     for (const [item, marker] of markers) {
       if (!item.hidden) bounds.extend(marker.getLatLng());
     }
-    map.fitBounds(bounds, { padding: [24, 24], animate: false });
+    if (bounds.isValid()) {
+      map.fitBounds(bounds, { padding: [24, 48], maxZoom: overviewMaxZoom, animate: false });
+    }
   }
 
   function clearSelection() {
@@ -93,6 +95,30 @@ if (section) {
     if (selectionHidden) clearSelection();
   }
 
+  function addMapViewControl(leaflet, satellite, streetMap) {
+    const control = leaflet.control({ position: 'topright' });
+    control.onAdd = () => {
+      const select = document.createElement('select');
+      select.className = 'srca-control impact-map-view';
+      select.setAttribute('aria-label', 'Map view');
+      select.append(new Option('Satellite', 'satellite'), new Option('Street map', 'street'));
+      select.addEventListener('change', () => {
+        if (select.value === 'satellite') {
+          map.removeLayer(streetMap);
+          satellite.addTo(map);
+        } else {
+          map.removeLayer(satellite);
+          streetMap.addTo(map);
+        }
+      });
+      select.addEventListener('keydown', event => event.stopPropagation());
+      leaflet.DomEvent.disableClickPropagation(select);
+      leaflet.DomEvent.disableScrollPropagation(select);
+      return select;
+    };
+    control.addTo(map);
+  }
+
   function loadAsset(element, configure) {
     return new Promise((resolve, reject) => {
       const asset = document.createElement(element);
@@ -122,10 +148,16 @@ if (section) {
       const leaflet = window.L;
       mapElement.hidden = false;
       map = leaflet.map(mapElement, { scrollWheelZoom: false, attributionControl: true });
-      leaflet.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      const streetMap = leaflet.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+      });
+      const satellite = leaflet.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg', {
+        maxNativeZoom: 14,
+        maxZoom: 19,
+        attribution: '<a href="https://cloudless.eox.at/">EOxCloudless</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)',
       }).addTo(map);
+      addMapViewControl(leaflet, satellite, streetMap);
       layer = leaflet.featureGroup().addTo(map);
 
       for (const item of locations) {
@@ -168,7 +200,10 @@ if (section) {
             iconAnchor: [15, 40],
             popupAnchor: [0, -40],
           }),
-        }).bindPopup(popup, { autoPan: false });
+        }).bindPopup(popup, {
+          autoPanPaddingTopLeft: [16, 64],
+          autoPanPaddingBottomRight: [16, 16],
+        });
         marker.on('popupopen', () => selectLocation(item));
         marker.on('popupclose', () => {
           // Opening another pin closes this one first.

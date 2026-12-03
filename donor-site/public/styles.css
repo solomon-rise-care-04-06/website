@@ -777,14 +777,39 @@ body {
 }
 
 .accountability-details {
+  --accountability-column-gap: clamp(1.5rem, 5vw, 4.5rem);
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: clamp(1.5rem, 5vw, 4.5rem);
+  gap: var(--accountability-column-gap);
 }
 
 .accountability-details > .content-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   border-block-start: 0;
   padding-block: 0 var(--space-6);
+}
+
+.accountability-details > .content-section > p:last-of-type {
+  margin-block-end: var(--space-5);
+}
+
+.accountability-details > .content-section > .accountability-action {
+  margin-block-start: auto;
+}
+
+.accountability-details > .content-section + .content-section {
+  position: relative;
+}
+
+.accountability-details > .content-section + .content-section::before {
+  content: '';
+  position: absolute;
+  inset-block: 0 var(--space-6);
+  inset-inline-start: calc(var(--accountability-column-gap) / -2);
+  inline-size: 1px;
+  background: var(--jasmine);
 }
 
 .accountability-action { margin-block-start: var(--space-5); }
@@ -872,6 +897,16 @@ body {
 
   .accountability-details {
     gap: 0;
+  }
+
+  .accountability-details > .content-section + .content-section {
+    padding-block-start: var(--space-4);
+  }
+
+  .accountability-details > .content-section + .content-section::before {
+    inset: 0 0 auto;
+    inline-size: auto;
+    block-size: 1px;
   }
 
 }
@@ -1198,6 +1233,8 @@ body {
 
 .page-content .accountability-governance > h2 { font-size: var(--text-h2); }
 
+.accountability-privacy p { text-wrap: pretty; }
+
 .home-focus .pillar-grid { max-width: none; }
 .home-focus .pillar-card img[src$="job-creation-team.webp"] { object-position: center 38%; }
 
@@ -1283,6 +1320,13 @@ body {
 .impact-map-filter-buttons .srca-button:focus-visible { outline-offset: -4px; }
 .impact-map-filter-buttons .srca-button:is(:hover, [aria-pressed="true"]):focus-visible {
   outline-color: var(--jasmine);
+}
+
+#impact-map .impact-map-view {
+  inline-size: auto;
+  min-block-size: 2.25rem;
+  padding: var(--space-1) var(--space-2);
+  font-size: 1rem;
 }
 
 .impact-map-list li p {
