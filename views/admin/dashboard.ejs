@@ -3,17 +3,21 @@
 <div class="admin-shell srca-typography">
   <%- include('staff-header', { activePage: 'overview', showFieldLinks: !user.localPreview, canManageStaff, canReadAudit, showLogout: true }) %>
 
-  <main id="main" class="admin-main">
+  <main id="main" class="admin-main admin-overview">
     <section class="admin-welcome" aria-labelledby="page-title">
       <h1 id="page-title" class="srca-heading--hunter">Overview</h1>
     </section>
 
-    <%# Michael, Dec 2026 (listed for Heidi in the PR): the metric cards and tool cards
-        repeated the navigation, so the Overview is now the Goals strip and
-        one "Needs action today" list. Both are partials so this file stays
-        small; their logic is in lib/okr.js and lib/dashboard.js. %>
     <%- include('overview-goals') %>
+    <% if (showFieldMetrics) { %>
+    <%- include('overview-field-metrics') %>
+    <% } %>
+    <% if (showActions) { %>
     <%- include('overview-actions') %>
+    <% } %>
+    <% if (!user.localPreview) { %>
+    <%- include('overview-tools') %>
+    <% } %>
   </main>
 
 </div>

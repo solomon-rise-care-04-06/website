@@ -31,7 +31,7 @@ const STAFF_ROLES = Object.keys(ROLE_LABELS);
 const AUTH_STYLESHEETS = ['/css/tokens.css', '/css/components.css?v=2', '/css/fonts.css', '/css/admin-auth.css?v=2'];
 // admin-goals.css (Overview strip and action list) is Michael's, Dec 2026,
 // kept out of admin.css. The nav is styled by admin-chrome.css (#75).
-const ADMIN_STYLESHEETS = ['/css/tokens.css', '/css/components.css?v=2', '/css/fonts.css', '/css/admin.css', '/css/admin-goals.css?v=2'];
+const ADMIN_STYLESHEETS = ['/css/tokens.css', '/css/components.css?v=2', '/css/fonts.css', '/css/admin.css?v=2', '/css/admin-goals.css?v=2'];
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
@@ -404,10 +404,9 @@ router.use(requireLogin());
 
 router.get('/', requirePermission('dashboard:view'), async (req, res) => {
   const user = req.session.user;
-  // Overview = Goals strip + "Needs action today" (Michael, Dec 2026). The
-  // queries live in lib/okr.js and lib/dashboard.js; neither can turn this
-  // page into an error page (the strip hides, a failed count shows a line).
-  const overview = user.localPreview ? { goals: null, actions: null } : await loadOverview(user.role);
+  const overview = user.localPreview
+    ? { goals: null, actions: null, showActions: true, showFieldMetrics: false }
+    : await loadOverview(user.role);
 
   res.set('Cache-Control', 'no-store').render('admin/dashboard', {
     title: 'Staff dashboard',
