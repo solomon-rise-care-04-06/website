@@ -1337,8 +1337,21 @@ body {
   margin-block-end: var(--space-8);
 }
 
-.impact-map-filter {
+.impact-map-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
   margin-block-end: var(--space-4);
+}
+
+.page-content .impact-map-tools > h2 {
+  margin: 0;
+  font-size: var(--text-h3);
+}
+
+.impact-map-filter {
+  min-inline-size: 0;
   font-size: var(--text-small);
 }
 
@@ -1460,7 +1473,6 @@ body {
 #impact-map-search { scroll-margin-block-start: 7.4rem; }
 
 .impact-map-search {
-  max-inline-size: 42rem;
   margin-block-end: var(--space-4);
 }
 
@@ -1644,8 +1656,8 @@ body {
   .impact-map-filter {
     display: flex;
     align-items: center;
-    justify-content: flex-end;
     gap: var(--space-3);
+    margin-inline-start: auto;
   }
 
   .impact-map-filter-buttons { margin-block-start: 0; }

@@ -252,7 +252,7 @@ router.get(['/our-work', '/our-work/businesses'], (_req, res) => res.redirect('/
 for (const [pillar, title] of Object.entries(pillarPages)) {
   router.get(`/our-work/${pillar}`, publicPage(title, `our-work/${pillar}.html`, { impact: pillar }));
 }
-router.get('/our-work/impact-map', publicPage('Impact Map', 'our-work/impact-map.html', { map: true }));
+router.get('/our-work/impact-map', publicPage('Businesses & Projects', 'our-work/impact-map.html', { map: true }));
 router.get('/api/impact-map', async (_request, response) => {
   const result = await getImpactMap();
   response.set('Cache-Control', 'no-store').status(result.unavailable ? 503 : 200).json(result);

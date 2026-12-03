@@ -23,6 +23,9 @@ describe('smoke', () => {
     expect(home.text).toContain('<a href="/admin/login">Staff login</a>');
     expect(home.text).toMatch(/<footer\b[\s\S]*href="\/give">Donate<\/a>/);
     expect(home.text).toMatch(/<footer\b[\s\S]*href="\/accountability#data-privacy">Privacy<\/a>/);
+    expect(home.text).toContain('href="/our-work/impact-map">Businesses &amp; Projects</a>');
+    const directory = await request(app).get('/our-work/impact-map').expect(200);
+    expect(directory.text).toContain('>Businesses &amp; Projects</h1>');
     const giving = await request(app).get('/give').expect(200);
     expect(giving.text).toContain('href="/contact?type=donor#inquiry"');
     const givingInquiry = await request(app).get('/contact?type=donor').expect(200);
@@ -49,11 +52,14 @@ describe('smoke', () => {
       ['honiara-business-incubator', 'Honiara Business Incubator', 'job-creation', 'impact-map-job-creation.webp'],
     ];
     const locations = projects.map(([id, name, category]) => ({ id, name, category }));
+    Object.assign(locations[0], { latitude: -8.7676, longitude: 160.7034 });
     locations.push({ id: 'business-1', name: 'Auki Sewing Co-op', category: 'businesses' });
     const reports = new Map(projects.map(([slug]) => [slug, { slug }]));
     const businesses = new Map([['business-1', '<article>Business profile</article>']]);
     const html = renderImpactMap({ locations }, String, { reports, businesses });
     expect(html).toContain('Find a business or project');
+    expect(html).toContain('placeholder="Enter a business or project"');
+    expect(html).toContain('id="impact-map-title">Impact Map</h2>');
     expect(html.indexOf('data-map-search hidden')).toBeLessThan(html.indexOf('class="impact-map-layout"'));
     expect(html).toContain('data-map-search-text="Auki Sewing Co-op Business" data-map-id="business-1"');
     expect(html).toContain('data-map-search-text="Auki Water Tanks Water and shelter"');
