@@ -22,6 +22,11 @@ const newsletter = () => (newsletterModule ??= requireCjs('../lib/newsletter.js'
 // Newsletter email subscribers (Frankie's lib/subscribers.js, CommonJS).
 let subscribersModule;
 const subscribers = () => (subscribersModule ??= requireCjs('../lib/subscribers.js'));
+// Page text, team, partners and documents staff edit in the admin (Michael's
+// lib/public-site.js, CommonJS). Fills each <span data-block> and
+// <!-- list:... --> region; with nothing published the page is unchanged.
+let publicSiteModule;
+const publicSite = () => (publicSiteModule ??= requireCjs('../lib/public-site.js'));
 const fundingMode = process.env.ACCOUNTABILITY_ALLOCATIONS;
 const donationCheckout = readDonationCheckout(process.env.DONATION_CHECKOUT_URL);
 const publicDirectory = fileURLToPath(new URL('./public/', import.meta.url));
@@ -216,6 +221,7 @@ function publicPage(title, file, { impact, map = false, inquiry = false, account
       }
       body = body.replace('{{contactInquiry}}', () => inquirySection);
     }
+    body = await publicSite().renderPage(body);
     response.send(layout
       .replace('{{pageClass}}', () => file === 'home.html' ? ' home-page' : '')
       .replace('{{title}}', () => pageTitle(title))

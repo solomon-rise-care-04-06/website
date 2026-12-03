@@ -1,0 +1,77 @@
+<%# /admin/site/team|partners|documents (routes/admin-public-site.js): what the
+    public About, Contact and Accountability pages list. Viewers read;
+    editors and admins add and change. %>
+<%- include('field/shell-head') %>
+<% const K = site.KINDS[kind];
+   const intro = {
+     team: 'People shown on the About page (board and leadership) and, if they’re a named contact, on the Contact page.',
+     partners: 'Organizations listed as partners on the About page. They come from the contact list, so they can be hidden but not deleted.',
+     documents: 'PDFs listed under “Reports and documents” on the Accountability page.',
+   }[kind]; %>
+<main id="main" class="admin-main">
+  <section class="admin-welcome" aria-labelledby="page-title">
+    <p class="admin-eyebrow">Public site</p>
+    <h1 id="page-title" class="srca-heading--hunter"><%= K.title %></h1>
+    <p class="admin-intro"><%= intro %> New items start hidden: nothing appears on the public site until someone ticks “Show”.</p>
+    <p class="admin-intro"><a class="srca-link" href="/admin/content">Site content</a>
+      <% for (const [k, v] of Object.entries(site.KINDS)) { if (k !== kind) { %> · <a class="srca-link" href="/admin/site/<%= k %>"><%= v.title %></a><% } } %></p>
+    <% if (canEditSite) { %>
+    <div class="crm-filter-actions"><a class="srca-button" href="/admin/site/<%= kind %>/new">Add a <%= K.label %></a></div>
+    <% } %>
+  </section>
+
+  <% if (message) { %>
+  <p class="srca-notice<%= message.type === 'error' ? ' srca-notice--error' : '' %>" role="<%= message.type === 'error' ? 'alert' : 'status' %>"><%= message.text %></p>
+  <% } %>
+
+  <section class="admin-section" aria-labelledby="list-title">
+    <div class="admin-section-heading"><h2 id="list-title"><%= K.title %> (<%= rows.length %>)</h2></div>
+    <% if (!rows.length) { %>
+    <p>None yet.</p>
+    <% } else { %>
+    <div class="srca-table-wrap">
+      <table class="srca-table crm-table admin-cards">
+        <caption class="srca-visually-hidden"><%= K.title %></caption>
+        <% if (kind === 'team') { %>
+        <thead><tr><th scope="col">Name</th><th scope="col">Title</th><th scope="col">Shown as</th><th scope="col">Public site</th></tr></thead>
+        <tbody>
+          <% for (const r of rows) { %>
+          <tr>
+            <th scope="row"><a class="srca-link" href="/admin/site/team/<%= r.id %>"><%= r.full_name %></a></th>
+            <td data-label="Title"><%= r.title || 'Not set' %></td>
+            <td data-label="Shown as"><%= [r.is_board ? 'Board' : 'Leadership', r.is_named_contact ? 'Named contact' : null].filter(Boolean).join(', ') %></td>
+            <td data-label="Public site"><%= r.is_visible ? 'Shown' : 'Hidden' %></td>
+          </tr>
+          <% } %>
+        </tbody>
+        <% } else if (kind === 'partners') { %>
+        <thead><tr><th scope="col">Organization</th><th scope="col">Type</th><th scope="col">Website</th><th scope="col">Public site</th></tr></thead>
+        <tbody>
+          <% for (const r of rows) { %>
+          <tr>
+            <th scope="row"><a class="srca-link" href="/admin/site/partners/<%= r.id %>"><%= r.name %></a></th>
+            <td data-label="Type"><%= site.ORG_TYPES[r.org_type] || r.org_type || 'Not set' %></td>
+            <td data-label="Website"><%= r.website || 'Not set' %></td>
+            <td data-label="Public site"><%= r.is_public_partner ? 'Shown as a partner' : 'Hidden' %></td>
+          </tr>
+          <% } %>
+        </tbody>
+        <% } else { %>
+        <thead><tr><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Year</th><th scope="col">Public site</th></tr></thead>
+        <tbody>
+          <% for (const r of rows) { %>
+          <tr>
+            <th scope="row"><a class="srca-link" href="/admin/site/documents/<%= r.id %>"><%= r.title %></a></th>
+            <td data-label="Type"><%= site.DOC_TYPES[r.doc_type] || r.doc_type %></td>
+            <td data-label="Year"><%= r.fiscal_year || 'Not set' %></td>
+            <td data-label="Public site"><%= r.is_public ? 'Shown' : 'Hidden' %></td>
+          </tr>
+          <% } %>
+        </tbody>
+        <% } %>
+      </table>
+    </div>
+    <% } %>
+  </section>
+</main>
+<%- include('field/shell-foot') %>

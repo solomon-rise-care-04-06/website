@@ -1,0 +1,179 @@
+<%# Add (item null) or view/edit one team member, partner or document
+    (routes/admin-public-site.js). Editors and admins get the form; viewers
+    get the facts. The server checks everything again (lib/public-site.js). %>
+<%- include('field/shell-head') %>
+<% const K = site.KINDS[kind]; const isNew = !item; const e = errors || {};
+   const val = (k) => (values[k] == null ? '' : values[k]);
+   const on = (k) => values[k] === true || values[k] === 'on';
+   const escAttr = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+   const errAttr = (k, help) => (e[k] ? ` aria-invalid="true" aria-describedby="${k}-error${help ? ` ${help}` : ''}"` : (help ? ` aria-describedby="${help}"` : ''));
+   const errText = (k) => (e[k] ? `<p id="${k}-error" class="srca-error">${escAttr(e[k])}</p>` : '');
+   const shown = item && item[K.visibleCol];
+   const fileKey = item && item[K.fileCol] && item[K.fileCol] !== 'pending' ? item[K.fileCol] : null;
+   const canDelete = item && kind !== 'partners' && !shown && !(kind === 'documents' && item.is_referenced); %>
+<main id="main" class="admin-main">
+  <section class="admin-welcome" aria-labelledby="page-title">
+    <p class="admin-eyebrow">Public site · <%= K.title %></p>
+    <h1 id="page-title" class="srca-heading--hunter"><%= title %></h1>
+    <p class="admin-intro"><a class="srca-link" href="/admin/site/<%= kind %>">All <%= K.title.toLowerCase() %></a></p>
+  </section>
+
+  <% if (message) { %>
+  <p class="srca-notice<%= message.type === 'error' ? ' srca-notice--error' : '' %>" role="<%= message.type === 'error' ? 'alert' : 'status' %>"><%= message.text %></p>
+  <% } %>
+
+  <% if (item) { %>
+  <section class="admin-section" aria-labelledby="glance-title">
+    <div class="admin-section-heading"><h2 id="glance-title">At a glance</h2></div>
+    <dl class="review-facts admin-card">
+      <dt>Public site</dt><dd><%= shown ? 'Shown' : 'Hidden' %></dd>
+      <% if (kind === 'team') { %>
+      <dt>Title</dt><dd><%= item.title || 'Not set' %></dd>
+      <dt>Shown as</dt><dd><%= item.is_board ? 'Board' : 'Leadership' %><%= item.is_named_contact ? `, named contact (${site.CONTACT_TYPES[item.contact_for_type] || 'General questions'})` : '' %></dd>
+      <% if (!canEditSite) { %><dt>Bio</dt><dd><%= item.bio || 'Not set' %></dd><dt>Public email</dt><dd><%= item.public_email || 'Not set' %></dd><% } %>
+      <% } else if (kind === 'partners') { %>
+      <dt>Type</dt><dd><%= site.ORG_TYPES[item.org_type] || item.org_type || 'Not set' %></dd>
+      <dt>Website</dt><dd><%= item.website || 'Not set' %></dd>
+      <% } else { %>
+      <dt>Type</dt><dd><%= site.DOC_TYPES[item.doc_type] || item.doc_type %></dd>
+      <dt>Year</dt><dd><%= item.fiscal_year || 'Not set' %></dd>
+      <dt>File</dt><dd><% if (fileKey) { %><a class="srca-link" href="/admin/site/documents/<%= item.id %>/file">Open the PDF</a> (<%= sizeLabel(item.file_bytes || 0) %>)<% } else { %>No file<% } %></dd>
+      <% if (item.uploaded_by_name) { %><dt>Uploaded by</dt><dd><%= item.uploaded_by_name %></dd><% } %>
+      <% } %>
+      <% if (fileKey && kind !== 'documents') { %>
+      <dt><%= K.fileLabel %></dt><dd><img src="/admin/site/<%= kind %>/<%= item.id %>/file" alt="Current <%= K.fileLabel.toLowerCase() %>" width="<%= kind === 'team' ? 120 : 160 %>" height="<%= kind === 'team' ? 120 : 80 %>"></dd>
+      <% } %>
+    </dl>
+  </section>
+  <% } %>
+
+  <% if (canEditSite) { %>
+  <section class="admin-section" aria-labelledby="form-title">
+    <div class="admin-section-heading"><h2 id="form-title"><%= isNew ? 'Details' : 'Edit details' %></h2></div>
+    <form method="post" enctype="multipart/form-data" action="<%= isNew ? `/admin/site/${kind}/new` : `/admin/site/${kind}/${item.id}` %>" class="admin-card" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <% if (kind === 'team') { %>
+      <div class="review-edit-grid">
+        <div class="srca-field">
+          <label class="srca-label" for="full_name">Name</label>
+          <input class="srca-control" id="full_name" name="full_name" maxlength="100" required autocomplete="off" value="<%= val('full_name') %>"<%- errAttr('full_name') %>>
+          <%- errText('full_name') %>
+        </div>
+        <div class="srca-field">
+          <label class="srca-label" for="title">Title</label>
+          <input class="srca-control" id="title" name="title" maxlength="100" autocomplete="off" value="<%= val('title') %>"<%- errAttr('title') %>>
+          <%- errText('title') %>
+        </div>
+        <div class="srca-field">
+          <label class="srca-label" for="sort_order">Order on the page</label>
+          <input class="srca-control" id="sort_order" name="sort_order" inputmode="numeric" value="<%= val('sort_order') %>"<%- errAttr('sort_order', 'sort-help') %>>
+          <p id="sort-help" class="srca-help">Lower numbers come first.</p>
+          <%- errText('sort_order') %>
+        </div>
+      </div>
+      <div class="srca-field">
+        <label class="srca-label" for="bio">Short bio</label>
+        <textarea class="srca-control" id="bio" name="bio" rows="3" maxlength="600"<%- errAttr('bio', 'bio-help') %>><%= val('bio') %></textarea>
+        <p id="bio-help" class="srca-help">Plain text, up to 600 characters.</p>
+        <%- errText('bio') %>
+      </div>
+      <div class="review-inline-check">
+        <input class="srca-checkbox" type="checkbox" id="is_board" name="is_board"<%= on('is_board') ? ' checked' : '' %>>
+        <label class="srca-label" for="is_board">Board member (listed under Board; otherwise under Leadership)</label>
+      </div>
+      <div class="review-inline-check">
+        <input class="srca-checkbox" type="checkbox" id="is_named_contact" name="is_named_contact"<%= on('is_named_contact') ? ' checked' : '' %>>
+        <label class="srca-label" for="is_named_contact">Named contact (listed on the Contact page)</label>
+      </div>
+      <div class="review-edit-grid">
+        <div class="srca-field">
+          <label class="srca-label" for="contact_for_type">Contact for</label>
+          <select class="srca-control" id="contact_for_type" name="contact_for_type"<%- errAttr('contact_for_type') %>>
+            <option value="">Not a named contact</option>
+            <% for (const [k, v] of Object.entries(site.CONTACT_TYPES)) { %><option value="<%= k %>"<%= val('contact_for_type') === k ? ' selected' : '' %>><%= v %></option><% } %>
+          </select>
+          <%- errText('contact_for_type') %>
+        </div>
+        <div class="srca-field">
+          <label class="srca-label" for="public_email">Public email (optional)</label>
+          <input class="srca-control" id="public_email" name="public_email" type="email" maxlength="255" autocomplete="off" value="<%= val('public_email') %>"<%- errAttr('public_email') %>>
+          <%- errText('public_email') %>
+        </div>
+      </div>
+      <% } else if (kind === 'partners') { %>
+      <div class="review-edit-grid">
+        <div class="srca-field">
+          <label class="srca-label" for="name">Name</label>
+          <input class="srca-control" id="name" name="name" maxlength="150" required autocomplete="off" value="<%= val('name') %>"<%- errAttr('name') %>>
+          <%- errText('name') %>
+        </div>
+        <div class="srca-field">
+          <label class="srca-label" for="org_type">Type</label>
+          <select class="srca-control" id="org_type" name="org_type"<%- errAttr('org_type') %>>
+            <option value="">Not set</option>
+            <% for (const [k, v] of Object.entries(site.ORG_TYPES)) { %><option value="<%= k %>"<%= val('org_type') === k ? ' selected' : '' %>><%= v %></option><% } %>
+          </select>
+          <%- errText('org_type') %>
+        </div>
+        <div class="srca-field">
+          <label class="srca-label" for="website">Website</label>
+          <input class="srca-control" id="website" name="website" maxlength="200" inputmode="url" autocomplete="off" value="<%= val('website') %>"<%- errAttr('website') %>>
+          <%- errText('website') %>
+        </div>
+      </div>
+      <% } else { %>
+      <div class="review-edit-grid">
+        <div class="srca-field">
+          <label class="srca-label" for="title">Title</label>
+          <input class="srca-control" id="title" name="title" maxlength="150" required autocomplete="off" value="<%= val('title') %>"<%- errAttr('title') %>>
+          <%- errText('title') %>
+        </div>
+        <div class="srca-field">
+          <label class="srca-label" for="doc_type">Type</label>
+          <select class="srca-control" id="doc_type" name="doc_type" required<%- errAttr('doc_type') %>>
+            <% if (!site.DOC_CHOICES.includes(val('doc_type'))) { %><option value="<%= site.DOC_TYPES[val('doc_type')] ? val('doc_type') : '' %>" selected><%= site.DOC_TYPES[val('doc_type')] || 'Choose a type…' %></option><% } %>
+            <% for (const k of site.DOC_CHOICES) { %><option value="<%= k %>"<%= val('doc_type') === k ? ' selected' : '' %>><%= site.DOC_TYPES[k] %></option><% } %>
+          </select>
+          <%- errText('doc_type') %>
+        </div>
+        <div class="srca-field">
+          <label class="srca-label" for="fiscal_year">Year</label>
+          <input class="srca-control" id="fiscal_year" name="fiscal_year" inputmode="numeric" maxlength="4" value="<%= val('fiscal_year') %>"<%- errAttr('fiscal_year') %>>
+          <%- errText('fiscal_year') %>
+        </div>
+      </div>
+      <% } %>
+
+      <div class="srca-field">
+        <label class="srca-label" for="<%= K.file %>"><%= K.fileLabel %><%= kind === 'documents' && isNew ? '' : ' (optional)' %><%= fileKey ? ': choose a file only to replace the current one' : '' %></label>
+        <input class="srca-control" type="file" id="<%= K.file %>" name="<%= K.file %>"
+               accept="<%= kind === 'documents' ? 'application/pdf,.pdf' : 'image/jpeg,image/png,image/webp' %>"<%- errAttr(K.file, `${K.file}-help`) %>>
+        <p id="<%= K.file %>-help" class="srca-help"><%= kind === 'documents'
+          ? 'PDF only, up to 10 MB. PDFs with scripts or attachments are refused.'
+          : kind === 'team'
+            ? 'JPEG, PNG or WebP. It’s cropped to a square and shrunk to under 200 KB.'
+            : 'JPEG, PNG or WebP. It’s fitted into a 320 by 160 box and shrunk to under 100 KB.' %></p>
+        <%- errText(K.file) %>
+      </div>
+
+      <div class="review-inline-check">
+        <input class="srca-checkbox" type="checkbox" id="<%= K.visibleCol %>" name="<%= K.visibleCol %>"<%= on(K.visibleCol) ? ' checked' : '' %>>
+        <label class="srca-label" for="<%= K.visibleCol %>"><%= kind === 'partners' ? 'Show as a partner on the About page' : 'Show on the public site' %></label>
+      </div>
+      <button class="srca-button" type="submit"><%= isNew ? `Add ${K.label}` : 'Save changes' %></button>
+    </form>
+  </section>
+
+  <% if (canDelete) { %>
+  <section class="admin-section" aria-labelledby="delete-title">
+    <div class="admin-section-heading"><h2 id="delete-title">Delete</h2></div>
+    <form method="post" action="/admin/site/<%= kind %>/<%= item.id %>/delete" class="admin-card">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <p>This <%= K.label %> is hidden and nothing else uses it, so it can be deleted for good<%= fileKey ? ', with its file' : '' %>. The audit log keeps a copy of its details.</p>
+      <button class="srca-button srca-button--secondary" type="submit">Delete this <%= K.label %></button>
+    </form>
+  </section>
+  <% } %>
+  <% } %>
+</main>
+<%- include('field/shell-foot') %>

@@ -3,8 +3,8 @@
 BEGIN;
 
 INSERT INTO organization (org_id, name, org_type, website, country_code, is_public_partner, created_at, updated_at) VALUES
-  (1, 'Pacific Hope Foundation', 'foundation', 'pacifichope.org', 'US', true, '2026-09-05 16:20', '2026-09-05 16:20'),
-  (2, 'Wasatch University', 'university', 'wasatch.edu', 'US', true, '2026-09-06 13:02', '2026-09-06 13:02'),
+  (1, 'Pacific Hope Foundation', 'foundation', 'pacifichope.org', 'US', false, '2026-09-05 16:20', '2026-09-05 16:20'),
+  (2, 'Wasatch University', 'university', 'wasatch.edu', 'US', false, '2026-09-06 13:02', '2026-09-06 13:02'),
   (3, 'Reed Logistics', 'business', 'reedlogistics.com', 'US', false, '2026-09-10 11:45', '2026-09-10 11:45');
 
 INSERT INTO ai_call_log (call_id, feature, model_id, input_tokens, output_tokens, cost_usd, status, error_message, created_at) VALUES
@@ -14,18 +14,14 @@ INSERT INTO ai_call_log (call_id, feature, model_id, input_tokens, output_tokens
   (4, 'triage', 'claude-haiku-4-5', 0, 0, 0, 'error', '503 Service Unavailable', '2026-09-11 03:13'),
   (5, 'newsletter_draft', 'claude-sonnet-4-5', 6400, 1500, 0.0417, 'ok', NULL, '2026-09-15 09:00');
 
-INSERT INTO content_block (block_id, page_key, block_key, label, max_length) VALUES
-  (1, 'home', 'hero_title', 'Home: hero title', 80),
-  (2, 'about', 'history', 'About: our history', 1200),
-  (3, 'contact', 'intro', 'Contact: intro text', 300),
-  (4, 'home', 'mission', 'Home: mission line', 200),
-  (5, 'give', 'intro', 'Donate: intro text', 400);
-
-INSERT INTO team_member (team_member_id, full_name, title, bio, photo_s3_key, is_board, is_named_contact, contact_for_type, public_email, sort_order) VALUES
-  (1, 'Daniel Kelly', 'Founder and Board Chair', 'Co-founded SRCA in 2025 after serving a mission in Honiara.', 'team/daniel.jpg', true, true, 'funder', 'daniel@srca.org', 1),
-  (2, 'Ruth Kelly', 'Executive Director', 'Leads donor relations and SRCA''s US office.', 'team/ruth.jpg', false, true, 'donor', 'ruth@srca.org', 2),
-  (3, 'Emily Hart', 'Board Treasurer', 'CPA; oversees SRCA''s annual audit.', 'team/emily.jpg', true, false, NULL, NULL, 3),
-  (4, 'Samuel Riogano', 'Country Director, Honiara', 'Manages SRCA''s 115 staff in the Solomon Islands.', 'team/samuel.jpg', false, true, 'university', 'samuel@srca.org', 4);
+-- content_block rows come from the schema (migration 010).
+-- The founders are named on the About page; the rest are clearly marked
+-- examples. All hidden until staff choose to show them (/admin/site/team).
+INSERT INTO team_member (team_member_id, full_name, title, bio, photo_s3_key, is_board, is_named_contact, contact_for_type, public_email, sort_order, is_visible) VALUES
+  (1, 'Corey Lindley', 'Co-founder', 'Co-founded Solomon Rise and Care Association in 2025 after serving an 18-month mission in the Solomon Islands.', NULL, false, false, NULL, NULL, 1, false),
+  (2, 'Janis Lindley', 'Co-founder', 'Co-founded Solomon Rise and Care Association in 2025 after serving an 18-month mission in the Solomon Islands.', NULL, false, false, NULL, NULL, 2, false),
+  (3, 'Example board member', 'Example title', 'Example entry. Replace it with a real person, or delete it.', NULL, true, false, NULL, NULL, 3, false),
+  (4, 'Example staff member', 'Example title', 'Example entry. Replace it with a real person, or delete it.', NULL, false, false, NULL, NULL, 4, false);
 
 INSERT INTO exchange_rate (rate_date, usd_per_sbd, source, fetched_at) VALUES
   ('2026-09-14', 0.1185, 'open.er-api.com', '2026-09-14 06:00'),
@@ -39,9 +35,9 @@ INSERT INTO page_view_daily (view_date, path, views) VALUES
   ('2026-09-15', '/', 198);
 
 INSERT INTO app_user (user_id, email, full_name, role, password_hash, mfa_secret_enc, mfa_enabled, province_id, is_active, last_login_at, created_at, updated_at) VALUES
-  (1, 'daniel.kelly@srca.org', 'Daniel Kelly', 'admin', '$argon2id$v=19$k3Jd9a', 'enc:JBSWY3DP01', true, NULL, true, '2026-09-15 08:02', '2025-06-01 10:00', '2025-06-01 10:00'),
-  (2, 'ruth.kelly@srca.org', 'Ruth Kelly', 'editor', '$argon2id$v=19$p7Qw2m', 'enc:JBSWY3DP02', true, NULL, true, '2026-09-19 09:55', '2025-06-01 10:05', '2025-06-01 10:05'),
-  (3, 'emily.hart@srca.org', 'Emily Hart', 'viewer', '$argon2id$v=19$x1Lr8c', 'enc:JBSWY3DP03', true, NULL, true, '2026-09-10 20:14', '2025-09-15 12:00', '2025-09-15 12:00'),
+  (1, 'example.admin@example.org', 'Example Admin', 'admin', '$argon2id$v=19$k3Jd9a', 'enc:JBSWY3DP01', true, NULL, true, '2026-09-15 08:02', '2025-06-01 10:00', '2025-06-01 10:00'),
+  (2, 'example.editor@example.org', 'Example Editor', 'editor', '$argon2id$v=19$p7Qw2m', 'enc:JBSWY3DP02', true, NULL, true, '2026-09-19 09:55', '2025-06-01 10:05', '2025-06-01 10:05'),
+  (3, 'example.viewer@example.org', 'Example Viewer', 'viewer', '$argon2id$v=19$x1Lr8c', 'enc:JBSWY3DP03', true, NULL, true, '2026-09-10 20:14', '2025-09-15 12:00', '2025-09-15 12:00'),
   (4, 'john.maeke@srca.org', 'John Maeke', 'field', '$argon2id$v=19$b4Nt6v', 'enc:JBSWY3DP04', true, 1, true, '2026-08-20 07:00', '2025-08-01 09:00', '2025-08-01 09:00'),
   (5, 'grace.tuhaika@srca.org', 'Grace Tuhaika', 'field', '$argon2id$v=19$h8Ks3z', 'enc:JBSWY3DP05', true, 2, true, '2026-08-25 08:10', '2025-10-01 09:00', '2025-10-01 09:00'),
   (6, 'peter.sade@srca.org', 'Peter Sade', 'field', '$argon2id$v=19$m2Yp5d', 'enc:JBSWY3DP06', true, 3, true, '2026-09-01 08:00', '2026-01-15 09:00', '2026-01-15 09:00');
@@ -97,17 +93,17 @@ INSERT INTO newsletter (newsletter_id, period_start, period_end, subject, body_h
   (2, '2026-09-15', '2026-09-28', 'SRCA update: September 15-28', '<p>12 Gizo roofs measured for cyclone repairs.</p>', 'draft', true, NULL, NULL, NULL, '2026-09-29 09:00');
 
 INSERT INTO content_version (version_id, block_id, body, status, created_by, created_at, published_by, published_at) VALUES
-  (1, 1, 'Rising together in the Solomon Islands', 'published', 2, '2026-08-30 10:00', 1, '2026-08-30 12:00'),
-  (2, 1, 'Rise and care, together', 'draft', 2, '2026-09-12 15:00', NULL, NULL),
-  (3, 2, 'Founded in 2025 by Daniel and Ruth Kelly while serving a mission in Honiara.', 'published', 2, '2026-09-01 09:00', 2, '2026-09-03 11:20'),
-  (4, 3, 'Questions? Reach a named person below.', 'published', 2, '2026-08-28 10:00', 2, '2026-08-28 10:30'),
-  (5, 4, 'We work alongside Solomon Islanders on education, healthcare, small businesses and safe homes.', 'published', 1, '2026-08-30 10:05', 1, '2026-08-30 12:00'),
-  (6, 5, 'Every gift goes to a named project. We report what it paid for, with photos, every quarter.', 'published', 2, '2026-09-02 09:00', 1, '2026-09-02 12:00');
+  (1, (SELECT block_id FROM content_block WHERE page_key = 'home' AND block_key = 'hero_title'), 'Our Mission', 'published', 2, '2026-08-30 10:00', 1, '2026-08-30 12:00'),
+  (2, (SELECT block_id FROM content_block WHERE page_key = 'home' AND block_key = 'hero_title'), 'Rise and care, together', 'draft', 2, '2026-09-12 15:00', NULL, NULL),
+  (3, (SELECT block_id FROM content_block WHERE page_key = 'about' AND block_key = 'history'), 'Corey and Janis Lindley have spent decades helping families build lives of dignity and self-reliance. While serving an 18-month mission for The Church of Jesus Christ of Latter-day Saints in the Solomon Islands, they saw needs in education, housing, and livelihoods. With support from Solomon Islanders, they founded Solomon Rise and Care Association in 2025 and continue to fund its work.', 'published', 2, '2026-09-01 09:00', 2, '2026-09-03 11:20'),
+  (4, (SELECT block_id FROM content_block WHERE page_key = 'contact' AND block_key = 'intro'), 'Get in touch with the Honiara team to ask about giving, propose a partnership, or learn more about our work.', 'published', 2, '2026-08-28 10:00', 2, '2026-08-28 10:30'),
+  (5, (SELECT block_id FROM content_block WHERE page_key = 'home' AND block_key = 'mission'), 'To uplift families in the Solomon Islands by bridging the gap between need and opportunity, empowering lives of dignity, faith, and self-reliance.', 'published', 1, '2026-08-30 10:05', 1, '2026-08-30 12:00'),
+  (6, (SELECT block_id FROM content_block WHERE page_key = 'give' AND block_key = 'intro'), 'Your support helps families in the Solomon Islands with school fees and supplies, clean water, safer homes, food assistance, and opportunities to earn a living.', 'published', 2, '2026-09-02 09:00', 1, '2026-09-02 12:00');
 
 INSERT INTO governance_document (document_id, title, doc_type, fiscal_year, s3_key, file_bytes, is_public, uploaded_by, published_at) VALUES
-  (1, '2025 Annual Report', 'annual_report', 2025, 'docs/annual-2025.pdf', 2400000, true, 1, '2026-02-15 10:00'),
-  (2, 'SRCA Constitution', 'governance', 2025, 'docs/constitution.pdf', 380000, true, 1, '2025-07-01 09:00'),
-  (3, 'Charitable Trust Certificate', 'legal', 2025, 'docs/trust-cert.pdf', 150000, true, 1, '2025-07-01 09:05'),
+  (1, '2025 Annual Report', 'annual_report', 2025, 'docs/annual-2025.pdf', 2400000, false, 1, '2026-02-15 10:00'),
+  (2, 'SRCA Constitution', 'governance', 2025, 'docs/constitution.pdf', 380000, false, 1, '2025-07-01 09:00'),
+  (3, 'Charitable Trust Certificate', 'legal', 2025, 'docs/trust-cert.pdf', 150000, false, 1, '2025-07-01 09:05'),
   (4, 'Board Minutes 2026 Q2', 'governance', 2026, 'docs/minutes-2026q2.pdf', 210000, false, 2, NULL);
 
 INSERT INTO playbook_card (card_id, card_code, topic, sort_order, version, is_active, updated_by, updated_at) VALUES
@@ -296,7 +292,7 @@ INSERT INTO story_version (version_id, story_id, title, body, status, created_by
   (3, '5a7b9c1d-3e5f-4a72-b9c0-1d2e3f4a5b02', 'Safer roofs before cyclone season', 'Olketa famili long Gizo hapi tumas for niu ruf.', 'draft', 6, '2026-09-13 13:05', NULL, NULL);
 
 INSERT INTO email_log (email_id, template, to_address, contact_id, entry_id, subject, inquiry_id, newsletter_id, sent_by, body_text, ses_message_id, status, ai_drafted, approved_by, approved_at, sent_at, opened_at) VALUES
-  (1, 'auto_reply', 'success+sarah.nguyen@simulator.amazonses.com', 1, NULL, 'Thanks for contacting SRCA', 1, NULL, NULL, 'Hi Sarah, thank you for reaching out. Ruth Kelly will reply within 2 business days.', '0100018f-aa01', 'sent', false, NULL, NULL, '2026-09-02 19:41', '2026-09-02 20:05'),
+  (1, 'auto_reply', 'success+sarah.nguyen@simulator.amazonses.com', 1, NULL, 'Thanks for contacting SRCA', 1, NULL, NULL, 'Hi Sarah, thank you for reaching out. our team will reply within 2 business days.', '0100018f-aa01', 'sent', false, NULL, NULL, '2026-09-02 19:41', '2026-09-02 20:05'),
   (2, 'owner_alert', 'ruth.kelly@srca.org', 1, NULL, 'New donor inquiry: Sarah Nguyen', 1, NULL, NULL, 'A new donor inquiry was assigned to you.', '0100018f-aa02', 'sent', false, NULL, NULL, '2026-09-02 19:41', NULL),
   (3, 'staff_reply', 'maya.patel@pacifichope.org', 2, NULL, 'Proposal for Auki Water Tanks', 3, NULL, 1, 'Dear Maya, thank you for your interest. Attached is our proposal template...', '0100018f-ab07', 'sent', true, 1, '2026-09-07 08:58', '2026-09-07 09:00', '2026-09-07 09:40'),
   (4, 'newsletter', 'success+sarah.nguyen@simulator.amazonses.com', 1, NULL, 'SRCA update: September 1-14', NULL, 1, 2, '42 students used the new Tanagai library...', '0100018f-ac11', 'sent', true, 2, '2026-09-15 16:00', '2026-09-16 07:00', '2026-09-16 08:12'),

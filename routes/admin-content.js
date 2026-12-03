@@ -42,6 +42,8 @@ function privatePage(req, res, next) {
     canReadAudit: !user.localPreview && hasPermission(user.role, 'audit:read'),
     canEditContent: hasPermission(user.role, 'content:edit'),
     canPublishContent: hasPermission(user.role, 'content:publish'),
+    // Team, partners and documents (routes/admin-public-site.js): not the field role.
+    canListSite: ['admin', 'editor', 'viewer'].includes(user.role),
     csrfToken: csrfToken(req),
     account: { email: user.email, roleLabel: ROLE_LABELS[user.role] || user.role || 'Staff' },
     STATUS_LABELS, showWhen, paragraphs: versions.paragraphs,
