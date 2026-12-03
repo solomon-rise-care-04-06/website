@@ -96,7 +96,7 @@ describe('hints (no AI)', () => {
 describe('buildConflictPrompt: exactly what the AI gets', () => {
   const PHOTO = '0f0e0d0c-1111-4222-8333-444455556666';
   const left = snap({
-    note: 'Grace Tuhaika counted 175 at the Gwaunaru tank. Call 749 1234 after six.',
+    note: 'Grace Tuhaika counted 175 at the Gwaunaru tank. Call 749 1234.',
     story: { story_id: 's1', title: 'Water for Mere', body: 'Mere Kana walks less now. She says thank you to everyone.', language: 'en', consent_ids: ['c1'] },
     photos: [{ photo_id: PHOTO, has_people: true, alt_text: 'Mere Kana at the tank' }],
   });
@@ -124,7 +124,7 @@ describe('buildConflictPrompt: exactly what the AI gets', () => {
       '',
       'Fields that differ:',
       '- people_served (People served): A = 175 | B = 180',
-      '- note (Note): A = "[name] counted 175 at the Gwaunaru tank. Call [phone] after six." | B = "[name]: 180 people use Tank 3."',
+      '- note (Note): A = "[name] counted 175 at the Gwaunaru tank. Call [phone]." | B = "[name]: 180 people use Tank 3."',
       '- location (Location): A = GPS, ±12 m | B = GPS, ±30 m',
       '- body (Story text): story text differs, A is 11 words, B is 5 words',
       '',
