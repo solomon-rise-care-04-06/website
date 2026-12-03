@@ -154,6 +154,7 @@ The AI writes the first version of the text, but never the numbers: every number
 **Checking it**
 
 - **Figures and their source entries** lists every number with the entries it came from. Open an entry to check a number. A number that looks wrong usually means an entry needs correcting, not the newsletter.
+- **Sources** lists the linked field entries. Open one to review it. In a draft, use **Add a source** to link another approved entry from a public project or business in the issue’s period, or **Remove** to unlink one. Both actions are recorded. Check the preview after changing sources because the figures can change.
 - **Preview, as /news shows it** is exactly what the public will see.
 - Read every sentence. The AI is told to use only the facts given, but you're the check.
 - Stories and photos appear only while consent allows them. If someone later withdraws consent, their story or photo disappears from every issue, past ones included, by itself.
@@ -164,7 +165,11 @@ Change the **Subject**, **Summary** (shown in the list on /news) and **Text**, t
 - `{fig:3}` shows figure 3 from the table. Don't type numbers yourself if a figure exists for it.
 - A paragraph holding only `<p>{story:…}</p>` or `<p>{photo:…}</p>` shows that story or photo. Delete the paragraph to leave it out; move it to move it.
 
+Save any text edits before setting the cover or changing sources. Under **Cover photo**, pick a photo and choose **Set cover photo**. The picker only shows eligible photos from the linked sources. Setting the cover moves its photo placeholder to the top of the saved text. If its consent is withdrawn, News uses the next eligible photo in the issue. With no eligible photos left, the issue appears without a cover.
+
 **Publishing**
+
+Save the subject and complete the publishing checklist. A draft needs a summary of 1–300 characters, some text after formatting is cleaned up, at least one linked source, and a photo placeholder in the text with current newsletter consent. The publish button is available when the saved draft meets these requirements. The server checks them again when you publish.
 
 Choose **Approve and publish to /news**. The issue appears on the News page at once, at `/news/<start date>-to-<end date>`, with your name and the time recorded. After that it can't be edited (so what supporters read is what was approved).
 

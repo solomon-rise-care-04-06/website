@@ -1,5 +1,6 @@
 // Newsletter, through the real forms in the browser: an editor makes a
-// draft for a period, edits it, approves and publishes it; the issue appears
+// draft for a period, chooses a cover, edits it, adds a source, and publishes it.
+// The issue appears
 // on /news and /news/<slug> (under 1 MB on first load, readable on Slow 3G);
 // then the editor hides it and it's gone from both.
 const crypto = require('crypto');
@@ -32,6 +33,10 @@ test.beforeAll(async () => {
     `INSERT INTO field_entry (entry_id, project_id, entry_type, entry_date, people_served, latitude, longitude, recorded_by, recorded_at,
                               review_status, feature_in_newsletter)
      VALUES ($1, $2, 'visit', '2025-04-03', 12, -9.433, 159.95, $3, now(), 'approved', true)`, [ids.entry, school.project_id, agent.user_id]);
+  ids.extraSource = crypto.randomUUID();
+  await db.query(
+    `INSERT INTO field_entry (entry_id, project_id, entry_type, entry_date, latitude, longitude, recorded_by, recorded_at, review_status)
+     VALUES ($1, $2, 'story', '2025-04-05', -9.433, 159.95, $3, now(), 'approved')`, [ids.extraSource, school.project_id, agent.user_id]);
   // A 1024 px JPEG at the web size, like lib/storage.js makes. Random noise
   // compresses far worse than a real photo, so the page-weight check below
   // is stricter than real life.
@@ -56,7 +61,7 @@ test.afterAll(async () => {
   await db?.end();
 });
 
-test('create a draft, edit it, approve and publish it to /news, then hide it', async ({ page, context, browser }) => {
+test('choose a cover, edit a draft, add a source, publish to /news, then hide it', async ({ page, context, browser, browserName }) => {
   const problems = [];
   page.on('pageerror', (err) => problems.push(`pageerror: ${err.message}`));
   page.on('console', (msg) => { if (msg.type() === 'error') problems.push(`console: ${msg.text()}`); });
@@ -98,10 +103,20 @@ test('create a draft, edit it, approve and publish it to /news, then hide it', a
   await expect(figures.getByRole('row', { name: /People served: Education/ })).toContainText('12');
   await expect(figures.getByRole('link').first()).toHaveAttribute('href', `/admin/review/${ids.entry}`);
 
+  const picker = page.getByRole('region', { name: 'Cover photo' });
+  await picker.getByRole('radio', { name: /Shelves of new library books/ }).check();
+  await picker.getByRole('button', { name: 'Set cover photo' }).click();
+  await expect(page.getByRole('status')).toContainText('Cover photo saved');
+  const body = page.getByLabel('Text', { exact: true });
+  expect(await body.inputValue()).toMatch(new RegExp(`^<p>\\{photo:${ids.photo}\\}</p>`));
+
   // ---------- Edit and save ----------
   await page.getByLabel('Subject').fill('April at the school library');
+  await page.getByLabel('Summary').fill('');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByRole('button', { name: 'Approve and publish to /news' })).toBeDisabled();
+  await expect(page.getByRole('list', { name: 'Publishing checklist' })).toContainText('Summary (1–300 characters) · Needed');
   await page.getByLabel('Summary').fill('Reading every afternoon, and new books on the shelves.');
-  const body = page.getByLabel('Text', { exact: true });
   await body.fill(`${await body.inputValue()}\n<p>Thank you to everyone who makes this possible.</p>`);
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.getByRole('status')).toContainText('Draft saved');
@@ -110,6 +125,12 @@ test('create a draft, edit it, approve and publish it to /news, then hide it', a
   await expect(preview).toContainText('A library that opens every day');
   await expect(preview.getByRole('img', { name: 'Shelves of new library books' })).toBeVisible();
   await expect(preview).not.toContainText('{fig:');
+
+  const sources = page.getByRole('region', { name: 'Sources', exact: true });
+  await sources.getByLabel('Add a source').selectOption(ids.extraSource);
+  await sources.getByRole('button', { name: 'Add source' }).click();
+  await expect(page.getByRole('status')).toContainText('Source added');
+  await expect(sources.locator(`a[href="/admin/review/${ids.extraSource}"]`)).toBeVisible();
 
   // ---------- Approve and publish ----------
   await page.getByRole('button', { name: 'Approve and publish to /news' }).click();
@@ -124,6 +145,11 @@ test('create a draft, edit it, approve and publish it to /news, then hide it', a
   const pub = await visitor.newPage();
   pub.on('console', (msg) => { if (msg.type() === 'error') problems.push(`public console: ${msg.text()}`); });
   await pub.goto('/news');
+  const card = pub.locator('article.news-issue').filter({ has: pub.getByRole('link', { name: 'April at the school library' }) });
+  const listCover = card.getByRole('img', { name: 'Shelves of new library books' });
+  await expect(listCover).toHaveAttribute('src', `/admin/newsletters/public-cover/${SLUG}/${ids.photo}`);
+  await listCover.scrollIntoViewIfNeeded();
+  await expect.poll(() => listCover.evaluate((el) => el.complete && el.naturalWidth)).toBeGreaterThan(0);
   await pub.getByRole('link', { name: 'April at the school library' }).click();
   await expect(pub).toHaveURL(new RegExp(`/news/${SLUG}$`));
   await expect(pub.getByRole('heading', { level: 1, name: 'April at the school library' })).toBeVisible();
@@ -136,33 +162,35 @@ test('create a draft, edit it, approve and publish it to /news, then hide it', a
   await img.scrollIntoViewIfNeeded();
   await expect.poll(() => img.evaluate((el) => el.complete && el.naturalWidth)).toBeGreaterThan(0);
 
-  // Slow 3G (DevTools preset: 400 ms latency, about 400 kbit/s down), in a
+  // Chromium's DevTools protocol can also test Slow 3G (400 ms latency, about 400 kbit/s down), in a
   // fresh browser with nothing cached: the heading and text are readable
   // before the photo arrives. Then the page weight of that first load, with
   // the photo scrolled into view and loaded (it's lazy).
-  const slow = await browser.newContext({ viewport: { width: 360, height: 740 } });
-  const slowPage = await slow.newPage();
-  const cdp = await slow.newCDPSession(slowPage);
-  await cdp.send('Network.enable');
-  await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 400, downloadThroughput: 50_000, uploadThroughput: 50_000 });
-  const t0 = Date.now();
-  await slowPage.goto(`/news/${SLUG}`, { waitUntil: 'commit' });
-  await expect(slowPage.getByRole('heading', { level: 1, name: 'April at the school library' })).toBeVisible({ timeout: 30_000 });
-  await expect(slowPage.locator('main')).toContainText('Thank you to everyone', { timeout: 30_000 });
-  const readable = (Date.now() - t0) / 1000;
-  await slowPage.waitForLoadState('load', { timeout: 60_000 });
-  const loaded = (Date.now() - t0) / 1000;
-  const slowImg = slowPage.getByRole('img', { name: 'Shelves of new library books' });
-  await slowImg.scrollIntoViewIfNeeded();
-  await expect.poll(() => slowImg.evaluate((el) => el.complete && el.naturalWidth), { timeout: 60_000 }).toBeGreaterThan(0);
-  const all = (Date.now() - t0) / 1000;
-  const bytes = await slowPage.evaluate(() => [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')]
-    .reduce((sum, e) => sum + (e.transferSize || 0), 0));
-  console.log(`[newsletter] Slow 3G, nothing cached: heading and text ${readable.toFixed(1)} s, load event ${loaded.toFixed(1)} s, photo ${all.toFixed(1)} s`);
-  console.log(`[newsletter] first load with the photo: ${(bytes / 1024).toFixed(0)} KB (photo ${(ids.photoBytes / 1024).toFixed(0)} KB)`);
-  expect(bytes).toBeGreaterThan(ids.photoBytes);    // the photo really was counted
-  expect(bytes).toBeLessThan(1_000_000);
-  await slow.close();
+  if (browserName === 'chromium') {
+    const slow = await browser.newContext({ viewport: { width: 360, height: 740 } });
+    const slowPage = await slow.newPage();
+    const cdp = await slow.newCDPSession(slowPage);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 400, downloadThroughput: 50_000, uploadThroughput: 50_000 });
+    const t0 = Date.now();
+    await slowPage.goto(`/news/${SLUG}`, { waitUntil: 'commit' });
+    await expect(slowPage.getByRole('heading', { level: 1, name: 'April at the school library' })).toBeVisible({ timeout: 30_000 });
+    await expect(slowPage.locator('main')).toContainText('Thank you to everyone', { timeout: 30_000 });
+    const readable = (Date.now() - t0) / 1000;
+    await slowPage.waitForLoadState('load', { timeout: 60_000 });
+    const loaded = (Date.now() - t0) / 1000;
+    const slowImg = slowPage.getByRole('img', { name: 'Shelves of new library books' });
+    await slowImg.scrollIntoViewIfNeeded();
+    await expect.poll(() => slowImg.evaluate((el) => el.complete && el.naturalWidth), { timeout: 60_000 }).toBeGreaterThan(0);
+    const all = (Date.now() - t0) / 1000;
+    const bytes = await slowPage.evaluate(() => [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')]
+      .reduce((sum, e) => sum + (e.transferSize || 0), 0));
+    console.log(`[newsletter] Slow 3G, nothing cached: heading and text ${readable.toFixed(1)} s, load event ${loaded.toFixed(1)} s, photo ${all.toFixed(1)} s`);
+    console.log(`[newsletter] first load with the photo: ${(bytes / 1024).toFixed(0)} KB (photo ${(ids.photoBytes / 1024).toFixed(0)} KB)`);
+    expect(bytes).toBeGreaterThan(ids.photoBytes);    // the photo really was counted
+    expect(bytes).toBeLessThan(1_000_000);
+    await slow.close();
+  }
 
   // ---------- Hide ----------
   await page.goto(draftUrl);
@@ -172,7 +200,7 @@ test('create a draft, edit it, approve and publish it to /news, then hide it', a
   const { rows: [hidden] } = await db.query(`SELECT web_hidden_by, web_hidden_reason FROM newsletter WHERE newsletter_id = $1`, [n.newsletter_id]);
   expect(hidden).toEqual({ web_hidden_by: editor.user_id, web_hidden_reason: 'Shared too early' });
   const { rows: audit } = await db.query(`SELECT action FROM audit_log WHERE table_name = 'newsletter' AND record_id = $1 ORDER BY audit_id`, [String(n.newsletter_id)]);
-  expect(audit.map((a) => a.action)).toEqual(['newsletter_create', 'newsletter_publish', 'newsletter_hide']);
+  expect(audit.map((a) => a.action)).toEqual(['newsletter_create', 'newsletter_src_add', 'newsletter_publish', 'newsletter_hide']);
 
   await pub.goto('/news');
   await expect(pub.getByRole('link', { name: 'April at the school library' })).toHaveCount(0);

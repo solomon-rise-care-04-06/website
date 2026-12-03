@@ -191,7 +191,7 @@ describeDb('newsletter', () => {
     S.draft = await story(E.schoolVisit, { title: 'Unfinished story', body: 'Not yet.', status: 'draft' });
     P.plain = await photo(E.schoolVisit, { alt: 'Books on the new shelf' });
     P.consented = await photo(E.marketVisit, { people: true, consents: [C.yes], alt: 'A reader at the market library' });
-    P.notForNewsletter = await photo(E.schoolServed, { people: true, consents: [C.no], alt: 'Not for the newsletter' });
+    P.notForNewsletter = await photo(E.schoolServed, { people: true, consents: [C.yes, C.no], alt: 'Not for the newsletter' });
     P.pendingEntry = await photo(E.pending, { alt: 'Pending entry photo' });
   });
 
@@ -234,7 +234,8 @@ describeDb('newsletter', () => {
     const page = await get(`/admin/newsletters/${out.id}`);
     expect(page.status).toBe(200);
     for (const id of [E.schoolVisit, E.schoolServed, E.marketVisit, E.bakeryMar]) expect(page.text).toContain(`href="/admin/review/${id}"`);
-    for (const id of never) expect(page.text).not.toContain(id);
+    for (const id of never) expect(page.text).not.toContain(`href="/admin/review/${id}"`);
+    expect(page.text).toContain(`value="${E.bakeryFeb}"`); // approved and available as an additional source
 
     // What the AI was sent: placeholders and labels; never names, story
     // titles or bodies, photo ids, GPS or consent data.
@@ -258,6 +259,87 @@ describeDb('newsletter', () => {
     expect(body).toContain(`{photo:${P.consented}}`);
     for (const id of [S.noConsent, S.draft, P.notForNewsletter, P.pendingEntry]) expect(body).not.toContain(id);
     await newsletter.deleteDraft({ id: out.id, userId: ids.editor });
+  });
+
+  it.each([
+    ['summary', 'Summary', async (id) => query('UPDATE newsletter SET summary = $2 WHERE newsletter_id = $1', [id, '   '])],
+    ['body text', 'Text that remains', async (id) => query('UPDATE newsletter SET body_html = $2 WHERE newsletter_id = $1',
+      [id, `<script>Hidden text</script><p>&nbsp;&#8203;</p><p>{photo:${P.plain}}</p>`])],
+    ['source', 'At least one source', async (id) => query('DELETE FROM newsletter_source WHERE newsletter_id = $1', [id])],
+    ['eligible photo', 'At least one photo', async (id) => query('UPDATE newsletter SET body_html = $2 WHERE newsletter_id = $1',
+      [id, `<p><a href="/{photo:${P.plain}}">Read on.</a></p><p>{photo:${P.notForNewsletter}}</p><p>{photo:${P.pendingEntry}}</p>`])],
+  ])('blocks publication without %s in the form and on the server', async (_, label, makeIncomplete) => {
+    const { id } = await newsletter.createDraft({ start: START, end: END, userId: ids.editor, makeAi: recorder().makeAi });
+    const url = `/admin/newsletters/${id}`;
+    await makeIncomplete(id);
+    const page = await get(url);
+    expect(page.status).toBe(200);
+    const form = page.text.match(new RegExp(`<form[^>]*action="${url}/publish"[^>]*>([\\s\\S]*?)</form>`))[1];
+    expect(form).toMatch(/<button[^>]*disabled/);
+    expect(form.match(/<li>[^<]+<strong>· Needed<\/strong><\/li>/g)).toEqual([expect.stringContaining(label)]);
+    expect((await post(`${url}/publish`)).status).toBe(422);
+    expect((await query('SELECT status FROM newsletter WHERE newsletter_id = $1', [id])).rows[0].status).toBe('draft');
+    expect(await audits('newsletter_publish', id)).toHaveLength(0);
+  });
+
+  it('rejects an overlong summary and accepts 300 characters', async () => {
+    const { id } = await newsletter.createDraft({ start: START, end: END, userId: ids.editor, makeAi: recorder().makeAi });
+    const draft = (await newsletter.getForAdmin(id)).newsletter;
+    const url = `/admin/newsletters/${id}`;
+    const values = { subject: draft.subject, body_html: draft.body_html };
+    expect((await post(url, { ...values, summary: 'x'.repeat(301) })).status).toBe(400);
+    expect((await post(url, { ...values, summary: 'x'.repeat(300) })).status).toBe(303);
+    expect((await post(`${url}/publish`)).status).toBe(303);
+  });
+
+  it('offers only eligible cover photos from linked sources, and checks crafted requests too', async () => {
+    const { id } = await newsletter.createDraft({ start: START, end: END, userId: ids.editor, makeAi: recorder().makeAi });
+    const url = `/admin/newsletters/${id}`;
+    const coverIds = (html) => [...html.matchAll(/name="photo_id" value="([^"]+)"/g)].map((match) => match[1]).sort();
+    expect(coverIds((await get(url)).text)).toEqual([P.plain, P.consented].sort());
+    const options = { photo_id: P.notForNewsletter };
+    expect((await post(`${url}/cover`, options)).status).toBe(422);
+    expect((await post(`${url}/cover`, { photo_id: P.pendingEntry })).status).toBe(422);
+    expect((await post(`${url}/cover`, { photo_id: P.plain }, 'editor', { token: false })).status).toBe(403);
+    expect((await post(`${url}/cover`, { photo_id: P.plain }, 'editor', { origin: null })).status).toBe(403);
+    expect((await post(`${url}/cover`, { photo_id: P.plain }, 'viewer')).status).toBe(403);
+    expect((await post(`${url}/sources/remove`, { entry_id: E.schoolVisit })).status).toBe(303);
+    expect((await post(`${url}/cover`, { photo_id: P.plain })).status).toBe(422); // still public, but unlinked
+    expect(coverIds((await get(url)).text)).not.toContain(P.plain);
+
+    expect((await post(`${url}/cover`, { photo_id: P.consented.toUpperCase() })).status).toBe(303);
+    const { body_html: body } = (await newsletter.getForAdmin(id)).newsletter;
+    expect(body.startsWith(`<p>{photo:${P.consented}}</p>`)).toBe(true);
+    expect(body.split(`{photo:${P.consented}}`)).toHaveLength(2);
+  });
+
+  it('adds and removes approved sources through guarded forms and audits each actual change', async () => {
+    const { id } = await newsletter.createDraft({ start: START, end: END, userId: ids.editor, makeAi: recorder().makeAi });
+    const url = `/admin/newsletters/${id}`;
+    const add = `${url}/sources/add`;
+    const remove = `${url}/sources/remove`;
+    const form = { entry_id: E.bakeryFeb };
+    for (const route of [add, remove]) {
+      expect((await post(route, form, 'editor', { token: false })).status).toBe(403);
+      expect((await post(route, form, 'editor', { origin: 'https://other.example' })).status).toBe(403);
+      expect((await post(route, form, 'viewer')).status).toBe(403);
+    }
+    for (const entry_id of [E.pending, E.rejected, E.outside, 'bad-id']) {
+      expect((await post(add, { entry_id })).status).toBe(422);
+    }
+    expect((await post(add, form)).status).toBe(303);
+    expect((await post(add, form)).status).toBe(303);
+    let page = await get(url);
+    expect(page.text).toContain(`href="/admin/review/${E.bakeryFeb}"`);
+    expect(await audits('newsletter_src_add', id)).toMatchObject([{ user_id: ids.editor, details: form }]);
+    expect((await post(remove, form)).status).toBe(303);
+    expect((await post(remove, form)).status).toBe(303);
+    page = await get(url);
+    expect(page.text).not.toContain(`href="/admin/review/${E.bakeryFeb}"`);
+    expect(await audits('newsletter_src_rm', id)).toMatchObject([{ user_id: ids.editor, details: form }]);
+    expect((await post(`${url}/publish`)).status).toBe(303);
+    expect((await post(add, form)).status).toBe(303);
+    expect(await audits('newsletter_src_add', id)).toHaveLength(1);
   });
 
   it('AI down, slow, or writing its own numbers -> a template draft with the same figures, ai_generated false; real calls are logged', async () => {
@@ -373,7 +455,16 @@ describeDb('newsletter', () => {
 
   it('withdrawing a consent removes that story and photo from a published issue; other content stays', async () => {
     const out = await newsletter.createDraft({ start: START, end: END, userId: ids.editor, makeAi: recorder().makeAi });
-    await newsletter.approveAndPublish({ id: out.id, userId: ids.editor });
+    await newsletter.selectCover({ id: out.id, photoId: P.consented });
+    expect(await newsletter.approveAndPublish({ id: out.id, userId: ids.editor })).toMatchObject({ result: 'ok' });
+    const published = await newsletter.getPublished(SLUG);
+    const cover = await newsletter.getNewsletterCover(published);
+    expect(cover).toEqual({
+      url: `/admin/newsletters/public-cover/${SLUG}/${P.consented}`,
+      alt: 'A reader at the market library', width: 1024, height: 768,
+    });
+    expect((await pub(cover.url)).status).toBe(200);
+    expect((await pub('/news')).text).toContain(cover.url);
     const before = await pub(`/news/${SLUG}`);
     expect(before.text).toContain('Mere’s reading corner');
     expect(before.text).toContain('Mere Kaku now reads');
@@ -382,6 +473,10 @@ describeDb('newsletter', () => {
     expect(before.text).toMatch(/<img [^>]*loading="lazy"/);
 
     await query(`UPDATE consent_record SET withdrawn_at = now(), withdrawn_by = $2 WHERE consent_id = $1`, [C.yes, ids.editor]);
+    expect(await newsletter.getNewsletterCover(published)).toMatchObject({ alt: 'Books on the new shelf' });
+    expect(await newsletter.getNewsletterCover({ body_html: `<p>{photo:${P.consented}}</p>` })).toBeNull();
+    expect((await pub(cover.url)).status).toBe(404);
+    expect((await pub('/news')).text).not.toContain(cover.url);
     const after = await pub(`/news/${SLUG}`);
     expect(after.status).toBe(200);
     expect(after.text).not.toContain('Mere');
@@ -407,7 +502,8 @@ describeDb('newsletter', () => {
 
     // Even if bad HTML got into the database another way, rendering strips it.
     await query(`UPDATE newsletter SET body_html = body_html || '<script>alert("y")</script><p onmouseover="z()">Hi</p>' WHERE newsletter_id = $1`, [out.id]);
-    await newsletter.approveAndPublish({ id: out.id, userId: ids.editor });
+    await newsletter.selectCover({ id: out.id, photoId: P.plain });
+    expect(await newsletter.approveAndPublish({ id: out.id, userId: ids.editor })).toMatchObject({ result: 'ok' });
     const page = await pub(`/news/${SLUG}`);
     expect(page.status).toBe(200);
     expect(page.text).toContain('Served 15.');
