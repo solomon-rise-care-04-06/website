@@ -68,7 +68,8 @@ describe('okr-bar partial', () => {
     const html = await render({ ...base, pct: 62.5, numerator: 5, denominator: 8 });
     expect(html).toContain('role="img" aria-label="Activation: 62.5%, 5 of 8 field staff. Target 80%."');
     expect(html).toMatch(/<table class="srca-visually-hidden">[\s\S]*62.5%[\s\S]*5 of 8 field staff[\s\S]*80%/);
-    expect(html).toContain('class="okr-bar-fill"');
+    expect(html).toContain('class="okr-bar-fill" width="62.5%"');
+    expect(html).toContain('class="okr-bar-target" x="80%"');
   });
 
   it('an empty base reads "not enough data yet", never 0%', async () => {

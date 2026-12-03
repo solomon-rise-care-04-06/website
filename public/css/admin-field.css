@@ -5,10 +5,6 @@
    cards (.admin-card) are hers. This file only adds what she has no class
    for, and uses only Ash's tokens: no colour, spacing or radius is hard-coded. */
 
-/* Tables scroll inside their card, never the page. The hidden text in
-   cells (.srca-visually-hidden, position: absolute) needs the scrolling box
-   as its containing block, or it escapes it and widens the whole page. */
-.admin-main .srca-table-wrap { position: relative; }
 /* Long emails, URLs and slugs wrap instead of pushing the page wide. */
 .review-facts dd, .newsletter-preview { overflow-wrap: anywhere; }
 .admin-cards :is(th, td) { overflow-wrap: break-word; }
