@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
+import QRCode from 'qrcode';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import app from '../app.js';
 import poolModule from '../db/pool.js';
@@ -94,6 +95,16 @@ describeDb('Field agent provisioning', () => {
     }
     const enrollment = await passwordStep('/admin/enroll-mfa');
     secret = enrollment.text.match(/<code>([A-Z2-7]+)<\/code>/)[1];
+    const renderQr = vi.spyOn(QRCode, 'toDataURL');
+    try {
+      renderQr.mockRejectedValueOnce(new Error('QR rendering failed'));
+      const fallback = await agent.get('/admin/enroll-mfa').expect(200);
+      expect(fallback.text).toContain('The QR code is unavailable.');
+      expect(fallback.text).toContain('<details class="admin-enroll-manual" open>');
+      expect(fallback.text).toContain(`<code>${secret}</code>`);
+    } finally {
+      renderQr.mockRestore();
+    }
     enrollmentStep = Math.floor(Date.now() / 30_000);
     await assertFieldOnly(await agent.post('/admin/enroll-mfa').type('form')
       .send({ code: totpCode(secret, enrollmentStep), _csrf: csrf(enrollment) }).expect(200));

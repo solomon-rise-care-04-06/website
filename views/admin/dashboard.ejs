@@ -1,11 +1,8 @@
-<%- include('../partials/head') %>
+<%- include('../partials/head', { adminChrome: true }) %>
 
 <div class="admin-shell srca-typography">
   <header class="admin-header">
-    <a class="admin-brand" href="/admin" aria-label="Solomon Rise and Care staff dashboard">
-      <span class="admin-brand-mark" aria-hidden="true"><img src="/brand/03-symbol-only.svg" alt=""></span>
-      <span class="admin-brand-copy"><span class="admin-brand-name">Solomon Rise &amp; Care</span><span class="admin-brand-context">Staff workspace</span></span>
-    </a>
+    <%- include('brand', { brandHref: '/admin', brandDestination: 'staff dashboard' }) %>
 
     <%- include('navigation', { navClass: 'admin-nav srca-nav', activePage: 'overview', showFieldLinks: !user.localPreview, canManageStaff, canReadAudit }) %>
 
@@ -96,4 +93,4 @@
   </main>
 
 </div>
-<%- include('../partials/foot') %>
+<%- include('../partials/foot', { adminChrome: true }) %>

@@ -20,11 +20,18 @@ async function submitPassword(page, email, password, next = '') {
 
 async function submitEnrollment(page) {
   await expect(page.locator('.admin-mfa-qr img')).toHaveAttribute('src', /^data:image\/png;base64,/);
-  const secret = await page.locator('.admin-secret code').innerText();
+  const setupKey = page.locator('.admin-secret code');
+  await expect(setupKey).toBeHidden();
+  const disclosure = page.getByText('QR code not working?', { exact: true });
+  await disclosure.press('Enter');
+  await expect(setupKey).toBeVisible();
+  const secret = await setupKey.innerText();
+  await disclosure.click();
+  await expect(setupKey).toBeHidden();
   const step = Math.floor(Date.now() / 30_000);
   const code = totpCode(secret, step);
-  await page.getByLabel('Enter the code from your authenticator app').fill(code);
-  await page.getByRole('button', { name: 'Confirm setup and sign in' }).click();
+  await page.getByLabel('Authenticator code', { exact: true }).fill(code);
+  await page.getByRole('button', { name: 'Confirm and sign in' }).click();
   return { secret, step, code };
 }
 

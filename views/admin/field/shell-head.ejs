@@ -5,19 +5,15 @@
     then open <main id="main" class="admin-main"> and end with shell-foot.
     admin-field.css only adds what her CSS has no class for (status chips,
     the fact list, photo grid, confirm actions), from tokens.
-    Differences from her markup: the brand link has no aria-label, so its
-    accessible name is its visible text (axe, WCAG 2.5.3 Label in Name); and
-    below 640px the nav is a "Menu" button (the <details> below). %>
+    Below 640px the nav is a "Menu" button (the <details> below). %>
 <%- include('../../partials/head', {
   title: `${title} · SRCA staff`,
+  adminChrome: true,
   stylesheets: ['/css/tokens.css', '/css/components.css', '/css/fonts.css', '/css/admin.css', '/css/admin-field.css'],
 }) %>
 <div class="admin-shell srca-typography">
   <header class="admin-header">
-    <a class="admin-brand" href="/admin">
-      <span class="admin-brand-mark" aria-hidden="true"><img src="/brand/03-symbol-only.svg" alt=""></span>
-      <span class="admin-brand-copy"><span class="admin-brand-name">Solomon Rise &amp; Care</span><span class="admin-brand-context">Staff workspace</span></span>
-    </a>
+    <%- include('../brand', { brandHref: '/admin', brandDestination: 'staff dashboard' }) %>
 
     <% const navArgs = { activePage: locals.navCurrent || 'review', showFieldLinks: true, canManageStaff: locals.canManageStaff, canReadAudit: locals.canReadAudit }; %>
     <%- include('../navigation', { ...navArgs, navClass: 'admin-nav srca-nav admin-nav--wide' }) %>
