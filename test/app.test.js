@@ -22,6 +22,7 @@ describe('smoke', () => {
     expect(home.text).toContain('Our Three Pillars');
     expect(home.text).toContain('<a href="/admin/login">Staff login</a>');
     expect(home.text).toMatch(/<footer\b[\s\S]*href="\/give">Donate<\/a>/);
+    expect(home.text).toMatch(/<footer\b[\s\S]*href="\/accountability#data-privacy">Privacy<\/a>/);
     const giving = await request(app).get('/give').expect(200);
     expect(giving.text).toContain('href="/contact?type=donor#inquiry"');
     const givingInquiry = await request(app).get('/contact?type=donor').expect(200);
@@ -29,6 +30,7 @@ describe('smoke', () => {
     await request(app).get('/news').expect(200);
     const accountability = await request(app).get('/accountability').expect(200);
     expect(accountability.text).toContain('Funding by category');
+    expect(accountability.text).toContain('id="data-privacy"');
     const contact = await request(app).get('/contact').expect(200);
     expect(contact.text).toContain('/donor-assets/photos/contact-portrait.webp');
     expect(contact.text).not.toContain('class="inquiry-form"');
