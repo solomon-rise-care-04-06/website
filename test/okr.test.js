@@ -17,8 +17,10 @@ import staffSession from './helpers/staff-session.js';
 
 const { OKR_TARGETS, describeKr } = okr;
 const ROOT = path.join(__dirname, '..');
-const migration = fs.readFileSync(path.join(ROOT, 'db/migrations/007_okr_views.sql'), 'utf8');
-const schema = fs.readFileSync(path.join(ROOT, 'db/srca-website-schema.sql'), 'utf8');
+// Git may check these SQL files out with CRLF on Windows; compare SQL content
+// independent of the checkout's line-ending setting.
+const migration = fs.readFileSync(path.join(ROOT, 'db/migrations/007_okr_views.sql'), 'utf8').replace(/\r\n/g, '\n');
+const schema = fs.readFileSync(path.join(ROOT, 'db/srca-website-schema.sql'), 'utf8').replace(/\r\n/g, '\n');
 
 // The text of one CREATE VIEW statement, up to its closing semicolon.
 const viewSql = (sql, name) => {
