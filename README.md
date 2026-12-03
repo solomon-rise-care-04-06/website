@@ -88,6 +88,8 @@ staff from verifying their authenticator codes.
 An offline-first phone app for SRCA field agents in the Solomon Islands: record visits, people served, business numbers and stories with photos and consent, with no signal; sync later. A small Coach answers business questions from playbook cards and, when the phone syncs, from Claude. Staff review what arrives at `/admin/review` and `/admin/conflicts`.
 
 Docs:
+- [Handoff: the whole site](docs/handoff.md): why SRCA can trust it, threat model, build vs buy, running costs and the accounts SRCA must own
+- [AI disclosure statement](docs/ai-disclosure.md): how the team used AI tools to build this (teammates' sections are drafts for them to confirm)
 - [Staff guide: reviewing field entries](docs/admin-guide-field.md) (for SRCA staff)
 - [Runbook](docs/runbook.md): sync stuck, photo uploads, Coach, keys, lost phones, RDS scripts
 - [Threat model, AI disclosure, known issues and quality checks](docs/field-app-handoff.md)
