@@ -72,7 +72,7 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   await expect(page.locator('#f-place-summary')).toHaveText('Education · Test School Literacy');
   await expect(page.locator('#f-pillar')).toHaveText('Education');
   await expect(page.locator('#f-project')).toHaveText('Test School Literacy');
-  await expect(page.locator('#f-location')).toContainText('Location ±12 m');
+  await expect(page.locator('#f-location')).toContainText('Your location saved (±12 m)');
   await page.getByLabel('Note', { exact: true }).fill('Reading circle with year 3.');
   await page.locator('input[type=file][capture]').setInputFiles(path.join(FIX, 'photo-4mb.jpg'));
   await page.getByLabel('Photo 1 caption').fill('Children reading under the tree');
@@ -93,7 +93,7 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   await page.getByRole('link', { name: 'New entry' }).click();
   await page.locator('#f-type').getByText('Business numbers', { exact: true }).click();
   // The search box narrows the one list; picking the business fills in its project.
-  await page.getByLabel('Find a place').fill('bak');
+  await page.getByLabel('Search projects and businesses').fill('bak');
   await page.getByLabel('Project or business').selectOption({ label: 'Test Bakery (Test Market Vendors)' });
   await expect(page.locator('#f-project')).toHaveText('Test Bakery · Test Market Vendors');
   await expect(page.locator('#f-pillar')).toHaveText('Job Creation');

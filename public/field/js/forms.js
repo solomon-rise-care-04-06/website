@@ -7,7 +7,7 @@
 //
 // Nothing here needs a connection. Save writes to IndexedDB and that's it;
 // the sync engine sends it later.
-import { filterPlaces } from './place-filter.js';
+import { filterPlaces, filterStatusText, placeKindsFor } from './place-filter.js';
 import { setLeaveGuard } from './router.js';
 import { h, render, field, showErrors, announce, formatDate, confirmDialog } from './ui.js';
 import * as store from './db.js';
@@ -66,7 +66,7 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   const v = existing || {};
   const preType = existing?.entry_type || keep?.entry_type || 'visit';
 
-  // ---------- place: one searchable list ----------
+  // ---------- place ("Which project or business?"): one searchable list ----------
   // One <select> with two groups (Projects, Businesses). Option values are
   // "p:<id>" or "b:<id>". An entry is about exactly ONE place (schema CHECK
   // entry_project_or_business): picking a business saves business_id only
@@ -101,28 +101,36 @@ export async function entryForm({ user, entryId = null, keep = null }) {
     label: g.label, el: g,
     options: [...g.querySelectorAll('option')].map((o) => ({ value: o.value, text: o.textContent, el: o })),
   }));
+  // The entry type decides which groups can show at all (business numbers:
+  // businesses only); the search then narrows within them.
+  // (Read from typeGroup, defined below; applyFilter only runs after it exists.)
+  const currentType = () => typeGroup.querySelector('input[name=entry_type]:checked')?.value || preType;
   function applyFilter() {
     const query = filterInput.value.trim();
+    const kinds = placeKindsFor(currentType());
     const groups = placeGroups();
-    const { visible, groupsShown, count, only } = filterPlaces(groups, query);
+    const { visible, groupsShown, count, only } = filterPlaces(groups, query, { kinds });
     for (const g of groups) {
-      for (const o of g.options) o.el.hidden = o.el.disabled = query !== '' && !visible.has(o.value);
-      g.el.hidden = query !== '' && !groupsShown.has(g.label);
+      const allowed = g.options.some((o) => kinds.includes(o.value.split(':')[0]));
+      for (const o of g.options) o.el.hidden = o.el.disabled = !kinds.includes(o.value.split(':')[0]) || (query !== '' && !visible.has(o.value));
+      g.el.hidden = !allowed || (query !== '' && !groupsShown.has(g.label));
     }
+    // A VISIBLE line between the search box and the list (it used to say
+    // nothing when 2+ places matched, so agents thought the search failed).
+    // The container is role="status", so TalkBack still announces it.
     filterStatus.replaceChildren();
-    if (query === '') return;
+    const text = filterStatusText(query, count);
+    if (!text) return;
+    filterStatus.append(h('p', { class: 'filter-status-text' }, text));
     if (count === 0) {
-      filterStatus.append(
-        h('p', { class: 'srca-help' }, `No places match '${query}'.`),
-        h('button', {
-          type: 'button', class: 'srca-button srca-button--secondary',
-          onclick: () => { filterInput.value = ''; applyFilter(); filterInput.focus(); announce('Search cleared. All places are shown.'); },
-        }, 'Clear search'));
+      filterStatus.append(h('button', {
+        type: 'button', class: 'srca-button srca-button--secondary',
+        onclick: () => { filterInput.value = ''; applyFilter(); filterInput.focus(); announce('Search cleared. All projects and businesses are shown.'); },
+      }, 'Clear search'));
     } else if (only && placeSelect.value !== only) {
-      // Exactly one place left: choose it, so the agent doesn't have to open the list.
+      // Exactly one left: choose it, so the agent doesn't have to open the list.
       placeSelect.value = only;
       updatePillar();
-      filterStatus.append(h('p', { class: 'srca-help' }, `Chose ${placeSelect.selectedOptions[0].textContent}.`));
     }
   }
   if (noPlaces) {
@@ -168,7 +176,9 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   function updateLocationChip() {
     const loc = state.location;
     if (!loc || loc.state === 'waiting') chipText.textContent = 'Finding location…';
-    else if (loc.state === 'ok') chipText.textContent = `Location ±${loc.accuracy} m`;
+    // "Your location", not "Location": this is where the PHONE is (GPS),
+    // which agents mixed up with the project choice above it (Dec 2026).
+    else if (loc.state === 'ok') chipText.textContent = `Your location saved (±${loc.accuracy} m)`;
     else chipText.textContent = `Using ${place().b ? 'business' : 'project'} location (approximate)`;
     retryBtn.hidden = loc?.state === 'ok' || loc?.state === 'waiting' || !loc;
   }
@@ -343,37 +353,61 @@ export async function entryForm({ user, entryId = null, keep = null }) {
 
   // ---------- show/hide by type ----------
   const visitOrPeople = h('div', { 'data-for': 'visit people_served' }, peopleField);
+  let projectSetAside = null;
   function showType(type) {
     for (const el of form.querySelectorAll('[data-for]')) el.hidden = !el.dataset.for.split(' ').includes(type);
     peopleLabel.textContent = type === 'people_served' ? 'Total people served (required)' : 'People present (optional)';
     noteLabel.textContent = type === 'visit' ? 'Note' : 'Note (optional)';
+    // Business numbers: businesses only, with one line saying why. A project
+    // chosen before switching is put aside (not lost) and comes back if the
+    // agent switches to another type while nothing else was chosen.
+    const numbers = type === 'business_metrics';
+    // Emptied as well as hidden: aria-describedby reads hidden text aloud.
+    placeHint.hidden = !numbers;
+    placeHint.textContent = numbers ? 'Choose the business these numbers are for.' : '';
+    if (numbers && placeSelect.value.startsWith('p:')) {
+      projectSetAside = placeSelect.value;
+      placeSelect.value = '';
+    } else if (!numbers && projectSetAside && placeSelect.value === '') {
+      placeSelect.value = projectSetAside;
+      projectSetAside = null;
+    }
+    applyFilter();
+    updatePillar();
   }
 
   // ---------- save ----------
   const saveBtn = h('button', { type: 'submit', class: 'srca-button big' }, 'Save on this phone');
-  // The form is grouped into cards (Place, What happened, Numbers, Photos
-  // and consent, Note). Each card starts with an <h2>, so TalkBack users can
+  // The form is grouped into cards (What happened, Which project or
+  // business?, Numbers, Photos and consent, Note). The type comes first
+  // because it decides what the place list offers (business numbers:
+  // businesses only), so the agent never meets a business-numbers hint
+  // before choosing a type. Each card starts with an <h2>, so TalkBack users can
   // jump between them by heading. (Not aria-labelledby on the section: that
   // would give the card the same accessible name as the field inside it,
   // e.g. two things called "What happened".)
   const card = (id, title, attrs, ...children) => h('section', { class: 'form-card', ...attrs }, h('h2', { id }, title), ...children);
-  const filterField = field({ id: 'f-filter', label: 'Find a place', input: filterInput });
-  const placeField = field({ id: 'f-place', label: 'Project or business', hint: 'For business numbers, choose the business.', input: placeSelect });
+  // One choice, one control: the search box sits directly above the list
+  // it narrows, with the status line between them.
+  const filterField = field({ id: 'f-filter', label: 'Search projects and businesses', input: filterInput });
+  const placeField = field({ id: 'f-place', label: 'Project or business', hint: 'Choose the business these numbers are for.', input: placeSelect });
+  const placeHint = placeField.querySelector('#f-place-hint');
   placeSelect.after(placeSummary);
   placeSelect.setAttribute('aria-describedby', `${placeSelect.getAttribute('aria-describedby')} f-place-summary`);
   filterInput.setAttribute('aria-describedby', `${filterInput.getAttribute('aria-describedby')} f-filter-status`);
   const form = h('form', { class: 'field-entry-form', novalidate: true, onsubmit: (e) => { e.preventDefault(); save(); } },
-    card('fc-place', 'Place', {},
-      filterField,
-      filterStatus,
-      placeField,
-      chip),
     card('fc-what', 'What happened', {},
       typeGroup,
       h('p', { class: 'srca-error', id: 'f-type-error' }),
       field({ id: 'f-date', label: 'Date', input: dateInput }),
       visitOrPeople,
       storyGroup),
+    card('fc-place', 'Which project or business?', {},
+      h('p', { class: 'srca-help' }, 'Every entry is about one SRCA project or business.'),
+      filterField,
+      filterStatus,
+      placeField,
+      chip),
     card('fc-numbers', 'Numbers', { 'data-for': 'business_metrics' }, metricsGroup),
     card('fc-photos', 'Photos and consent', {},
       h('p', { class: 'srca-help' }, `Up to ${MAX_PHOTOS}. Each one is shrunk on the phone before it’s saved.`),
@@ -481,7 +515,7 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   }
 
   // Unsaved changes: anything the agent typed, chose or photographed. The
-  // "Find a place" search box alone doesn't count; it only filters.
+  // "Search projects and businesses" box alone doesn't count; it only filters.
   // A note filled in by a Coach card ("Record the commitment") counts as
   // unsaved too: leaving would lose it.
   let dirty = Boolean(!existing && keep?.note);

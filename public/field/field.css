@@ -198,6 +198,9 @@ fieldset { border: 2px solid var(--border-control); border-radius: var(--radius)
 .form-card .srca-field:last-child { margin-block-end: var(--space-2); }
 .filter-status:empty { display: none; }
 .filter-status { display: grid; gap: var(--space-2); justify-items: start; margin-block-end: var(--space-3); }
+/* The match count between the search box and the list: plain bold text,
+   not a hint, so it reads as the answer to what was typed. */
+.filter-status-text { margin: 0; font-weight: 600; }
 /* Save: a normal full-width button at the end of the form, not sticky. */
 .save-row { margin-block-start: var(--space-4); }
 .save-row .big { min-block-size: var(--tap); font-size: var(--text-button); }

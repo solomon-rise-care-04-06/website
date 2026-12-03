@@ -6,7 +6,7 @@ import { validateEntry, validateConsent, needsRevenueConfirm, localToday } from 
 import { hashPin, verifyPin, isValidPin } from '../public/field/js/pin.js';
 import { backoffDelay, BATCH_SIZE, applyServerRow } from '../public/field/js/sync-engine.js';
 import { statusOf, STATUS } from '../public/field/js/screens.js';
-import { placeMatches, filterPlaces, queryWords } from '../public/field/js/place-filter.js';
+import { placeMatches, filterPlaces, queryWords, placeKindsFor, filterStatusText } from '../public/field/js/place-filter.js';
 
 const base = { entry_type: 'visit', project_id: 1, entry_date: '2026-11-28' };
 const opts = { today: '2026-12-01' };
@@ -142,7 +142,7 @@ describe('applyServerRow', () => {
   });
 });
 
-describe('"Find a place" matching (place-filter.js)', () => {
+describe('"Search projects and businesses" matching (place-filter.js)', () => {
   const GROUPS = [
     { label: 'Projects', options: [
       { value: 'p:1', text: 'Auki Water Tanks' },
@@ -182,5 +182,30 @@ describe('"Find a place" matching (place-filter.js)', () => {
 
     expect(filterPlaces(GROUPS, '').count).toBe(4);
     expect(filterPlaces([], 'water').count).toBe(0);  // no places at all
+  });
+
+  it('business numbers list businesses only: the projects are hidden, whatever is typed', () => {
+    expect(placeKindsFor('business_metrics')).toEqual(['b']);
+    for (const type of ['visit', 'people_served', 'story']) expect(placeKindsFor(type)).toEqual(['p', 'b']);
+
+    const kinds = placeKindsFor('business_metrics');
+    const all = filterPlaces(GROUPS, '', { kinds });
+    expect([...all.visible].sort()).toEqual(['b:1', 'b:2']);
+    expect([...all.groupsShown]).toEqual(['Businesses']);
+    // "auki" matches a project and a business; only the business counts,
+    // so it is the single match and gets selected.
+    expect(filterPlaces(GROUPS, 'auki', { kinds })).toMatchObject({ count: 1, only: 'b:1' });
+    expect(filterPlaces(GROUPS, 'honiara school', { kinds }).count).toBe(0);
+    // Without kinds (or for a visit) both groups count, as before.
+    expect(filterPlaces(GROUPS, 'auki').count).toBe(2);
+    expect(filterPlaces(GROUPS, 'auki', { kinds: placeKindsFor('visit') }).count).toBe(2);
+  });
+
+  it('says how many match, visibly, in the agreed wording', () => {
+    expect(filterStatusText('', 4)).toBe('');
+    expect(filterStatusText('   ', 0)).toBe('');
+    expect(filterStatusText('auki', 2)).toBe('2 matches — choose one below');
+    expect(filterStatusText('bakery', 1)).toBe('1 match — selected');
+    expect(filterStatusText('zzz', 0)).toBe('No matches. Check the spelling or clear the search.');
   });
 });
