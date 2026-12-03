@@ -96,12 +96,15 @@ export function renderImpactMap(
     <section class="impact-locations" id="impact-map-search" aria-labelledby="impact-locations-title" data-impact-map>
       <div class="impact-map-search" role="search" aria-label="Businesses and projects" data-map-search hidden>
         <label class="srca-label" for="impact-location-query">Find a business or project</label>
-        <input class="srca-control" type="search" id="impact-location-query" placeholder="e.g. Auki Sewing Co-op or Auki" autocomplete="off" aria-controls="impact-location-list">
+        <input class="srca-control" type="search" id="impact-location-query" placeholder="Enter a business or project" autocomplete="off" aria-controls="impact-location-list">
         <p data-location-count role="status"></p>
       </div>
-      <div class="impact-map-filter" role="group" aria-labelledby="impact-map-filter-label" hidden>
-        <p id="impact-map-filter-label">Filter by category</p>
-        <div class="impact-map-filter-buttons">${filterButtons}</div>
+      <div class="impact-map-tools">
+        <h2 class="srca-h3 srca-heading--hunter" id="impact-map-title"${hasMap ? '' : ' hidden'}>Impact Map</h2>
+        <div class="impact-map-filter" role="group" aria-labelledby="impact-map-filter-label" hidden>
+          <p id="impact-map-filter-label">Filter by category</p>
+          <div class="impact-map-filter-buttons">${filterButtons}</div>
+        </div>
       </div>
       <div class="impact-map-layout">
         <div class="impact-map-sidebar">
@@ -114,7 +117,7 @@ export function renderImpactMap(
         <div class="impact-map-panel" ${hasMap ? 'data-map-ready' : 'hidden'}>
           <button class="srca-button" type="button" data-map-load hidden>Load interactive map</button>
           <p data-map-status role="status" hidden></p>
-          <div id="impact-map" role="region" aria-label="Map of project and business locations" tabindex="-1" hidden></div>
+          <div id="impact-map" role="region" aria-labelledby="impact-map-title" tabindex="-1" hidden></div>
         </div>
       </div>
       ${details ? `<div aria-live="polite">
