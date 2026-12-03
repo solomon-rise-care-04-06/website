@@ -71,16 +71,28 @@ it('renderEmail escapes the subject and summary, and keeps the subject on one li
   expect(email.html).not.toContain('<script>');
 });
 
-it('a template draft (AI down) gets exactly the same email layout as an AI draft', () => {
+it('a structured template draft (AI down) gets the same frame as an AI draft, and every body tag is styled inline', () => {
   const period = { start: START, end: END };
   const figures = [
-    { n: 1, metric: 'people_served', subject: 'Education', value: 15, label: 'People served: Education' },
-    { n: 2, metric: 'site_visits', subject: 'Education', value: 1, label: 'Site visits: Education' },
+    { n: 1, metric: 'people_served', subject: 'Education', value: 15, sort: 1, label: 'People served: Education' },
+    { n: 2, metric: 'site_visits', subject: 'Education', value: 1, sort: 1, label: 'Site visits: Education' },
+    { n: 3, metric: 'employees', subject: 'Test Bakery', value: 4, month: '2025-05-01', businessId: 1, label: 'People employed' },
+    { n: 4, metric: 'monthly_revenue', subject: 'Test Bakery', value: 2000, month: '2025-05-01', businessId: 1, label: 'Monthly revenue' },
+    { n: 5, metric: 'percent_of_target', subject: 'Test Bakery', value: 40, month: '2025-05-01', businessId: 1, label: 'Percent of target' },
   ];
-  const draft = newsletter.templateDraft({ period, places: [{ name: 'Test School Literacy', pillar: 'Education', featured: true }], figures, stories: [] });
+  const st = newsletter.issueStructure({
+    period, figures,
+    entries: [{ place_kind: 'project', place_name: 'Test School Literacy', pillar_name: 'Education', sort_order: 1, feature_in_newsletter: true }],
+    businesses: [{ business_id: 1, what_it_does: 'Bakes bread for market stalls.', start_date: '2024-03-01', self_sustain_target_sbd: '5000.00' }],
+  });
+  const draft = newsletter.templateDraft(st);
   const bodyHtml = newsletter.renderBody(draft.body, { figures, stories: new Map(), photos: new Map(), coverId: null });
   const fromTemplate = renderEmail({ subject: draft.subject, summary: draft.summary, periodLabel: '1–14 May 2025', bodyHtml }, LINKS);
   expect(fromTemplate.html).toMatchSnapshot();
+  // Every h2, h3, strong, ul and li in the body carries an inline style.
+  expect(fromTemplate.html).not.toMatch(/<(h2|h3|strong|em|ul|ol|li|p)>/);
+  expect(fromTemplate.html).toContain('<h3 style="margin:20px 0 8px;font-size:17px;line-height:1.3;font-weight:600;color:#215B33">Test Bakery</h3>');
+  expect(fromTemplate.html).toContain('<strong style="font-weight:700;color:#215B33">Progress:</strong> 40% of its monthly target');
   // Same frame: everything outside the body is identical to an AI-written issue's.
   const frame = (html) => html.replace(/<h1[\s\S]*?<\/h1>/, '').replace(/<p style="margin:0 0 24px[\s\S]*?<\/p>/, '')
     .replace(/(<td style="padding:32px 32px 8px">)[\s\S]*?(<\/td>)/, '$1$2').replace(/<title>.*<\/title>/, '').replace(/opacity:0">.*?<\/div>/, '');
@@ -160,7 +172,8 @@ describeDb('newsletter email', () => {
   const makeDraft = async () => {
     const out = await newsletter.createDraft({
       start: START, end: END, userId: ids.editor,
-      makeAi: () => ({ complete: async () => ({ text: `SUBJECT: May update\nSUMMARY: Readers and stories.\nBODY:\n<p>We served {fig:1} people.</p><p>{story:${S.ok}}</p>` }) }),
+      // JSON prose slots (lib/newsletter.js parseAiDraft); the structure and figures come from code.
+      makeAi: () => ({ complete: async () => ({ text: JSON.stringify({ subject: 'May update', summary: 'Readers and stories.', intro: 'Readers came every week.' }) }) }),
     });
     expect(out.result).toBe('ok');
     return out.id;
@@ -249,7 +262,8 @@ describeDb('newsletter email', () => {
     const [email] = sent;
     expect(email.subject).toBe('May update');
     expect(email.html).toContain('Mere’s reading corner');
-    expect(email.html).toContain('We served 12 people.');
+    expect(email.html).toContain('Readers came every week.');
+    expect(email.html).toContain('<strong style="font-weight:700;color:#215B33">People served:</strong> 12');
     expect(email.html).toContain(`/news/${SLUG}"`);
     expect(email.html).toContain(`/news/unsubscribe/${c.unsubscribe_token}"`);
     expect(email.html).not.toMatch(/<img/i);
@@ -283,7 +297,7 @@ describeDb('newsletter email', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0].html).not.toContain('reading corner');
     expect(sent[0].body).not.toContain('Mere');
-    expect(sent[0].html).toContain('We served 12 people.');
+    expect(sent[0].html).toContain('Readers came every week.');
   });
 
   it('hiding the issue partway through sending stops the rest', async () => {

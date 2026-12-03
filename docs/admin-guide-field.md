@@ -176,7 +176,7 @@ A newsletter issue is a short update for supporters, built from approved field e
 2. Under **New draft**, choose the period (the last 14 days are filled in) and choose **New draft**. It can take up to 15 seconds.
 3. The draft uses only **approved** entries dated in that period, their **published** stories, and photos where everyone in them agreed to the **Newsletter** as well as the website. Pending and rejected entries are never counted. Entries you ticked **Feature in newsletter** are mentioned first.
 
-The AI writes the first version of the text, but never the numbers: every number comes straight from the entries. If the AI is down or slow, the draft comes from a plain built-in template with the same numbers; the page tells you which.
+Every issue has the same layout, built by the website: an intro, Highlights, a section per pillar, Small businesses (each with what it does, when it started, people employed, monthly revenue, its monthly target and how close it is), Stories from the field, photos, and a closing "Why this matters". The AI only writes a few sentences in that layout, never the numbers: every number comes straight from the entries. If the AI is down or slow, or a sentence it wrote breaks the rules (for example it uses a number it wasn't given), the template sentence is used instead. Under **Status**, **Drafted** tells you which, and why. On a draft, **Redraft** builds the text again for the same period and asks the AI once more. It replaces the subject, summary and text, including your edits.
 
 **Checking it**
 

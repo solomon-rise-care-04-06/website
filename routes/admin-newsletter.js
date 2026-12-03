@@ -106,11 +106,19 @@ router.post('/newsletters', ...guardPost, wrap(async (req, res) => {
     req.session.newsletterFlash = { type: 'info', text: 'There is already an issue for exactly that period. Here it is.' };
     return res.redirect(303, `/admin/newsletters/${out.id}`);
   }
-  req.session.newsletterFlash = out.aiGenerated
-    ? { type: 'success', text: 'Draft created. The AI wrote the text; check every sentence against the figures below before approving.' }
-    : { type: 'info', text: `Draft created from the built-in template, because ${out.fallbackReason}. The figures are the same; edit the text as you like.` };
+  req.session.newsletterFlash = draftFlash('Draft created', out);
   res.redirect(303, `/admin/newsletters/${out.id}`);
 }));
+
+function draftFlash(what, out) {
+  if (out.aiGenerated && !out.fallbackReason) {
+    return { type: 'success', text: `${what}. The AI wrote the sentences; check each one against the figures below before approving.` };
+  }
+  if (out.aiGenerated) {
+    return { type: 'info', text: `${what}. The AI wrote most sentences; some are from the template because ${out.fallbackReason}.` };
+  }
+  return { type: 'info', text: `${what} from the built-in template, because ${out.fallbackReason}. The layout and figures are the same; edit the text or Redraft to try the AI again.` };
+}
 
 // ---------------------------------------------------------------------------
 // Subscribers (Frankie). Defined before /newsletters/:id so "subscribers"
@@ -204,6 +212,22 @@ router.post('/newsletters/:id', ...guardPost, wrap(async (req, res) => {
   req.session.newsletterFlash = out.result === 'ok'
     ? { type: 'success', text: 'Draft saved. The preview below shows exactly what /news will show.' }
     : { type: 'info', text: 'Only drafts can be edited. Nothing was changed.' };
+  res.redirect(303, `/admin/newsletters/${id}`);
+}));
+
+// Redraft (drafts only): rebuild the text for the same period and ask the AI
+// again, so staff can retry without deleting. Audited as newsletter_redraft.
+router.post('/newsletters/:id/redraft', ...guardPost, wrap(async (req, res) => {
+  const id = idParam(req);
+  if (!id) return notFound(res);
+  const out = await newsletter.redraftDraft({ id, userId: req.session.user.id, ip: req.ip });
+  if (out.result === 'not_found') return notFound(res);
+  if (out.result === 'empty') {
+    return renderDetail(req, res, id, { status: 422, error: 'There are no approved entries, stories or photos in this period any more, so nothing was redrafted.' });
+  }
+  req.session.newsletterFlash = out.result === 'ok'
+    ? draftFlash('Redrafted', out)
+    : { type: 'info', text: 'Only drafts can be redrafted. Nothing was changed.' };
   res.redirect(303, `/admin/newsletters/${id}`);
 }));
 

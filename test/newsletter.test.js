@@ -36,62 +36,118 @@ const END = '2025-03-14';
 const SLUG = `${START}-to-${END}`;
 
 // ---------------------------------------------------------------------------
-// Pure: the prompt
+// Pure: the structure, the prompt and the AI's JSON
 // ---------------------------------------------------------------------------
-it('buildNewsletterPrompt sends exactly the period, pillars, places, figure placeholders and story placeholders', () => {
-  const storyId = '0b9a7c1e-1111-4222-8333-944455556666';
-  const { system, prompt } = newsletter.buildNewsletterPrompt({
-    period: { start: '2025-03-01', end: '2025-03-14' },
-    pillars: ['Education', 'Basic Needs', 'Job Creation'],
-    places: [
-      { name: 'Test School Literacy', kind: 'project', pillar: 'Education', featured: true },
-      { name: 'Test Bakery', kind: 'business', pillar: 'Job Creation', featured: false },
-    ],
-    figures: [
-      { n: 1, label: 'People served: Education', value: 15 },
-      { n: 2, label: 'Monthly revenue in SBD at Test Bakery (March 2025)', value: 1234567 },
-    ],
-    stories: [{ storyId, place: 'Test School Literacy', pillar: 'Education', featured: true }],
-    scrubNames: ['Mere Kaku'],
+const PERIOD = { start: '2025-03-01', end: '2025-03-14' };
+const STORY = '0b9a7c1e-1111-4222-8333-944455556666';
+const PHOTO = '1c2d3e4f-1111-4222-8333-944455556666';
+const FIGS = [
+  { n: 1, metric: 'people_served', subject: 'Education', value: 15, sort: 1 },
+  { n: 2, metric: 'people_served', subject: 'Job Creation', value: 7, sort: 3 },
+  { n: 3, metric: 'site_visits', subject: 'Education', value: 1, sort: 1 },
+  { n: 4, metric: 'employees', subject: 'Test Bakery', value: 4, month: '2025-03-01', businessId: 1 },
+  { n: 5, metric: 'monthly_revenue', subject: 'Test Bakery', value: 2000, month: '2025-03-01', businessId: 1 },
+  { n: 6, metric: 'percent_of_target', subject: 'Test Bakery', value: 40, month: '2025-03-01', businessId: 1 },
+];
+const FULL = {
+  period: PERIOD,
+  figures: FIGS,
+  entries: [
+    { place_kind: 'project', place_name: 'Test School Literacy', pillar_name: 'Education', sort_order: 1, feature_in_newsletter: true },
+    { place_kind: 'project', place_name: 'Mere Kaku Garden', pillar_name: 'Job Creation', sort_order: 3, feature_in_newsletter: false },
+    { place_kind: 'business', place_name: 'Test Bakery', pillar_name: 'Job Creation', sort_order: 3, feature_in_newsletter: false },
+  ],
+  businesses: [{ business_id: 1, what_it_does: 'Bakes bread for market stalls.', start_date: '2024-03-01', self_sustain_target_sbd: '5000.00' }],
+  stories: [{ storyId: STORY }],
+  photos: [{ photo_id: PHOTO }],
+};
+const headings = (html) => [...html.matchAll(/<(h2|h3)>([^<]*)<\/\1>/g)].map((m) => `${m[1]} ${m[2]}`);
+
+it('every issue has one structure, in a fixed order: intro, Highlights, pillars, Small businesses, stories, photos, Why this matters', () => {
+  const st = newsletter.issueStructure(FULL);
+  const { body } = newsletter.templateDraft(st);
+  expect(body.startsWith('<p>Here is what Solomon Rise and Care')).toBe(true);
+  expect(headings(body)).toEqual(['h2 Highlights', 'h2 Education', 'h2 Job Creation', 'h2 Small businesses', 'h3 Test Bakery',
+    'h2 Stories from the field', 'h2 From the field', 'h2 Why this matters']);
+  // Business block: profile, figures as {fig:N}, the target from its profile, the computed percent.
+  const bakery = body.slice(body.indexOf('<h3>Test Bakery</h3>'), body.indexOf('<h2>Stories'));
+  expect(bakery).toContain('<p>Bakes bread for market stalls.</p>');
+  expect(bakery).toContain('<li><strong>Started:</strong> March 2024</li>');
+  expect(bakery).toContain('<li><strong>People employed:</strong> {fig:4}</li>');
+  expect(bakery).toContain('<li><strong>Monthly revenue:</strong> SBD {fig:5}</li>');
+  expect(bakery).toContain('<li><strong>Monthly target to cover its costs:</strong> SBD 5,000</li>');
+  expect(bakery).toContain('<li><strong>Progress:</strong> {fig:6}% of its monthly target</li>');
+  expect(body).toContain(`<p>{story:${STORY}}</p>`);
+  expect(body).toContain(`<p>{photo:${PHOTO}}</p>`);
+  expect(body.endsWith(`<p>${newsletter.WHY_THIS_MATTERS.replace(/’/g, '’')}</p>`)).toBe(true);
+  for (let n = 1; n <= 6; n += 1) expect(body).toContain(`{fig:${n}}`);
+});
+
+it('empty sections are left out (partial data), and a business with no target gets no target or percent line', () => {
+  const st = newsletter.issueStructure({
+    period: PERIOD,
+    figures: [{ n: 1, metric: 'employees', subject: 'Test Bakery', value: 4, month: '2025-03-01', businessId: 1 }],
+    businesses: [{ business_id: 1, what_it_does: null, start_date: null, self_sustain_target_sbd: null }],
   });
+  const { body } = newsletter.templateDraft(st);
+  expect(headings(body)).toEqual(['h2 Small businesses', 'h3 Test Bakery', 'h2 Why this matters']);
+  expect(body.slice(body.indexOf('<h3>'), body.indexOf('<h2>Why'))).not.toMatch(/target|Started/);
+  const storiesOnly = newsletter.templateDraft(newsletter.issueStructure({ period: PERIOD, stories: [{ storyId: STORY }] })).body;
+  expect(headings(storiesOnly)).toEqual(['h2 Stories from the field', 'h2 Why this matters']);
+});
+
+it('buildNewsletterPrompt sends the period, places, figure values and public business profiles; asks for JSON; scrubs names', () => {
+  const st = newsletter.issueStructure(FULL);
+  const { system, prompt } = newsletter.buildNewsletterPrompt(st, { scrubNames: ['Mere Kaku'] });
   expect(prompt).toBe([
     `Period: ${newsletter.formatPeriod('2025-03-01', '2025-03-14')}`,
-    "SRCA's pillars: Education, Basic Needs, Job Creation",
     '',
-    'Places with approved field reports:',
-    '- Test School Literacy (project, Education): HIGHLIGHT FIRST',
-    '- Test Bakery (business, Job Creation)',
+    'Highlighted places (mention these first in the intro):',
+    '- Test School Literacy (project, Education)',
     '',
-    'Figures (use the placeholder, never the number):',
-    '- {fig:1} = 15: People served: Education',
-    '- {fig:2} = 1,234,567: Monthly revenue in SBD at Test Bakery (March 2025)',
+    'Pillars (write "pillars" for exactly these names):',
+    '- Education: 15 people served, 1 site visits; places: Test School Literacy',
+    '- Job Creation: 7 people served; places: [name] Garden, Test Bakery',
     '',
-    'Stories (use the placeholder alone in its own paragraph):',
-    `- {story:${storyId}}: a story from Test School Literacy (Education), HIGHLIGHT FIRST`,
+    'Small businesses (write "businesses" for exactly these ids):',
+    '- id 1: Test Bakery. what it does: Bakes bread for market stalls; started March 2024; 4 people employed in March 2025; '
+      + 'monthly revenue SBD 2,000 in March 2025; monthly target to cover its costs SBD 5,000; 40 percent of that target',
+    '',
+    'Stories from the field: some, shown separately; don’t describe them',
   ].join('\n'));
-  expect(system).toMatch(/Never write a digit/);
+  expect(prompt).not.toContain(STORY);
+  expect(prompt).not.toContain(PHOTO);
+  expect(system).toMatch(/Reply with JSON only/);
   expect(system).toMatch(/Never invent numbers/);
+  expect(system).toMatch(/no HTML/);
 });
 
-it('buildNewsletterPrompt runs through the scrubber: a name in a place name is removed, placeholders survive', () => {
-  const storyId = '12345678-1234-4234-8234-123456789012';   // digits that look like a phone number
-  const { prompt } = newsletter.buildNewsletterPrompt({
-    period: { start: '2025-03-01', end: '2025-03-14' },
-    places: [{ name: 'Mere Kaku Garden', kind: 'project', pillar: 'Basic Needs', featured: false }],
-    figures: [{ n: 1, label: 'People served: Basic Needs', value: 7 }],
-    stories: [{ storyId, place: 'Mere Kaku Garden', pillar: 'Basic Needs', featured: false }],
-    scrubNames: ['Mere Kaku'],
-  });
-  expect(prompt).not.toMatch(/Mere|Kaku/);
-  expect(prompt).toContain('[name] Garden');
-  expect(prompt).toContain(`{story:${storyId}}`);
-});
-
-it('parseAiDraft rejects a reply that writes a number itself, and drops unknown placeholders', () => {
-  const opts = { figureNumbers: new Set([1]), storyIds: new Set(['0b9a7c1e-1111-4222-8333-944455556666']) };
-  expect(newsletter.parseAiDraft('SUBJECT: Hi\nSUMMARY: A\nBODY:\n<p>We served 40 people.</p>', opts).invalid).toBeTruthy();
-  const ok = newsletter.parseAiDraft('SUBJECT: Good news\nSUMMARY: Read on.\nBODY:\n<p>We served {fig:1} people and {fig:9} more.</p><p>{photo:abc}</p><script>x()</script>', opts);
-  expect(ok).toEqual({ subject: 'Good news', summary: 'Read on.', body: '<p>We served {fig:1} people and  more.</p><p></p>' });
+it('parseAiDraft: not JSON -> invalid; each slot with HTML, a placeholder or a number it was not given falls back alone', () => {
+  const st = newsletter.issueStructure(FULL);
+  const tpl = newsletter.templateSlots(st);
+  expect(newsletter.parseAiDraft('SUBJECT: Hi\nBODY:\n<p>Hello</p>', st)).toEqual({ invalid: 'the AI reply was not valid JSON' });
+  const reply = '```json\n' + JSON.stringify({
+    subject: 'Bread, books and 40 percent',
+    summary: 'A good fortnight.',
+    intro: 'We reached 999 people.',                          // invented number
+    pillars: { Education: 'Readers <b>grew</b>.', 'Job Creation': 'See {fig:2} jobs.', Health: 'Not a pillar here.' },
+    businesses: { 1: 'Test Bakery now earns 2,000 a month, 40 percent of its 5,000 target.' },
+  }) + '\n```';
+  const { slots, dropped } = newsletter.parseAiDraft(reply, st);
+  expect(slots.subject).toBe('Bread, books and 40 percent');
+  expect(slots.summary).toBe('A good fortnight.');
+  expect(slots.intro).toBe(tpl.intro);
+  expect(slots.pillars).toEqual({ Education: tpl.pillars.Education, 'Job Creation': tpl.pillars['Job Creation'] });
+  expect(slots.businesses['1']).toBe('Test Bakery now earns 2,000 a month, 40 percent of its 5,000 target.');
+  expect(dropped).toEqual([
+    { slot: 'intro', reason: 'used a number it was not given' },
+    { slot: 'Education', reason: 'contained HTML' },
+    { slot: 'Job Creation', reason: 'contained a placeholder' },
+  ]);
+  // The kept text is escaped into the fixed structure; nothing the AI wrote becomes a tag.
+  const body = newsletter.buildBody(st, { ...slots, businesses: { 1: 'Tom & Jerry’s "bakery"' } });
+  expect(body).toContain('<p>Tom &amp; Jerry’s "bakery"</p>');
+  expect(headings(body)).toEqual(headings(newsletter.templateDraft(st).body));
 });
 
 it('sanitizeBody keeps only the allowlist: no script, no img, no event handlers, https or relative links only', () => {
@@ -177,6 +233,8 @@ describeDb('newsletter', () => {
     E.schoolVisit = await entry({ project: ids.school, type: 'visit', date: '2025-03-02', people: 10, featured: true });
     E.schoolServed = await entry({ project: ids.school, type: 'people_served', date: '2025-03-05', people: 5 });
     E.marketVisit = await entry({ project: ids.market, type: 'visit', date: '2025-03-03', people: 7 });
+    await query(`UPDATE business SET what_it_does = 'Bakes bread for market stalls.', start_date = '2024-03-01',
+                   self_sustain_target_sbd = 5000 WHERE business_id = $1`, [ids.bakery]);
     E.bakeryFeb = await entry({ business: ids.bakery, type: 'business_metrics', date: '2025-03-04', metrics: { month: '2025-02-01', employees: 3, revenue: 1500 } });
     E.bakeryMar = await entry({ business: ids.bakery, type: 'business_metrics', date: '2025-03-10', metrics: { month: '2025-03-01', employees: 4, revenue: 2000 } });
     // ...and ones that must never count.
@@ -198,10 +256,17 @@ describeDb('newsletter', () => {
   // Each test starts with no issue for the test period, even if one before it failed.
   const clearIssues = () => query(`DELETE FROM newsletter WHERE period_start >= '2025-01-01' AND period_end <= '2025-12-31'`);
   beforeEach(clearIssues);
-  afterAll(clearIssues);
+  afterAll(async () => {
+    await clearIssues();
+    await query(`UPDATE business SET what_it_does = NULL, start_date = NULL, self_sustain_target_sbd = NULL WHERE business_id = $1`, [ids.bakery]);
+  });
 
   // An AI stub that records what it was sent.
-  const recorder = (text = 'SUBJECT: Reading and business news\nSUMMARY: A good fortnight.\nBODY:\n<p>Our readers: {fig:1} people.</p>') => {
+  const AI_JSON = JSON.stringify({
+    subject: 'Reading and business news', summary: 'A good fortnight.', intro: 'Readers and bakers had a busy fortnight.',
+    pillars: { Education: 'More children came to read.', 'Job Creation': 'Market vendors kept trading.' },
+  });
+  const recorder = (text = AI_JSON) => {
     const calls = [];
     return { calls, makeAi: () => ({ complete: async (req) => { calls.push(req); return { text }; } }) };
   };
@@ -218,7 +283,11 @@ describeDb('newsletter', () => {
       [4, 'Site visits: Job Creation', 1],
       [5, 'People employed at Test Bakery (March 2025)', 4],
       [6, 'Monthly revenue in SBD at Test Bakery (March 2025)', 2000],
+      [7, 'Monthly revenue as a percent of the monthly target at Test Bakery (March 2025)', 40],
     ]);
+    // Percent of target: computed in SQL (2000 / 5000), from the same approved revenue entry.
+    expect(figures[6].entryIds).toEqual([E.bakeryMar]);
+    expect(figures[6].sources.map((e) => e.entry_id)).toEqual([E.bakeryMar]);
     for (const f of figures) expect(f.sources.length).toBeGreaterThan(0);
     expect(figures[0].entryIds.sort()).toEqual([E.schoolVisit, E.schoolServed].sort());
     expect(figures[5].entryIds).toEqual([E.bakeryMar]);
@@ -228,7 +297,7 @@ describeDb('newsletter', () => {
     // newsletter_source: what the issue draws on, nothing it doesn't.
     const sources = (await query(`SELECT entry_id FROM newsletter_source WHERE newsletter_id = $1`, [out.id])).rows.map((r) => r.entry_id);
     expect(sources.sort()).toEqual([E.schoolVisit, E.schoolServed, E.marketVisit, E.bakeryMar].sort());
-    expect(await audits('newsletter_create', out.id)).toMatchObject([{ user_id: ids.editor, details: { ai_generated: true, figures: 6 } }]);
+    expect(await audits('newsletter_create', out.id)).toMatchObject([{ user_id: ids.editor, details: { ai_generated: true, figures: 7 } }]);
 
     // The admin page links every figure to its entries.
     const page = await get(`/admin/newsletters/${out.id}`);
@@ -237,23 +306,26 @@ describeDb('newsletter', () => {
     for (const id of never) expect(page.text).not.toContain(`href="/admin/review/${id}"`);
     expect(page.text).toContain(`value="${E.bakeryFeb}"`); // approved and available as an additional source
 
-    // What the AI was sent: placeholders and labels; never names, story
-    // titles or bodies, photo ids, GPS or consent data.
+    // What the AI was sent: figure values and public business data; never
+    // names, stories (not even their ids), photo ids, GPS or consent data.
     expect(rec.calls).toHaveLength(1);
     expect(rec.calls[0].feature).toBe('newsletter_draft');
     const sent = `${rec.calls[0].system}\n${rec.calls[0].prompt}`;
-    expect(sent).toContain('{fig:1} = 15: People served: Education');
-    expect(sent).toContain(`{story:${S.ok}}`);
-    expect(sent).toContain('Test School Literacy (project, Education): HIGHLIGHT FIRST');
-    for (const bad of ['Mere', 'Kaku', 'John', 'Tobo', 'Test Field Agent', 'reading corner', 'six children', 'shelf',
+    expect(sent).toContain('- Education: 15 people served, 1 site visits; places: Test School Literacy');
+    expect(sent).toContain('Test Bakery. what it does: Bakes bread for market stalls; started March 2024');
+    expect(sent).toContain('- Test School Literacy (project, Education)');
+    for (const bad of ['Mere', 'Kaku', 'John', 'Tobo', 'Test Field Agent', 'reading corner', 'six children', 'shelf', S.ok,
       P.plain, P.consented, P.notForNewsletter, S.noConsent, S.draft, C.yes, C.no, '-9.43', '159.95', 'verbal', E.schoolVisit]) {
       expect(sent).not.toContain(bad);
     }
 
-    // Every figure ends up in the body (the AI used {fig:1}; the rest are
-    // listed), plus the allowed story and photos, never the others.
+    // Every figure is in the fixed structure, plus the allowed story and
+    // photos, never the others; the AI's sentences sit in their slots.
     const body = (await query(`SELECT body_html FROM newsletter WHERE newsletter_id = $1`, [out.id])).rows[0].body_html;
-    for (let n = 1; n <= 6; n += 1) expect(body).toContain(`{fig:${n}}`);
+    for (let n = 1; n <= 7; n += 1) expect(body).toContain(`{fig:${n}}`);
+    expect(body).toMatch(/^<p>Readers and bakers had a busy fortnight\.<\/p>/);
+    expect(body).toContain('<h2>Education</h2>\n<ul><li><strong>People served:</strong> {fig:1}</li><li><strong>Site visits:</strong> {fig:3}</li></ul>\n<p>More children came to read.</p>');
+    expect(page.text).toContain('Drafted by AI. Some parts are from the template because: some AI text was dropped: Test Bakery (missing)');
     expect(body).toContain(`{story:${S.ok}}`);
     expect(body).toContain(`{photo:${P.plain}}`);
     expect(body).toContain(`{photo:${P.consented}}`);
@@ -359,7 +431,7 @@ describeDb('newsletter', () => {
     expect(await audits('newsletter_src_add', id)).toHaveLength(1);
   });
 
-  it('AI down, slow, or writing its own numbers -> a template draft with the same figures, ai_generated false; real calls are logged', async () => {
+  it('AI down or slow -> every slot from the template, same structure and figures; one bad slot -> only that slot; real calls are logged', async () => {
     const down = await newsletter.createDraft({
       start: START, end: END, userId: ids.editor,
       makeAi: () => ({ complete: async () => { throw new AiUnavailableError('down'); } }),
@@ -367,9 +439,13 @@ describeDb('newsletter', () => {
     expect(down).toMatchObject({ result: 'ok', aiGenerated: false, fallbackReason: 'the AI service was unavailable' });
     const d = await newsletter.getForAdmin(down.id);
     expect(d.newsletter.ai_generated).toBe(false);
-    expect(d.figures).toHaveLength(6);
-    for (let n = 1; n <= 6; n += 1) expect(d.newsletter.body_html).toContain(`{fig:${n}}`);
-    expect(d.previewHtml).toContain('15 people served and 1 site visits');
+    expect(d.figures).toHaveLength(7);
+    for (let n = 1; n <= 7; n += 1) expect(d.newsletter.body_html).toContain(`{fig:${n}}`);
+    expect(d.previewHtml).toContain('<li><strong>People served:</strong> 15</li><li><strong>Site visits:</strong> 1</li>');
+    expect(d.previewHtml).toContain('<li><strong>Progress:</strong> 40% of its monthly target</li>');
+    expect(d.origin).toEqual({ ai: false, reason: 'the AI service was unavailable' });
+    expect((await get(`/admin/newsletters/${down.id}`)).text).toContain('Drafted from the template because: the AI service was unavailable');
+    const templateHeadings = headings(d.newsletter.body_html);
     await newsletter.deleteDraft({ id: down.id, userId: ids.editor });
 
     const slow = await newsletter.createDraft({
@@ -377,11 +453,28 @@ describeDb('newsletter', () => {
       makeAi: () => ({ complete: () => new Promise(() => {}) }),
     });
     expect(slow).toMatchObject({ result: 'ok', aiGenerated: false, fallbackReason: 'the AI took longer than 15 seconds' });
+    expect(headings((await newsletter.getForAdmin(slow.id)).newsletter.body_html)).toEqual(templateHeadings);
     await newsletter.deleteDraft({ id: slow.id, userId: ids.editor });
 
-    const sneaky = await newsletter.createDraft({ start: START, end: END, userId: ids.editor, makeAi: recorder('BODY:\n<p>We reached 999 people.</p>').makeAi });
-    expect(sneaky).toMatchObject({ result: 'ok', aiGenerated: false, fallbackReason: 'the AI wrote a number itself' });
+    // An invented number in the intro: only the intro falls back.
+    const sneaky = await newsletter.createDraft({ start: START, end: END, userId: ids.editor,
+      makeAi: recorder(JSON.stringify({ ...JSON.parse(AI_JSON), intro: 'We reached 999 people.' })).makeAi });
+    expect(sneaky.aiGenerated).toBe(true);
+    expect(sneaky.fallbackReason).toMatch(/^some AI text was dropped: intro \(used a number it was not given\)/);
+    const sneakyBody = (await newsletter.getForAdmin(sneaky.id)).newsletter.body_html;
+    expect(sneakyBody).not.toContain('999');
+    expect(sneakyBody).toMatch(/^<p>Here is what Solomon Rise and Care/);
+    expect(sneakyBody).toContain('<p>More children came to read.</p>');
+    expect(headings(sneakyBody)).toEqual(templateHeadings);
     await newsletter.deleteDraft({ id: sneaky.id, userId: ids.editor });
+
+    // HTML in the reply never becomes markup.
+    const html = await newsletter.createDraft({ start: START, end: END, userId: ids.editor,
+      makeAi: recorder(JSON.stringify({ ...JSON.parse(AI_JSON), summary: '<script>x()</script>' })).makeAi });
+    const htmlRow = (await newsletter.getForAdmin(html.id)).newsletter;
+    expect(htmlRow.summary).toMatch(/^What SRCA’s field teams reported/);
+    expect(htmlRow.body_html).not.toContain('script');
+    await newsletter.deleteDraft({ id: html.id, userId: ids.editor });
 
     // The real driver (fake mode, failing) logs the call like the Coach does.
     const before = Number((await query(`SELECT count(*) FROM ai_call_log WHERE feature = 'newsletter_draft' AND status = 'error'`)).rows[0].count);
@@ -469,6 +562,39 @@ describeDb('newsletter', () => {
     expect((await post(`/admin/newsletters/${draft.id}/delete`)).status).toBe(303);
     expect((await query(`SELECT 1 FROM newsletter WHERE newsletter_id = $1`, [draft.id])).rowCount).toBe(0);
     expect(await audits('newsletter_delete', draft.id)).toHaveLength(1);
+  });
+
+  it('Redraft: drafts only, editor and admin only, CSRF and same-origin enforced, audited, same period, replaces the text', async () => {
+    const { id } = await newsletter.createDraft({ start: START, end: END, userId: ids.editor,
+      makeAi: () => ({ complete: async () => { throw new AiUnavailableError('down'); } }) });
+    const url = `/admin/newsletters/${id}`;
+    expect((await get(url)).text).toContain(`action="${url}/redraft"`);
+    expect((await get(url, 'viewer')).text).not.toContain('/redraft');
+    await query('UPDATE newsletter SET subject = $2 WHERE newsletter_id = $1', [id, 'Staff edit']);
+
+    expect((await post(`${url}/redraft`, {}, 'viewer')).status).toBe(403);
+    expect((await post(`${url}/redraft`, {}, 'editor', { token: false })).status).toBe(403);
+    expect((await post(`${url}/redraft`, {}, 'editor', { origin: 'https://evil.example' })).status).toBe(403);
+    expect((await query('SELECT subject FROM newsletter WHERE newsletter_id = $1', [id])).rows[0].subject).toBe('Staff edit');
+    expect(await audits('newsletter_redraft', id)).toHaveLength(0);
+
+    // Through the route (the fake AI driver, which answers in JSON).
+    expect((await post(`${url}/redraft`, {}, 'admin')).status).toBe(303);
+    const row = (await query('SELECT * FROM newsletter WHERE newsletter_id = $1', [id])).rows[0];
+    expect(row).toMatchObject({ subject: 'Fake newsletter subject', ai_generated: true, period_start: expect.any(Date) });
+    expect(row.body_html).toMatch(/^<p>Fake newsletter draft: highlights from approved entries go here\.<\/p>/);
+    expect(await audits('newsletter_redraft', id)).toMatchObject([{ user_id: ids.admin, details: { period_start: START, period_end: END, ai_generated: true } }]);
+    const sources = (await query('SELECT entry_id FROM newsletter_source WHERE newsletter_id = $1', [id])).rows.map((r) => r.entry_id);
+    expect(sources.sort()).toEqual([E.schoolVisit, E.schoolServed, E.marketVisit, E.bakeryMar].sort());
+    expect((await get(url)).text).toMatch(/Drafted by AI\. Some parts are from the template because/);
+
+    // Once approved, Redraft changes nothing.
+    await post(`${url}/publish`, {}, 'admin');
+    const before = (await query('SELECT body_html FROM newsletter WHERE newsletter_id = $1', [id])).rows[0].body_html;
+    expect((await post(`${url}/redraft`, {}, 'admin')).status).toBe(303);
+    expect((await query('SELECT body_html FROM newsletter WHERE newsletter_id = $1', [id])).rows[0].body_html).toBe(before);
+    expect(await audits('newsletter_redraft', id)).toHaveLength(1);
+    expect((await get(url)).text).not.toContain('/redraft');
   });
 
   it('withdrawing a consent removes that story and photo from a published issue; other content stays', async () => {
