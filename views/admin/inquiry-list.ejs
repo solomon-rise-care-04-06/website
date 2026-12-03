@@ -94,7 +94,7 @@
 
   <% if (list.rows.length) { %>
   <div class="srca-table-wrap">
-    <table class="srca-table crm-table" aria-describedby="results-title">
+    <table class="srca-table crm-table admin-cards" aria-describedby="results-title">
       <caption class="srca-visually-hidden">Inquiries, newest first<%= list.pages > 1 ? `, page ${list.page} of ${list.pages}` : '' %></caption>
       <thead>
         <tr>
@@ -119,6 +119,7 @@
             <%= waiting(r) %>
             <% if (r.needs_reply) { %><br><span class="review-chip review-chip--red">Needs a reply</span><% } %>
           </td>
+          <td class="admin-cards-action"><a class="srca-link" href="/admin/inquiries/<%= r.inquiry_id %>">Open inquiry<span class="srca-visually-hidden">: <%= contactName(r) %></span></a></td>
         </tr>
         <% } %>
       </tbody>

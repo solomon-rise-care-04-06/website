@@ -5,8 +5,9 @@
     then open <main id="main" class="admin-main"> and end with shell-foot.
     admin-field.css only adds what her CSS has no class for (status chips,
     the fact list, photo grid, confirm actions), from tokens.
-    One difference from her markup: the brand link has no aria-label, so its
-    accessible name is its visible text (axe, WCAG 2.5.3 Label in Name). %>
+    Differences from her markup: the brand link has no aria-label, so its
+    accessible name is its visible text (axe, WCAG 2.5.3 Label in Name); and
+    below 640px the nav is a "Menu" button (the <details> below). %>
 <%- include('../../partials/head', {
   title: `${title} · SRCA staff`,
   stylesheets: ['/css/tokens.css', '/css/components.css', '/css/fonts.css', '/css/admin.css', '/css/admin-field.css'],
@@ -18,7 +19,15 @@
       <span class="admin-brand-copy"><span class="admin-brand-name">Solomon Rise &amp; Care</span><span class="admin-brand-context">Staff workspace</span></span>
     </a>
 
-    <%- include('../navigation', { navClass: 'admin-nav srca-nav', activePage: locals.navCurrent || 'review', showFieldLinks: true, canManageStaff: locals.canManageStaff, canReadAudit: locals.canReadAudit }) %>
+    <% const navArgs = { activePage: locals.navCurrent || 'review', showFieldLinks: true, canManageStaff: locals.canManageStaff, canReadAudit: locals.canReadAudit }; %>
+    <%- include('../navigation', { ...navArgs, navClass: 'admin-nav srca-nav admin-nav--wide' }) %>
+    <%# Below 640px (admin.css): the links above are hidden and this Menu
+        button opens the same list. A <details>, so it works by keyboard and
+        with no JavaScript. Only one of the two navs is ever displayed. %>
+    <details class="admin-menu">
+      <summary class="admin-menu-button">Menu</summary>
+      <%- include('../navigation', { ...navArgs, navClass: 'admin-menu-nav srca-nav' }) %>
+    </details>
 
     <% if (locals.account) { %>
     <div class="admin-account">

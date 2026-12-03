@@ -5,7 +5,7 @@
 -- view. Fresh databases get these from db/schema.sql, so `npm run db:init`
 -- does NOT run this file.
 --
--- Run it ONCE on RDS, as the database owner (srca_owner), from the jump box,
+-- Run it ONCE on RDS, as the database owner (postgres), from srca-rds-shell,
 -- BEFORE deploying the code that uses it (docs/runbook.md, "Apply migration
 -- 001"). It is one transaction: if anything fails, nothing changes. Running
 -- it a second time fails at the first ADD COLUMN ("already exists") and

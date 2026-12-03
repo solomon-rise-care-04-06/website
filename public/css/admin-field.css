@@ -5,6 +5,14 @@
    cards (.admin-card) are hers. This file only adds what she has no class
    for, and uses only Ash's tokens: no colour, spacing or radius is hard-coded. */
 
+/* Tables scroll inside their card, never the page. The hidden text in
+   cells (.srca-visually-hidden, position: absolute) needs the scrolling box
+   as its containing block, or it escapes it and widens the whole page. */
+.admin-main .srca-table-wrap { position: relative; }
+/* Long emails, URLs and slugs wrap instead of pushing the page wide. */
+.review-facts dd, .newsletter-preview { overflow-wrap: anywhere; }
+.admin-cards :is(th, td) { overflow-wrap: break-word; }
+
 /* Red/yellow flags. Red uses the error pair, yellow the "in progress" pair;
    both meet 4.5:1. The words carry the meaning, not just the colour. */
 .review-chips { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
@@ -14,10 +22,11 @@
 
 /* Pending / Approved / Rejected links, and Previous / Next. */
 .review-tabs { margin-block: 0 var(--space-5); }
+.review-tabs a { display: inline-flex; align-items: center; min-block-size: var(--space-7); }
 .review-pager { display: flex; flex-wrap: wrap; gap: var(--space-5); margin-block: var(--space-5); }
 
 /* Entry facts: label / value pairs. */
-.review-facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-5); margin: 0; }
+.review-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-5); margin: 0; }
 .review-facts dt { font-weight: var(--font-weight-heading); }
 .review-facts dd { margin: 0; }
 
@@ -31,6 +40,8 @@
 .review-actions { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); align-items: start; }
 .review-actions h3 { margin-block-start: 0; }
 .review-inline-check { display: flex; align-items: center; gap: var(--space-3); margin-block-end: var(--space-4); }
+/* The label is the 48px tap target for its checkbox. */
+.review-inline-check > label { display: flex; align-items: center; min-block-size: var(--space-7); margin: 0; }
 .review-edit-grid { display: grid; gap: 0 var(--space-5); grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
 .review-internal { color: var(--error); font-size: var(--text-small); }
 
@@ -60,6 +71,7 @@
 .conflict-value--quiet { color: var(--disabled-text); font-style: italic; }
 .conflict-gap { display: block; font-size: var(--text-small); font-weight: var(--font-weight-body); }
 .conflict-full summary, .conflict-matching > summary { cursor: pointer; color: var(--hunter); text-decoration: underline; }
+.conflict-matching > summary { padding-block: var(--space-3); }
 .conflict-full p { margin-block: var(--space-2) 0; }
 .conflict-choice { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); margin: 0; padding: 0; border: 0; }
 .conflict-choice .review-inline-check { margin-block-end: 0; }
@@ -99,9 +111,15 @@
 .crm-change .srca-button { margin-block-start: var(--space-3); }
 .crm-reply-form { margin-block-start: var(--space-4); }
 .crm-reply-form textarea { min-block-size: 14rem; }
+.crm-record :is(.crm-card-title, .srca-help, .crm-event p, .crm-change summary) { overflow-wrap: anywhere; }
+.crm-record :is(input, select, textarea) { max-inline-size: 100%; }
 @media (max-width: 60rem) {
-  .crm-record { grid-template-columns: 1fr; }
+  .crm-record { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* The card's own action link: only on a phone (on a desktop the row's
+   first cell is the link). */
+.admin-cards .admin-cards-action { display: none; }
 
 @media (max-width: 40rem) {
   .review-facts { grid-template-columns: 1fr; gap: var(--space-1); }
@@ -116,14 +134,26 @@
   .conflict-table td { border-bottom: 0; }
   .conflict-table tr { border-bottom: 1px solid var(--border-subtle); }
   .conflict-table td[data-label]::before { content: attr(data-label); display: block; font-size: var(--text-small); color: var(--disabled-text); }
-  /* Inquiry list on a phone: one card per inquiry, each value labelled. */
-  .crm-table { min-width: 0; }
-  .crm-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .crm-table :is(tr, th, td) { display: block; }
-  .crm-table tbody th, .crm-table td { border-bottom: 0; padding-block: var(--space-1); }
-  .crm-table tr { padding-block: var(--space-2); border-bottom: 1px solid var(--border-subtle); }
-  .crm-table td:empty { display: none; }
-  .crm-table td[data-label]::before { content: attr(data-label) ": "; font-size: var(--text-small); color: var(--disabled-text); }
+  /* List tables (.admin-cards) on a phone: one card per row. The row's
+     place or name is the card title, then "Label: value" lines, then the
+     action link. The header row stays in the markup for screen readers. */
+  .srca-table-wrap:has(> .admin-cards) { border: 0; border-radius: 0; }
+  .admin-cards { min-width: 0; background: transparent; }
+  .admin-cards caption { padding-inline: 0; }
+  .admin-cards thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .admin-cards tbody { display: grid; gap: var(--space-3); }
+  .admin-cards tbody tr { display: flex; flex-direction: column; padding: var(--space-3) var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-card); }
+  .admin-cards tbody :is(th, td), .admin-cards tbody tr:last-child :is(th, td) { display: block; padding: var(--space-1) 0; border: 0; text-align: left; }
+  .admin-cards tbody th { order: -1; font-size: var(--text-h3); font-weight: var(--font-weight-heading); }
+  .admin-cards tbody th a { display: inline-flex; align-items: center; min-block-size: var(--space-7); }
+  .admin-cards td:empty { display: none; }
+  .admin-cards .srca-numeric { text-align: left; }
+  .admin-cards :is(th, td) { overflow-wrap: anywhere; }
+  .admin-cards td[data-label]::before { content: attr(data-label) ": "; font-size: var(--text-small); color: var(--disabled-text); }
+  .admin-cards .review-chips, .admin-cards td > form { display: inline-flex; }
+  .admin-cards .review-people { padding-inline-start: var(--space-5); }
+  .admin-cards .admin-cards-action { display: block; order: 1; padding-block-start: var(--space-2); }
+  .admin-cards .admin-cards-action a { display: flex; align-items: center; min-block-size: var(--space-7); }
 }
 
 /* Newsletter preview (/admin/newsletters/:id): the issue's own headings sit

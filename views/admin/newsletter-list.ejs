@@ -42,16 +42,17 @@
     <p>No issues yet.</p>
     <% } else { %>
     <div class="srca-table-wrap">
-      <table class="srca-table">
+      <table class="srca-table admin-cards">
         <caption>Newsletter issues, newest period first</caption>
         <thead><tr><th scope="col">Period</th><th scope="col">Subject</th><th scope="col">Status</th><th scope="col">Written by</th></tr></thead>
         <tbody>
           <% for (const n of issues) { %>
           <tr>
             <th scope="row"><a class="srca-link" href="/admin/newsletters/<%= n.newsletter_id %>"><%= n.periodLabel %></a></th>
-            <td><%= n.subject || '(no subject yet)' %></td>
-            <td><% if (n.state.chip) { %><span class="review-chip <%= n.state.chip %>"><%= n.state.text %></span><% } else { %><%= n.state.text %><% } %></td>
-            <td><%= n.ai_generated ? 'AI draft' : 'Template' %></td>
+            <td data-label="Subject"><%= n.subject || '(no subject yet)' %></td>
+            <td data-label="Status"><% if (n.state.chip) { %><span class="review-chip <%= n.state.chip %>"><%= n.state.text %></span><% } else { %><%= n.state.text %><% } %></td>
+            <td data-label="Written by"><%= n.ai_generated ? 'AI draft' : 'Template' %></td>
+            <td class="admin-cards-action"><a class="srca-link" href="/admin/newsletters/<%= n.newsletter_id %>">Open issue<span class="srca-visually-hidden">: <%= n.periodLabel %></span></a></td>
           </tr>
           <% } %>
         </tbody>

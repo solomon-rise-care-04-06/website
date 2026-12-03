@@ -14,7 +14,7 @@
   <p>No phones are signed in.</p>
   <% } else { %>
   <div class="srca-table-wrap">
-    <table class="srca-table">
+    <table class="srca-table admin-cards">
       <caption>Signed-in phones (<%= devices.length %>), by agent</caption>
       <thead>
         <tr><th scope="col">Agent</th><th scope="col">Phone</th><th scope="col">Signed in</th><th scope="col">Last seen</th><th scope="col"><span class="srca-visually-hidden">Action</span></th></tr>
@@ -23,9 +23,9 @@
         <% for (const d of devices) { %>
         <tr>
           <th scope="row"><%= d.full_name %><br><span class="srca-small"><%= d.email %></span></th>
-          <td><%= d.device_label || 'Unnamed phone' %></td>
-          <td><%= fmtTime(d.created_at) %></td>
-          <td><%= d.last_seen_at ? fmtTime(d.last_seen_at) : 'Not since signing in' %></td>
+          <td data-label="Phone"><%= d.device_label || 'Unnamed phone' %></td>
+          <td data-label="Signed in"><%= fmtTime(d.created_at) %></td>
+          <td data-label="Last seen"><%= d.last_seen_at ? fmtTime(d.last_seen_at) : 'Not since signing in' %></td>
           <td>
             <form method="post" action="/admin/field-devices/<%= d.session_id %>/sign-out">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
