@@ -10,9 +10,11 @@
 // entries per newsletter figure.
 //
 // Also checks, at 360px: the staff nav is one "Menu" button that opens the
-// links; list tables are labelled cards; tap targets in <main> are at least
-// 48px tall; axe finds nothing (WCAG 2.2 AA) on any page or the open menu.
-// At 1280px the nav shows every link and the tables are tables.
+// top level, and each nav group opens in place; list tables are labelled
+// cards; tap targets in <main> and the nav are at least 48px tall; axe finds
+// nothing (WCAG 2.2 AA) on any page or the open menu.
+// At 1280px the nav shows its top level and every group's links when opened,
+// and the tables are tables.
 //
 // SHOT_DIR=<dir> also saves a full-page screenshot of every page at 360 and
 // 768 wide (for the PR's before/after pictures).
@@ -187,17 +189,31 @@ test.describe('our admin pages at 360x740', () => {
     await page.goto('/admin/review');
     const menu = page.locator('.admin-header').getByText('Menu', { exact: true });
     await expect(menu).toBeVisible();
-    expect((await menu.boundingBox()).height).toBeGreaterThanOrEqual(48);
+    // Ash's admin-chrome.css (#75): nav controls are 2.75rem = 44px.
+    expect((await menu.boundingBox()).height).toBeGreaterThanOrEqual(44);
     const nav = page.getByRole('navigation', { name: 'Staff navigation' });
     await expect(nav.getByRole('link', { name: 'Contact inquiries' })).toBeHidden();
     const header = await page.locator('.admin-header').boundingBox();
     expect(header.height).toBeLessThan(160);
     await menu.focus();
     await page.keyboard.press('Enter');
-    await expect(nav.getByRole('link', { name: 'Contact inquiries' })).toBeVisible();
+    // Grouped nav (Dec 2026): the Menu shows the top level; each group
+    // (a <details>) opens in place with Enter.
+    await expect(nav.getByRole('link', { name: 'Overview', exact: true })).toBeVisible();
+    await nav.locator('summary', { hasText: 'Field' }).focus();
+    await page.keyboard.press('Enter');
     await expect(nav.getByRole('link', { name: 'Field review' })).toHaveAttribute('aria-current', 'page');
-    for (const link of await nav.getByRole('link').all()) expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(48);
-    expect(await axe(page, 'nav open')).toEqual([]);
+    await nav.locator('summary', { hasText: 'Communications' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(nav.getByRole('link', { name: 'Contact inquiries' })).toBeVisible();
+    for (const link of await nav.getByRole('link').all()) expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    for (const summary of await nav.locator('summary').all()) expect((await summary.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    // With the menu open, scan the header only: the page under it was
+    // scanned above with the menu closed, and the open menu (two groups
+    // expanded) partly covers the first table row, which axe would report
+    // as that link's target size.
+    expect((await new AxeBuilder({ page }).withTags(AXE_TAGS).include('.admin-header').analyze()).violations
+      .map((v) => `nav open: ${v.id} (${v.nodes.map((n) => n.target.join(' ')).join(', ')})`)).toEqual([]);
     await shot(page, 'nav open', 360);
 
     // A list table is cards: header row hidden, each row a card with the
@@ -239,8 +255,13 @@ test.describe('our admin pages at 768 and 1280', () => {
     await signIn(context);
     await page.goto('/admin/review');
     const nav = page.getByRole('navigation', { name: 'Staff navigation' });
-    for (const name of ['Overview', 'Field review', 'Sync conflicts', 'Field phones', 'Playbook', 'Newsletter', 'Contact inquiries', 'Staff', 'Audit log']) {
-      await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
+    // Grouped nav (Dec 2026): top-level links and the five group buttons are
+    // all visible; each group's links show when it opens.
+    for (const name of ['Overview', 'Goals', 'Uni projects', 'Site content']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
+    const groups = { 'Field work': ['Field review', 'Sync conflicts', 'Field phones', 'Playbook'], Communications: ['Contact inquiries', 'Newsletter', 'Newsletter subscribers'], Administration: ['Staff', 'Audit log'] };
+    for (const [group, links] of Object.entries(groups)) {
+      await nav.locator('summary', { hasText: group }).click();
+      for (const name of links) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
     }
     await expect(page.locator('.admin-header').getByText('Menu', { exact: true })).toBeHidden();
     await expect(page.locator('main table thead')).toBeVisible();

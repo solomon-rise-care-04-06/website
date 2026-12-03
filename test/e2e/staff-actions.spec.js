@@ -117,6 +117,8 @@ test('an editor withdraws consent, removes a photo, signs out a phone and approv
   expect(SIZES.map((s) => fs.existsSync(photoFile(plain, s)))).toEqual([false, false, false]);
 
   // ---------- Sign out a lost phone, from the link in the staff navigation ----------
+  // Grouped nav (Dec 2026): Field phones and Playbook are under Field.
+  await page.getByRole('navigation', { name: 'Staff navigation' }).locator('summary', { hasText: 'Field' }).click();
   await page.getByRole('navigation', { name: 'Staff navigation' }).getByRole('link', { name: 'Field phones' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Field phones' })).toBeVisible();
   const row = page.getByRole('row').filter({ hasText: AGENT });
@@ -129,6 +131,7 @@ test('an editor withdraws consent, removes a photo, signs out a phone and approv
   expect((await next.json()).code).toBe('revoked');
 
   // ---------- Approve a Pijin card ----------
+  await page.getByRole('navigation', { name: 'Staff navigation' }).locator('summary', { hasText: 'Field' }).click();
   await page.getByRole('navigation', { name: 'Staff navigation' }).getByRole('link', { name: 'Playbook', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Playbook: Pijin text' })).toBeVisible();
   const code = (await db.query(`SELECT card_code FROM playbook_card WHERE card_id = $1`, [cardId])).rows[0].card_code;

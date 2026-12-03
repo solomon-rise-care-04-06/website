@@ -50,6 +50,7 @@ test('an editor drafts, publishes and restores a business profile, and the publi
 
   // From the staff navigation to the business.
   await page.goto('/admin/review');
+  // Site content is a top-level link in the staff nav (#75).
   await page.getByRole('navigation', { name: 'Staff navigation' }).getByRole('link', { name: 'Site content' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Site content' })).toBeVisible();
   await page.getByRole('link', { name: NAME }).click();

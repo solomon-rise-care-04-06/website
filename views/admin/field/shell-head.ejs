@@ -8,8 +8,12 @@
     Staff navigation uses the shared header partial. %>
 <%- include('../../partials/head', {
   title: `${title} · SRCA staff`,
+  // #68's admin frame (admin-chrome.css via adminChrome, which also styles
+  // the staff nav since #75), plus #67's extraStylesheets: a page's own
+  // sheet, e.g. /css/admin-goals.css on
+  // /admin/okrs, so this list doesn't grow for one page.
   adminChrome: true,
-  stylesheets: ['/css/tokens.css', '/css/components.css', '/css/fonts.css', '/css/admin.css', '/css/admin-field.css'],
+  stylesheets: ['/css/tokens.css', '/css/components.css', '/css/fonts.css', '/css/admin.css', '/css/admin-field.css', ...(locals.extraStylesheets || [])],
 }) %>
 <div class="admin-shell srca-typography">
   <%- include('../staff-header', {

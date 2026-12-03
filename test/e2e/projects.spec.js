@@ -56,6 +56,7 @@ test('an editor scores, approves and pays a university application through the r
   // ---------- from the nav to the project, then the application ----------
   await page.goto('/admin');
   // The menu says "Uni projects" so the staff nav still fits one row at 1280px.
+  // Uni projects is a top-level link in the staff nav (#75).
   await page.getByRole('link', { name: 'Uni projects' }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'University projects' })).toBeVisible();
   await page.getByRole('link', { name: `Fridge monitor ${STAMP}` }).click();

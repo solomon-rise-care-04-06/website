@@ -23,10 +23,15 @@ const {
   verifyTotp,
 } = require('../lib/auth');
 
+const { loadOverview } = require('../lib/overview');
+const { describeKr } = require('../lib/okr');
+
 const router = express.Router();
 const STAFF_ROLES = Object.keys(ROLE_LABELS);
 const AUTH_STYLESHEETS = ['/css/tokens.css', '/css/components.css', '/css/fonts.css', '/css/admin-auth.css'];
-const ADMIN_STYLESHEETS = ['/css/tokens.css', '/css/components.css', '/css/fonts.css', '/css/admin.css'];
+// admin-goals.css (Overview strip and action list) is Michael's, Dec 2026,
+// kept out of admin.css. The nav is styled by admin-chrome.css (#75).
+const ADMIN_STYLESHEETS = ['/css/tokens.css', '/css/components.css', '/css/fonts.css', '/css/admin.css', '/css/admin-goals.css'];
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
@@ -399,26 +404,10 @@ router.use(requireLogin());
 
 router.get('/', requirePermission('dashboard:view'), async (req, res) => {
   const user = req.session.user;
-  let metrics = null;
-  if (!user.localPreview) {
-    try {
-      const result = await query(
-        `SELECT
-           (SELECT count(*)::int FROM field_entry WHERE review_status = 'pending') AS pending_entries,
-           (SELECT count(*)::int FROM sync_conflict WHERE resolved_at IS NULL) AS open_conflicts,
-           (SELECT count(DISTINCT member.user_id)::int
-            FROM app_user member
-            JOIN field_session session ON session.user_id = member.user_id
-            JOIN sync_log sync ON sync.session_id = session.session_id
-            WHERE member.role = 'field' AND member.is_active
-              AND sync.finished_at >= now() - interval '168 hours'
-              AND sync.finished_at <= now()) AS recently_synced_staff`
-      );
-      metrics = result.rows[0];
-    } catch (error) {
-      console.error('Could not load admin dashboard metrics:', error.code || error.name);
-    }
-  }
+  // Overview = Goals strip + "Needs action today" (Michael, Dec 2026). The
+  // queries live in lib/okr.js and lib/dashboard.js; neither can turn this
+  // page into an error page (the strip hides, a failed count shows a line).
+  const overview = user.localPreview ? { goals: null, actions: null } : await loadOverview(user.role);
 
   res.set('Cache-Control', 'no-store').render('admin/dashboard', {
     title: 'Staff dashboard',
@@ -426,7 +415,8 @@ router.get('/', requirePermission('dashboard:view'), async (req, res) => {
     roleLabel: user.localPreview ? 'Local preview' : (ROLE_LABELS[user.role] || 'Staff'),
     canManageStaff: !user.localPreview && hasPermission(user.role, 'staff:manage'),
     canReadAudit: !user.localPreview && hasPermission(user.role, 'audit:read'),
-    metrics,
+    ...overview,
+    describeKr,
     csrfToken: csrfToken(req),
     stylesheets: ADMIN_STYLESHEETS,
   });

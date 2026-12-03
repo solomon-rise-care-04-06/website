@@ -1,46 +1,30 @@
-<%
-  const items = [
-    { label: 'Overview', page: 'overview', href: '/admin' },
-    showFieldLinks && {
-      label: 'Field work',
-      links: [
-        { label: 'Field review', page: 'review', href: '/admin/review' },
-        { label: 'Sync conflicts', page: 'conflicts', href: '/admin/conflicts' },
-        locals.navFieldDevices && { label: 'Field phones', page: 'field-devices', href: '/admin/field-devices' },
-        locals.navPlaybook && { label: 'Playbook', page: 'playbook', href: '/admin/playbook' },
-      ].filter(Boolean),
-    },
-    showFieldLinks && {
-      label: 'Communications',
-      links: [
-        { label: 'Contact inquiries', page: 'inquiries', href: '/admin/inquiries' },
-        locals.navNewsletter && { label: 'Newsletter', page: 'newsletters', href: '/admin/newsletters' },
-      ].filter(Boolean),
-    },
-    showFieldLinks && locals.navProjects && { label: 'Uni projects', page: 'projects', href: '/admin/projects' },
-    showFieldLinks && locals.navContent && { label: 'Site content', page: 'content', href: '/admin/content' },
-    (canManageStaff || canReadAudit) && {
-      label: 'Administration',
-      links: [
-        canManageStaff && { label: 'Staff', page: 'staff', href: '/admin/staff' },
-        canReadAudit && { label: 'Audit log', page: 'audit', href: '/admin/audit' },
-      ].filter(Boolean),
-    },
-  ].filter(Boolean);
+<%#
+  Staff navigation: ONE nav (#75 merged with #67). Ash's markup, classes and
+  <details name> groups, styled by admin-chrome.css; drawn by staff-header.ejs
+  twice (desktop row, phone Menu), with navName keeping one group open per nav.
+  WHAT it lists comes from lib/admin-nav.js buildNav(): each link only for
+  roles with the permission its route checks, empty groups dropped, plus the
+  Goals link and Communications -> Newsletter subscribers. The older locals
+  (navFieldDevices, navPlaybook, canManageStaff, ...) can still hide a link.
 %>
+<% const items = adminNav.buildNav({ role: locals.navRole, activePage, flags: locals, showFieldLinks: locals.showFieldLinks }); %>
 <nav class="admin-staff-nav <%= navClass %>" aria-label="Staff navigation">
   <% for (const item of items) { %>
-    <% if (item.links) { %>
+    <% if (item.type === 'group') { %>
       <details class="admin-nav-group" name="<%= navName %>">
-        <summary class="admin-nav-control<%= item.links.some(link => link.page === activePage) ? ' admin-nav-current' : '' %>"><%= item.label %></summary>
+        <summary class="admin-nav-control<%= item.current ? ' admin-nav-current' : '' %>"><%= item.label %></summary>
         <ul class="admin-nav-dropdown">
           <% for (const link of item.links) { %>
-            <li><a class="admin-nav-control" href="<%= link.href %>"<% if (link.page === activePage) { %> aria-current="page"<% } %>><%= link.label %></a></li>
+            <li><a class="admin-nav-control" href="<%= link.href %>"<% if (link.current) { %> aria-current="page"<% } %>><%= link.label %></a></li>
           <% } %>
         </ul>
       </details>
     <% } else { %>
-      <a class="admin-nav-control" href="<%= item.href %>"<% if (item.page === activePage) { %> aria-current="page"<% } %>><%= item.label %></a>
+      <a class="admin-nav-control" href="<%= item.href %>"<% if (item.current) { %> aria-current="page"<% } %>><%= item.label %></a>
     <% } %>
   <% } %>
 </nav>
+<%# Escape closes an open group and a click outside closes it
+    (public/js/admin-nav.js); <details name> already keeps one open. Loaded
+    once, with the desktop copy. %>
+<% if (navName === 'admin-desktop-navigation') { %><script src="/js/admin-nav.js" defer></script><% } %>
