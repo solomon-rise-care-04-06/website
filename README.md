@@ -101,7 +101,7 @@ Docs:
    - `SESSION_SECRET=` any long random string
    - `FIELD_STUB_PASSWORD=` a made-up password (see below)
 3. `npm install`, then `npm run db:init` against the **local** database only, then `npm run dev` and open http://localhost:8080/field/.
-4. Sign in on the phone screen with any field user's email, the stub password, and code `000000`.
+4. Sign in on the phone screen with any field user's email and the stub password. Leave the code empty for a field agent without an authenticator; staff accounts (admin, editor) use code `000000`.
 5. Tests: `npx vitest run` (unit and API, about 10 s) and `npx playwright test` (browser, about 20 s). Both use the test database, which they rebuild, and start and stop their own server.
 
 ### Settings for the field app
@@ -114,7 +114,11 @@ Docs:
 | `STORAGE_DRIVER` | `local` (photos on disk under `UPLOAD_DIR`, for development and tests) or `s3` |
 | `S3_BUCKET`, `AWS_REGION` | The private photo bucket and its Region, with `STORAGE_DRIVER=s3`. The phone uploads straight to S3 with a short-lived presigned POST. |
 | `MFA_ENCRYPTION_KEY` | 64 hex characters. Encrypts staff authenticator secrets (Heidi's login). On AWS it lives in Secrets Manager as `srca/mfa-encryption-key`. Changing or losing it means resetting every staff authenticator. |
-| `FIELD_STUB_PASSWORD` | **Development and tests only.** Lets any field user sign in with this password and code `000000`. The app ignores it unless `NODE_ENV` is `development` or `test`, so it can't work in production. |
+| `FIELD_STUB_PASSWORD` | **Development and tests only.** Lets any field user sign in with this password (and code `000000` where a code is required). The app ignores it unless `NODE_ENV` is `development` or `test`, so it can't work in production. |
+
+### Requirement changes
+
+- **Dec 2026: MFA is recommended, not required, for field agents.** Admins, editors and viewers still always need an authenticator code. A field agent may choose **Skip for now** at first sign-in and then signs in to `/field` with their password alone; once they set one up, the code is always required. Approved by Heidi. Why, and the compensating controls (PIN, 30-day device session, device sign-out, rate limit and a 10-failures-in-15-minutes lockout, audit log): the threat model row "Field agents: authenticator optional" in [docs/field-app-handoff.md](docs/field-app-handoff.md).
 
 ### Never run `npm run db:init` against RDS
 

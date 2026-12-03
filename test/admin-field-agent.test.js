@@ -108,6 +108,6 @@ describeDb('Field agent provisioning', () => {
     expect(rows[0]).toEqual({ mfa_enabled: false, mfa_secret_enc: null, mfa_last_used_step: null });
     const audit = await query("SELECT action FROM audit_log WHERE table_name = 'app_user' AND record_id = $1 ORDER BY audit_id", [String(agentId)]);
     expect(audit.rows.map(row => row.action)).toEqual(['account_create', 'mfa_enroll', 'mfa_verify', 'mfa_reset']);
-    expect((await passwordStep('/admin/enroll-mfa')).text).toContain('Set up your authenticator');
+    expect((await passwordStep('/admin/enroll-mfa')).text).toContain('Set up an authenticator (recommended)');
   });
 });

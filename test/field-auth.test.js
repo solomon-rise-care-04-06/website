@@ -38,12 +38,14 @@ describeDb('field sign-in and tokens', () => {
     expect(rows[0].ttl.days).toBe(30);
   });
 
-  it('refuses a wrong code with the same message as an unknown email', async () => {
-    const wrongCode = await login('agent@example.org', { code: '123456' });
+  it('refuses a wrong password with the same message as an unknown email', async () => {
+    // agent@example.org has no authenticator, so the code isn't checked for
+    // it (MFA is optional for field agents; test/field-mfa-optional.test.js).
+    const wrongPassword = await login('agent@example.org', { password: 'not the password' });
     const unknown = await login('nobody@example.org');
-    expect(wrongCode.status).toBe(401);
+    expect(wrongPassword.status).toBe(401);
     expect(unknown.status).toBe(401);
-    expect(wrongCode.body.error).toBe(unknown.body.error);
+    expect(wrongPassword.body.error).toBe(unknown.body.error);
   });
 
   it('rejects a malformed body before touching the database', async () => {

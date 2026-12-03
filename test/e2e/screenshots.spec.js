@@ -39,7 +39,6 @@ test('field screens at 360x740, and first-load size', async ({ page, context }) 
   await context.setGeolocation({ latitude: -9.4319, longitude: 159.9556, accuracy: 12 });
   await page.getByLabel('Email').fill('agent@example.org');
   await page.getByLabel('Password').fill('test-only-password');
-  await page.getByLabel('6-digit code').fill('000000');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByLabel('Choose a 4-number PIN').fill('2580');
   await page.getByLabel('Type the PIN again').fill('2580');

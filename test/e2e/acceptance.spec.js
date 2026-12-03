@@ -41,7 +41,6 @@ test('10 entries with photos made offline arrive exactly once', async ({ page, c
   await page.goto('/field/');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill('test-only-password');
-  await page.getByLabel('6-digit code').fill('000000');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByLabel('Choose a 4-number PIN').fill('1357');
   await page.getByLabel('Type the PIN again').fill('1357');

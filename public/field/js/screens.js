@@ -14,7 +14,9 @@ export function signInScreen({ onSignedIn, message = null }) {
   const email = h('input', { type: 'email', autocomplete: 'username', inputmode: 'email', required: true });
   const password = h('input', { type: 'password', autocomplete: 'current-password', required: true });
   // one-time-code lets Android offer the code from an authenticator app.
-  const code = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, pattern: '\\d{6}', required: true });
+  // Optional: only agents who set up an authenticator need it (admin,
+  // editor and viewer accounts always do; the server decides).
+  const code = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, pattern: '\\d{6}' });
   const status = h('p', { class: 'srca-error', id: 'signin-error', role: 'alert' });
   const submit = h('button', { type: 'submit', class: 'srca-button big' }, 'Sign in');
 
@@ -26,7 +28,7 @@ export function signInScreen({ onSignedIn, message = null }) {
       const errors = {};
       if (!email.value.trim()) errors['s-email'] = 'Enter your email.';
       if (!password.value) errors['s-password'] = 'Enter your password.';
-      if (!/^\d{6}$/.test(code.value.trim())) errors['s-code'] = 'Enter the 6-digit code from your authenticator app.';
+      if (code.value.trim() && !/^\d{6}$/.test(code.value.trim())) errors['s-code'] = 'The code is 6 digits. Leave it empty if you haven’t set up an authenticator.';
       if (!showErrors(form, errors)) return;
       if (!navigator.onLine) {
         status.textContent = 'Signing in needs signal the first time. After that, the app works offline.';
@@ -59,7 +61,7 @@ export function signInScreen({ onSignedIn, message = null }) {
   },
   field({ id: 's-email', label: 'Email', input: email }),
   field({ id: 's-password', label: 'Password', input: password }),
-  field({ id: 's-code', label: '6-digit code', hint: 'From your authenticator app', input: code }),
+  field({ id: 's-code', label: 'Authenticator code (only if you set one up)', hint: '6 digits from your authenticator app. Leave empty if you don’t use one.', input: code }),
   status,
   submit);
 
@@ -333,8 +335,23 @@ export async function meScreen({ user, onSwitch, onSignOut }) {
   }, h('option', { value: 'en' }, 'English'), h('option', { value: 'pis' }, 'Pijin'));
   lang.value = settings.playbook_lang;
 
+  // Recommend an authenticator once, here only, until the agent dismisses it.
+  // mfa_enabled comes from sign-in; older saved users without it get no note.
+  const noteKey = `mfa_note_dismissed:${user.user_id}`;
+  let mfaNote = null;
+  if (user.role === 'field' && user.mfa_enabled === false && !(await store.getMeta(noteKey, false))) {
+    mfaNote = h('section', { class: 'banner', 'aria-labelledby': 'mfa-note-title' },
+      h('h2', { id: 'mfa-note-title' }, 'Recommended: add an authenticator to protect your account'),
+      h('p', {}, 'With an authenticator app, someone who learns your password still can’t sign in as you. To set one up, open solomonrisecare.com/admin/login on any device with signal, sign in with your email and password, and follow “Set up an authenticator”. After that, enter its 6-digit code when you sign in here.'),
+      h('button', {
+        type: 'button', class: 'srca-button srca-button--secondary',
+        onclick: async () => { await store.setMeta(noteKey, true); mfaNote.remove(); announce('Reminder hidden.'); },
+      }, 'Dismiss'));
+  }
+
   render(
     h('h1', {}, 'Me'),
+    mfaNote,
     h('p', { class: 'large-sage' }, user.full_name),
     h('dl', { class: 'kv' },
       h('dt', {}, 'Role'), h('dd', {}, user.role),

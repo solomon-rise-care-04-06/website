@@ -1,5 +1,7 @@
 // Staff authentication uses passwords plus authenticator-app TOTP. Admin-only
 // account management is separate from editor workflow permissions.
+// MFA policy (lib/auth.js): required for admin, editor and viewer; recommended
+// for field agents, who may choose "Skip for now" at first sign-in.
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const { pool, query } = require('../db/pool');
@@ -8,6 +10,10 @@ const { ROLE_LABELS, hasPermission, requirePermission } = require('../middleware
 const { csrfToken, requireCsrf } = require('../middleware/csrf');
 const PostgresRateLimitStore = require('../middleware/postgresRateLimitStore');
 const {
+  MFA_OPTIONAL_ROLES,
+  beginSignInAttempt,
+  passSignInAttempt,
+  failSignInAttempt,
   decryptTotpSecret,
   encryptTotpSecret,
   generateTotpSecret,
@@ -87,12 +93,13 @@ async function loadPendingUser(req) {
   return user && user.is_active && STAFF_ROLES.includes(user.role) ? user : null;
 }
 
-async function completeLogin(req, res, user) {
+async function completeLogin(req, res, user, { withAuthenticator = true } = {}) {
   const next = safeNext(req.session.pendingNext);
   await sessionRegenerate(req);
   if (user.role === 'field') {
     return res.set('Cache-Control', 'no-store').render('admin/field-ready', {
       title: 'Field app setup complete',
+      withAuthenticator,
       stylesheets: AUTH_STYLESHEETS,
     });
   }
@@ -116,10 +123,11 @@ function renderMfa(req, res, { email, error = '', status = 200 }) {
   });
 }
 
-function renderEnrollment(req, res, { email, secret = '', error = '', status = 200 }) {
+// optional: a field agent, who sees "(recommended)" and a Skip for now button.
+function renderEnrollment(req, res, { email, secret = '', error = '', status = 200, optional = false }) {
   res.set('Cache-Control', 'no-store');
   res.status(status).render('admin/enroll-mfa', {
-    title: 'Set up MFA', email, secret, error,
+    title: optional ? 'Set up an authenticator (recommended)' : 'Set up MFA', email, secret, error, optional,
     csrfToken: csrfToken(req), stylesheets: AUTH_STYLESHEETS,
   });
 }
@@ -182,8 +190,19 @@ router.post('/login', loginLimiter, requireCsrf, async (req, res) => {
       [email]
     );
     const account = result.rows[0];
-    const passwordMatches = await verifyPassword(password, account?.password_hash);
-    if (!account || !passwordMatches || !account.is_active || !STAFF_ROLES.includes(account.role)) {
+    // Field accounts may have no authenticator, so their password is guarded
+    // by the same per-account lockout as /field sign-ins (lib/auth.js).
+    const fieldAccount = account && MFA_OPTIONAL_ROLES.includes(account.role);
+    // Counted before the check, so simultaneous guesses can't pass the limit.
+    const attempt = fieldAccount ? await beginSignInAttempt(account.user_id, req.ip) : null;
+    const locked = Boolean(attempt?.locked);
+    // Always run the hash, locked or not, so timing doesn't reveal a lockout.
+    const passwordMatches = await verifyPassword(password, account?.password_hash) && !locked;
+    if (attempt && !locked) {
+      if (passwordMatches) await passSignInAttempt(attempt);
+      else await failSignInAttempt(account.user_id, req.ip);
+    }
+    if (!account || locked || !passwordMatches || !account.is_active || !STAFF_ROLES.includes(account.role)) {
       return renderLogin(req, res, { error: 'Email or password is incorrect.', status: 401, next });
     }
     if (account.mfa_enabled && !account.mfa_secret_enc) {
@@ -269,7 +288,7 @@ router.get('/enroll-mfa', async (req, res) => {
       req.session.pendingTotpSecret = encryptedSecret;
     }
     const secret = decryptTotpSecret(encryptedSecret);
-    renderEnrollment(req, res, { email: account.email, secret });
+    renderEnrollment(req, res, { email: account.email, secret, optional: MFA_OPTIONAL_ROLES.includes(account.role) });
   } catch (error) {
     renderEnrollment(req, res, {
       email: 'your account',
@@ -291,7 +310,7 @@ router.post('/enroll-mfa', mfaLimiter, requireCsrf, async (req, res) => {
     const secret = decryptTotpSecret(encryptedSecret);
     const token = typeof req.body.code === 'string' ? req.body.code : '';
     const matchedStep = verifyTotp(secret, token);
-    if (matchedStep === null) return renderEnrollment(req, res, { email: account.email, secret, error: 'That code was not accepted. Check the current code and try again.', status: 401 });
+    if (matchedStep === null) return renderEnrollment(req, res, { email: account.email, secret, error: 'That code was not accepted. Check the current code and try again.', status: 401, optional: MFA_OPTIONAL_ROLES.includes(account.role) });
 
     const result = await query(
       `WITH enabled AS (
@@ -316,6 +335,29 @@ router.post('/enroll-mfa', mfaLimiter, requireCsrf, async (req, res) => {
         : 'MFA setup is temporarily unavailable. Please try again shortly.',
       status: 503,
     });
+  }
+});
+
+// "Skip for now": field agents only. Admin, editor and viewer get 403 and
+// stay on the setup page; MFA is required for them.
+router.post('/enroll-mfa/skip', mfaLimiter, requireCsrf, async (req, res) => {
+  try {
+    const account = await loadPendingUser(req);
+    if (!account) return renderLogin(req, res, { error: 'Your sign-in session expired. Please start again.', status: 401 });
+    if (!MFA_OPTIONAL_ROLES.includes(account.role)) return res.status(403).send('An authenticator is required for this account.');
+    if (account.mfa_enabled && account.mfa_secret_enc) return res.redirect('/admin/mfa');
+    const result = await query(
+      `INSERT INTO audit_log (user_id, action, table_name, record_id, details, ip_address)
+       SELECT user_id, 'mfa_skip', 'app_user', user_id::text, '{}'::jsonb, $2::inet
+       FROM app_user WHERE user_id = $1 AND is_active = true AND mfa_enabled = false AND role = ANY($3::text[])
+       RETURNING record_id`,
+      [account.user_id, req.ip, MFA_OPTIONAL_ROLES]
+    );
+    if (!result.rowCount) return renderLogin(req, res, { error: 'Your sign-in session expired. Please start again.', status: 401 });
+    delete req.session.pendingTotpSecret;
+    return await completeLogin(req, res, account, { withAuthenticator: false });
+  } catch {
+    renderLogin(req, res, { error: 'Staff sign-in is unavailable until the database is ready.', status: 503 });
   }
 });
 
@@ -370,11 +412,11 @@ router.get('/staff', requirePermission('staff:manage'), async (req, res) => {
       [STAFF_ROLES]
     );
     const notices = {
-      created: 'Staff account created. The teammate must set up MFA at first sign-in.',
+      created: 'Account created. Admins, editors and viewers must set up MFA at first sign-in; field agents are asked to (recommended).',
       role: 'Staff role updated.',
       disabled: 'Staff account disabled.',
       reactivated: 'Staff account reactivated.',
-      mfaReset: 'Authenticator reset. The teammate must enroll MFA again before signing in.',
+      mfaReset: 'Authenticator reset. Admins, editors and viewers must set it up again before signing in; a field agent can sign in with their password and is asked to set it up again.',
     };
     const errors = {
       duplicate: 'An account with that email already exists.',

@@ -64,7 +64,6 @@ test.describe('field screens (360x740 phone)', () => {
     await check('sign in');
     await page.getByLabel('Email').fill('agent@example.org');
     await page.getByLabel('Password').fill('test-only-password');
-    await page.getByLabel('6-digit code').fill('000000');
     await page.getByRole('button', { name: 'Sign in' }).click();
     await page.getByLabel('Choose a 4-number PIN').fill('2580');
     await page.getByLabel('Type the PIN again').fill('2580');
@@ -79,6 +78,11 @@ test.describe('field screens (360x740 phone)', () => {
     await page.locator('#tabs a[data-tab=coach]').click();
     await expect(page.getByRole('heading', { name: 'Coach', level: 1 })).toBeVisible();
     await check('Coach');
+
+    // Me, with the "add an authenticator" note (this agent has none).
+    await page.locator('#tabs a[data-tab=me]').click();
+    await expect(page.getByRole('region', { name: /Recommended: add an authenticator/ })).toBeVisible();
+    await check('Me with authenticator note');
 
     // Sync status: one entry saved offline, waiting to send.
     await context.setOffline(true);
@@ -97,6 +101,35 @@ test.describe('field screens (360x740 phone)', () => {
     await expect(page.getByRole('button', { name: 'Unlock' })).toBeVisible();
     await check('PIN unlock');
 
+    expect(ours).toEqual([]);
+  });
+});
+
+test.describe('staff sign-in for a field agent (360x740 phone)', () => {
+  test.use({ viewport: { width: 360, height: 740 } });
+
+  test('authenticator setup (recommended) and "You’re set up" after Skip for now', async ({ page }) => {
+    const { hashPassword } = require('../../lib/auth');
+    const email = `a11y-skip-${Date.now()}@example.org`;
+    const password = 'A11y field agent password 654';
+    await db.query(`INSERT INTO app_user (email, full_name, role, password_hash) VALUES ($1, 'A11y Agent', 'field', $2)`, [email, await hashPassword(password)]);
+    const ours = [];
+    const check = async (name) => ours.push(...(await scan(page, `sign-in: ${name}`)).filter((v) => v.owner === 'ours'));
+    try {
+      await page.goto('/admin/login');
+      await check('staff sign in');
+      await page.getByLabel('Staff email').fill(email);
+      await page.getByLabel('Password', { exact: true }).fill(password);
+      await page.getByRole('button', { name: 'Continue' }).click();
+      await expect(page.getByRole('heading', { name: 'Set up an authenticator (recommended)' })).toBeVisible();
+      await check('set up an authenticator (recommended)');
+      await page.getByRole('button', { name: 'Skip for now' }).click();
+      await expect(page.getByRole('heading', { name: 'You’re set up.' })).toBeVisible();
+      await check('you’re set up (skipped)');
+    } finally {
+      await db.query(`DELETE FROM audit_log WHERE record_id = (SELECT user_id::text FROM app_user WHERE email = $1) AND table_name = 'app_user'`, [email]);
+      await db.query(`DELETE FROM app_user WHERE email = $1`, [email]);
+    }
     expect(ours).toEqual([]);
   });
 });

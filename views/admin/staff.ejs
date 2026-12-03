@@ -33,7 +33,7 @@
               <tr>
                 <th scope="row"><span><%= member.full_name %></span><br><span class="admin-staff-email"><%= member.email %></span></th>
                 <td><%= roleLabels[member.role] || member.role %></td>
-                <td><%= member.mfa_enabled ? 'Enabled' : 'Setup required' %></td>
+                <td><%= member.mfa_enabled ? 'On' : member.role === 'field' ? 'Not set up (optional)' : 'Not set up' %></td>
                 <td><%= member.is_active ? 'Active' : 'Disabled' %></td>
                 <td class="admin-staff-actions">
                   <form method="post" action="/admin/staff/<%= member.user_id %>/role" class="admin-inline-form">
@@ -70,7 +70,7 @@
         <div class="admin-form-field"><label for="new-full-name">Full name</label><input class="srca-control" id="new-full-name" name="full_name" type="text" autocomplete="name" required maxlength="100"></div>
         <div class="admin-form-field"><label for="new-email">Staff email</label><input class="srca-control" id="new-email" name="email" type="email" autocomplete="off" required maxlength="255"></div>
         <div class="admin-form-field"><label for="new-role">Role</label><select class="srca-control" id="new-role" name="role" required><% Object.entries(roleLabels).forEach(([role, label]) => { %><option value="<%= role %>" <%= role === 'viewer' ? 'selected' : '' %>><%= label %></option><% }); %></select></div>
-        <div class="admin-form-field admin-password-field"><label for="new-password">Temporary password</label><input class="srca-control" id="new-password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"><span class="srca-help">At least 12 characters. Share it with the teammate privately; they must set up MFA at first sign-in.</span></div>
+        <div class="admin-form-field admin-password-field"><label for="new-password">Temporary password</label><input class="srca-control" id="new-password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"><span class="srca-help">At least 12 characters. Share it with the teammate privately. Admins, editors and viewers must set up MFA at first sign-in; for field agents it's recommended, not required.</span></div>
         <div class="admin-form-field admin-password-field"><label for="confirm-password">Confirm temporary password</label><input class="srca-control" id="confirm-password" name="password_confirm" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"></div>
         <button class="srca-button" type="submit">Create account</button>
       </form>
