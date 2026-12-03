@@ -165,7 +165,8 @@ body {
   gap: var(--space-2) var(--footer-gap);
 }
 
-.site-footer-inner {
+.site-footer-inner,
+.site-footer-actions {
   flex-wrap: wrap;
 }
 
