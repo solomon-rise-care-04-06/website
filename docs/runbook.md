@@ -420,6 +420,28 @@ Run this **before** deploying the version with **Run triage** and **Draft a repl
 
 **SES sandbox:** until SES has production access it only sends to verified addresses, so replies to the public fail (the page says so and keeps the text). Owner emails to verified staff addresses work.
 
+## Apply migration 004 (university project board) on RDS
+
+Run this **before** deploying the version with **Uni projects** in the staff menu: the new pages read the new columns. It changes the university tables only:
+- old status words become the new ones (`university_project` `in_progress` → `funded`, `milestone` `paid` → `released`), then CHECKs allow only project `open | closed | funded`, application `submitted | approved | rejected | withdrawn`, milestone `open | reported | approved | released`;
+- `university_application` gets `inquiry_id` (the contact-form inquiry it came with; nullable, one application per inquiry) and `decided_by`, `decided_at`, `decision_note`; `milestone` gets `report_approved_at`;
+- two rubric criteria are added (Fit with SRCA's pillars, Sustainability after handoff; 5 points each);
+- `srca_app` gets `SELECT, INSERT, UPDATE` on the four university tables, `SELECT` on `rubric_criterion` and their sequences, if the role exists.
+
+Nothing is deleted. One transaction: a failure changes nothing. If it stops on a CHECK, some row has a status word other than the two above: look at it with `SELECT uproject_id, status FROM university_project;` (or `milestone`), fix it by hand, and run the file again. Running it twice is harmless. **Never run `npm run db:init` on RDS.**
+
+1. In `srca-rds-shell`, get `db/migrations/004_university_board.sql`, the `postgres` password from Secrets Manager and `global-bundle.pem` (never commit it).
+2. Run, as `postgres`:
+   ```bash
+   export PGPASSWORD='<postgres password>'
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
+        -v ON_ERROR_STOP=1 -f db/migrations/004_university_board.sql
+   unset PGPASSWORD
+   ```
+   It prints `BEGIN`, two `UPDATE`, several `ALTER TABLE`, `INSERT 0 2`, `DO`, `COMMIT`.
+3. Check: `\d university_application` lists `inquiry_id`, and `SELECT name, max_points FROM rubric_criterion;` shows five criteria.
+4. Deploy, then open **Uni projects** in the staff menu. Any applications already in the database have no inquiry linked, so they show on their project with "(no inquiry linked)"; new ones come in through the public form once Ash adds it ([docs/university-board-for-ash.md](university-board-for-ash.md)).
+
 ## MFA_ENCRYPTION_KEY
 
 Staff authenticator secrets are stored encrypted with `MFA_ENCRYPTION_KEY`.

@@ -175,7 +175,10 @@ CREATE TABLE university_project (
     skills_needed          VARCHAR(300),
     funding_usd            NUMERIC(10,2),
     apply_by               DATE,
-    status                 VARCHAR(12) NOT NULL DEFAULT 'open',
+    -- open: taking applications; closed: not taking any; funded: a team was
+    -- chosen and the work is under way (migration 004).
+    status                 VARCHAR(12) NOT NULL DEFAULT 'open'
+                           CONSTRAINT university_project_status_check CHECK (status IN ('open', 'closed', 'funded')),
     created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -438,8 +441,16 @@ CREATE TABLE university_application (
     contact_id             INT NOT NULL REFERENCES contact(contact_id),
     team_size              SMALLINT,
     proposal               TEXT,
-    status                 VARCHAR(12) NOT NULL DEFAULT 'submitted',
-    submitted_at           TIMESTAMPTZ NOT NULL DEFAULT now()
+    status                 VARCHAR(12) NOT NULL DEFAULT 'submitted'
+                           CONSTRAINT university_application_status_check CHECK (status IN ('submitted', 'approved', 'rejected', 'withdrawn')),
+    submitted_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- The contact-form inquiry this application came in with (migration 004),
+    -- so staff review it on /admin/inquiries/:id. One application per inquiry.
+    inquiry_id             INT REFERENCES inquiry(inquiry_id) ON DELETE SET NULL
+                           CONSTRAINT university_application_inquiry_unique UNIQUE,
+    decided_by             INT REFERENCES app_user(user_id),
+    decided_at             TIMESTAMPTZ,
+    decision_note          VARCHAR(500)
 );
 
 -- application_score: NEW. score_id replaces the 4-part key; (application_id, criterion_id, reviewer_id) stays UNIQUE.
@@ -462,14 +473,31 @@ CREATE TABLE milestone (
     title                  VARCHAR(120) NOT NULL,
     due_date               DATE,
     funding_usd            NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (funding_usd >= 0),
-    status                 VARCHAR(10) NOT NULL DEFAULT 'open',
+    -- open -> reported (team sent its progress report) -> approved (staff
+    -- accepted it) -> released (money sent). Migration 004.
+    status                 VARCHAR(10) NOT NULL DEFAULT 'open'
+                           CONSTRAINT milestone_status_check CHECK (status IN ('open', 'reported', 'approved', 'released')),
     funds_released_at      TIMESTAMPTZ,
     released_by            INT REFERENCES app_user(user_id),
     progress_report        TEXT,
     report_submitted_at    TIMESTAMPTZ,
     report_approved_by     INT REFERENCES app_user(user_id),
+    report_approved_at     TIMESTAMPTZ,
     UNIQUE (application_id, milestone_no)
 );
+
+-- The app's own role reads and changes the university board (/admin/projects,
+-- lib/university.js; the public site's form adds applications). Skipped where
+-- the role doesn't exist, e.g. a laptop. Same grants as migration 004.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'srca_app') THEN
+    GRANT SELECT ON TABLE rubric_criterion TO srca_app;
+    GRANT SELECT, INSERT, UPDATE ON TABLE university_project, university_application, application_score, milestone TO srca_app;
+    GRANT USAGE, SELECT ON SEQUENCE university_project_uproject_id_seq, university_application_application_id_seq,
+      application_score_score_id_seq, milestone_milestone_id_seq TO srca_app;
+  END IF;
+END $$;
 
 -- fund_allocation: allocation_id replaces (Year, Category, Pillar); that combination stays UNIQUE.
 CREATE TABLE fund_allocation (
@@ -817,7 +845,9 @@ INSERT INTO support_type (name) VALUES
 INSERT INTO rubric_criterion (name, description, max_points) VALUES
   ('Feasibility', 'Can the team deliver in one semester?',             10),
   ('Impact',      'How much will this help SRCA staff or communities?', 10),
-  ('Team Skills', 'Does the team have the skills needed?',               5);
+  ('Team Skills', 'Does the team have the skills needed?',               5),
+  ('Fit with SRCA''s pillars', 'Does it serve one of SRCA''s pillars and the people in it?', 5),
+  ('Sustainability after handoff', 'Can SRCA staff keep it running after the students leave?', 5);
 
 -- Review-queue and dashboard flags. Plain SQL rules, no AI, so they are
 -- free and still work when the AI service is down.

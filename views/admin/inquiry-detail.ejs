@@ -69,6 +69,8 @@
         </dl>
       </section>
 
+      <% if (locals.application) { %><%- include('university-panel') %><% } %>
+
       <% if (canEdit) { %>
       <section class="admin-card admin-section" aria-labelledby="write-reply-title">
         <h2 id="write-reply-title" class="crm-card-title">Reply to <%= i.email %></h2>

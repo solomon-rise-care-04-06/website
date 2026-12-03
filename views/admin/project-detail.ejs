@@ -1,0 +1,82 @@
+<%# /admin/projects/:id: the project's applications, best average score
+    first (each opens its inquiry, where it's scored and decided), then its
+    details and status. Forms only for editors and admins. %>
+<%- include('field/shell-head') %>
+<% const p = project; %>
+<main id="main" class="admin-main">
+  <section class="admin-welcome" aria-labelledby="page-title">
+    <p class="admin-eyebrow">University project</p>
+    <h1 id="page-title" class="srca-heading--hunter"><%= p.title %></h1>
+    <p class="admin-intro">
+      <%= STATUS_LABELS[p.status] %><% if (p.status === 'open' && !p.accepting) { %> <span class="review-chip review-chip--yellow">Deadline passed</span><% } %>
+      · <%= p.apply_by ? `apply by ${showDate(p.apply_by)}` : 'no deadline' %>
+      · <%= p.funding_usd == null ? 'funding not set' : `${dollars(p.funding_usd)} funding` %>
+    </p>
+    <p class="admin-intro"><a class="srca-link" href="/admin/projects">All projects</a></p>
+  </section>
+
+  <% if (message) { %>
+  <p class="srca-notice<%= message.type === 'error' ? ' srca-notice--error' : '' %>" role="<%= message.type === 'error' ? 'alert' : 'status' %>"><%= message.text %></p>
+  <% } %>
+
+  <section class="admin-section" aria-labelledby="apps-title">
+    <div class="admin-section-heading"><h2 id="apps-title">Applications</h2></div>
+    <% if (!applications.length) { %>
+    <p>No applications yet.</p>
+    <% } else { %>
+    <div class="srca-table-wrap">
+      <table class="srca-table crm-table admin-cards">
+        <caption>Best average score first. The average is each reviewer’s total (out of <%= maxTotal %>), averaged over the reviewers who scored it.</caption>
+        <thead>
+          <tr><th scope="col">Team lead</th><th scope="col">Organization</th><th scope="col">Status</th><th scope="col" class="srca-numeric">Average score</th><th scope="col" class="srca-numeric">Reviewers</th><th scope="col" class="srca-numeric">Team size</th></tr>
+        </thead>
+        <tbody>
+          <% for (const a of applications) { const name = [a.first_name, a.last_name].filter(Boolean).join(' ') || a.email; %>
+          <tr>
+            <th scope="row"><% if (a.inquiry_id) { %><a class="srca-link" href="/admin/inquiries/<%= a.inquiry_id %>#application-title"><%= name %></a><% } else { %><%= name %> <span class="srca-small">(no inquiry linked)</span><% } %></th>
+            <td data-label="Organization"><%= a.org_name || '' %></td>
+            <td data-label="Status"><%= APP_STATUS_LABELS[a.status] %></td>
+            <td data-label="Average score" class="srca-numeric"><%= a.avg_total == null ? 'Not scored' : `${Number(a.avg_total)} of ${maxTotal}` %></td>
+            <td data-label="Reviewers" class="srca-numeric"><%= a.reviewers %></td>
+            <td data-label="Team size" class="srca-numeric"><%= a.team_size ?? '' %></td>
+          </tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+  </section>
+
+  <section class="admin-section" aria-labelledby="about-title">
+    <div class="admin-section-heading"><h2 id="about-title">About this project</h2></div>
+    <dl class="review-facts admin-card">
+      <dt>Pillar</dt><dd><%= p.pillar_name || 'None' %></dd>
+      <dt>The problem</dt><dd><%= p.problem_statement %></dd>
+      <dt>Skills needed</dt><dd><%= p.skills_needed || 'Not given' %></dd>
+    </dl>
+  </section>
+
+  <% if (canEditProjects) { %>
+  <section class="admin-section" aria-labelledby="status-title">
+    <div class="admin-section-heading"><h2 id="status-title">Status</h2></div>
+    <div class="admin-card">
+      <p>Open takes applications until the apply-by date. Closed takes none. Funded means a team was chosen and the work is under way.</p>
+      <div class="review-confirm-actions">
+        <% for (const [s, label] of [['open', 'Reopen for applications'], ['closed', 'Close applications'], ['funded', 'Mark as funded']]) { if (s === p.status) continue; %>
+        <form method="post" action="/admin/projects/<%= p.uproject_id %>/status">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="status" value="<%= s %>">
+          <button class="srca-button srca-button--secondary" type="submit"><%= label %></button>
+        </form>
+        <% } %>
+      </div>
+    </div>
+  </section>
+
+  <section class="admin-section" aria-labelledby="edit-title">
+    <div class="admin-section-heading"><h2 id="edit-title">Edit</h2></div>
+    <%- include('project-form', { action: `/admin/projects/${p.uproject_id}`, button: 'Save project', idp: '', values }) %>
+  </section>
+  <% } %>
+</main>
+<%- include('field/shell-foot') %>

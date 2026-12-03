@@ -1,0 +1,47 @@
+<%# The project fields, for "Add a project" (/admin/projects) and "Edit"
+    (/admin/projects/:id). Takes: action, button, values (what to show,
+    including errors{}), pillars. The server checks everything again
+    (lib/university.js saveProject); these limits only help while typing. %>
+<% const e = values.errors || {}; const val = (k) => (values[k] == null ? '' : values[k]); %>
+<% const fieldError = (k) => (e[k] ? ` aria-invalid="true" aria-describedby="${idp}${k}-error"` : ''); %>
+<form method="post" action="<%= action %>" class="admin-card" novalidate>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="review-edit-grid">
+    <div class="srca-field">
+      <label class="srca-label" for="<%= idp %>title">Title</label>
+      <input class="srca-control" id="<%= idp %>title" name="title" maxlength="150" required value="<%= val('title') %>"<%- fieldError('title') %>>
+      <% if (e.title) { %><p id="<%= idp %>title-error" class="srca-error"><%= e.title %></p><% } %>
+    </div>
+    <div class="srca-field">
+      <label class="srca-label" for="<%= idp %>pillar_id">Pillar</label>
+      <select class="srca-control" id="<%= idp %>pillar_id" name="pillar_id"<%- fieldError('pillar_id') %>>
+        <option value="">None</option>
+        <% for (const p of pillars) { %><option value="<%= p.pillar_id %>"<%= String(val('pillar_id')) === String(p.pillar_id) ? ' selected' : '' %>><%= p.name %></option><% } %>
+      </select>
+      <% if (e.pillar_id) { %><p id="<%= idp %>pillar_id-error" class="srca-error"><%= e.pillar_id %></p><% } %>
+    </div>
+    <div class="srca-field">
+      <label class="srca-label" for="<%= idp %>funding_usd">Funding (US dollars)</label>
+      <p id="<%= idp %>funding-help" class="srca-help">The most all its milestones together can pay. Leave empty if not decided.</p>
+      <input class="srca-control" id="<%= idp %>funding_usd" name="funding_usd" inputmode="decimal" value="<%= val('funding_usd') %>"<%- e.funding_usd ? fieldError('funding_usd') : ` aria-describedby="${idp}funding-help"` %>>
+      <% if (e.funding_usd) { %><p id="<%= idp %>funding_usd-error" class="srca-error"><%= e.funding_usd %></p><% } %>
+    </div>
+    <div class="srca-field">
+      <label class="srca-label" for="<%= idp %>apply_by">Apply by</label>
+      <p id="<%= idp %>apply-help" class="srca-help">The last day to apply, Honiara time. Leave empty to stay open until you close it.</p>
+      <input class="srca-control" id="<%= idp %>apply_by" name="apply_by" type="date" value="<%= val('apply_by') %>"<%- e.apply_by ? fieldError('apply_by') : ` aria-describedby="${idp}apply-help"` %>>
+      <% if (e.apply_by) { %><p id="<%= idp %>apply_by-error" class="srca-error"><%= e.apply_by %></p><% } %>
+    </div>
+  </div>
+  <div class="srca-field">
+    <label class="srca-label" for="<%= idp %>problem_statement">The problem</label>
+    <textarea class="srca-control" id="<%= idp %>problem_statement" name="problem_statement" rows="4" maxlength="4000" required<%- fieldError('problem_statement') %>><%= val('problem_statement') %></textarea>
+    <% if (e.problem_statement) { %><p id="<%= idp %>problem_statement-error" class="srca-error"><%= e.problem_statement %></p><% } %>
+  </div>
+  <div class="srca-field">
+    <label class="srca-label" for="<%= idp %>skills_needed">Skills needed</label>
+    <input class="srca-control" id="<%= idp %>skills_needed" name="skills_needed" maxlength="300" value="<%= val('skills_needed') %>"<%- fieldError('skills_needed') %>>
+    <% if (e.skills_needed) { %><p id="<%= idp %>skills_needed-error" class="srca-error"><%= e.skills_needed %></p><% } %>
+  </div>
+  <button class="srca-button" type="submit"><%= button %></button>
+</form>
