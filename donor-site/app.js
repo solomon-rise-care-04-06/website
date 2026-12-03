@@ -10,7 +10,7 @@ import {
 import { escapeHtml, renderImpactMap } from './impact-map.js';
 import { renderContact, validateInquiry } from './inquiry-form.js';
 import { renderExampleFundingAllocations, renderFundingAllocations } from './funding-allocations.js';
-import { renderBusinessProfile, renderBusinessProfiles } from './business-profiles.js';
+import { renderBusinessProfile } from './business-profiles.js';
 import { inquiriesAvailable, saveInquiry, sendInquiryEmails } from './db/inquiries.js';
 
 export const router = express.Router();
@@ -38,7 +38,6 @@ const pageReminders = {
   'about.html': ['Add current board and leadership roles when confirmed; the founders are already listed.', 'Add current partners when their information is available.'],
   'our-work/education.html': ['Add examples of specific education projects and success stories with permission to publish.'],
   'our-work/basic-needs.html': ['Add success stories with permission to publish.'],
-  'our-work/job-creation.html': ['Add a business success story with permission to publish.', 'Confirm the list of public businesses with SR&amp;C.'],
   'accountability.html': ['Publish verified funding figures and link annual reports and governance documents when SR&amp;C supplies them.'],
   'contact.html': ['Add a named contact and link the full privacy policy when SRCA provides them.'],
 };
@@ -127,16 +126,6 @@ function publicPage(title, file, { impact, map = false, inquiry = false, account
     if (impact) {
       const figures = await loadImpactMeasures(impact);
       body = renderPillarImpact(body, impact, figures);
-    }
-    if (impact === 'job-creation') {
-      let cards;
-      try {
-        cards = renderBusinessProfiles(await loadBusinessProfiles(), renderImpactDate);
-      } catch (error) {
-        console.error('Business profiles query failed:', error.code || error.name);
-        cards = '<p>Business profiles are temporarily unavailable.</p>';
-      }
-      body = body.replace('{{businessProfiles}}', () => cards);
     }
     if (map) {
       const impactMap = await getImpactMap();
@@ -248,7 +237,8 @@ router.get('/news/:slug', async (request, response, next) => {
     .replace('{{staffLogin}}', () => request.app.locals.showDonorStaffLogin ? '<a href="/admin/login">Staff login</a>' : '')
     .replace('{{content}}', () => newsletter().renderNewsIssue(issue)));
 });
-router.get(['/our-work', '/our-work/businesses'], (_req, res) => res.redirect('/our-work/job-creation#businesses'));
+router.get('/our-work', (_req, res) => res.redirect('/our-work/job-creation'));
+router.get('/our-work/businesses', (_req, res) => res.redirect('/our-work/impact-map#impact-map-search'));
 for (const [pillar, title] of Object.entries(pillarPages)) {
   router.get(`/our-work/${pillar}`, publicPage(title, `our-work/${pillar}.html`, { impact: pillar }));
 }

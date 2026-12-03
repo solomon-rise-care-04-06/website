@@ -1042,13 +1042,6 @@ body {
   font-size: var(--text-small);
 }
 
-.business-profiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-  gap: var(--space-4);
-  margin-block-start: var(--space-4);
-}
-
 .business-profile dl,
 .impact-project-profile dl {
   display: grid;

@@ -37,9 +37,3 @@ export function renderBusinessProfile({ name, description, startDate, employees,
       ${renderReportingMonth(reportingMonth)}
     </article>`;
 }
-
-export function renderBusinessProfiles(profiles, renderDate) {
-  if (!profiles.length) return '<p>Business profiles will appear here as they become available.</p>';
-  const cards = profiles.map(profile => renderBusinessProfile(profile, renderDate)).join('');
-  return `<div class="business-profiles">${cards}</div>`;
-}
