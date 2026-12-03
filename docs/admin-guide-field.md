@@ -175,6 +175,8 @@ Choose **Approve and publish to /news**. The issue appears on the News page at o
 
 Publishing also emails the issue to every subscriber. The confirmation says how many. Emails go out about one a second, so 200 subscribers take about 3 minutes. You can leave the page. The email has the same text and figures as the News page, without photos, plus a **Read it on our website** button and an **Unsubscribe** link.
 
+If the issue page says **Email sending is switched off on this server**, the emails are queued but nobody gets them until the technical contact switches sending on. Then choose **Resume sending**.
+
 **Check before you publish: a sent email can't be taken back.** Hiding the issue later stops emails that haven't gone out yet, but not ones already sent.
 
 **Email to subscribers** on a published issue shows how many were sent, are still waiting, failed, or were skipped (the person unsubscribed before their turn). If any failed, choose **Retry failed**. If emails are stuck at "waiting" (for example, the site restarted while sending), the same button says **Resume sending**. Either way, nobody gets the issue twice. If emails keep failing, tell the technical contact.

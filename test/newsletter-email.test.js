@@ -143,6 +143,9 @@ describeDb('newsletter email', () => {
     throw new Error('sending did not finish');
   };
 
+  // With sending off nothing clears the queue, so just give a background send time to (wrongly) run.
+  const pause = () => new Promise((ok) => { setTimeout(ok, 150); });
+
   const addContact = async (email, { optIn = true, unsubscribed = false } = {}) => (await query(
     `INSERT INTO contact (email, first_name, newsletter_opt_in, consent_at, unsubscribed_at)
      VALUES ($1, 'Test', $2, now(), $3)
@@ -332,6 +335,41 @@ describeDb('newsletter email', () => {
     expect((await rowsFor(id)).map((r) => [r.to_address, r.status])).toEqual([['one@subs.test', 'sent'], ['two@subs.test', 'failed']]);
     expect(sent.map((e) => e.to)).toEqual(['one@subs.test']);
     expect((await audits('newsletter_retry')).at(-1)).toMatchObject({ user_id: ids.editor, record_id: String(id), details: { rows: 1, waiting: 0 } });
+  });
+
+  it('NEWSLETTER_SEND_ENABLED unset (the default): approving queues the rows but emails nobody; switching it on and Resume sends them', async () => {
+    await addContact('quiet1@subs.test');
+    await addContact('quiet2@subs.test');
+    const id = await makeDraft();
+    const before = process.env.NEWSLETTER_SEND_ENABLED;
+    try {
+      for (const off of ['', 'false', 'TRUE', '1']) {
+        process.env.NEWSLETTER_SEND_ENABLED = off;
+        expect(newsletter.sendEnabled()).toBe(false);
+      }
+      delete process.env.NEWSLETTER_SEND_ENABLED;
+      const res = await post(`/admin/newsletters/${id}/publish`);
+      expect(res.status).toBe(303);
+      await pause();
+      expect((await rowsFor(id)).map((r) => r.status)).toEqual(['approved', 'approved']);
+      expect(await newsletter.sendIssue(id, { intervalMs: 0 })).toMatchObject({ sent: 0, disabled: true });
+      expect(sent).toEqual([]);
+      const page = await get(`/admin/newsletters/${id}`);
+      expect(page.text).toContain('queued but not sent');
+      expect(page.text).toContain('Email sending is switched off on this server');
+      expect(page.text).not.toContain('/retry-failed');
+      // A hand-made POST to Resume doesn't send either.
+      expect((await post(`/admin/newsletters/${id}/retry-failed`)).status).toBe(303);
+      await pause();
+      expect(sent).toEqual([]);
+    } finally {
+      process.env.NEWSLETTER_SEND_ENABLED = before;
+    }
+    // Switched on: Resume sends what was queued, once each.
+    expect((await post(`/admin/newsletters/${id}/retry-failed`)).status).toBe(303);
+    await settle(id);
+    expect((await rowsFor(id)).map((r) => r.status)).toEqual(['sent', 'sent']);
+    expect(sent.map((e) => e.to).sort()).toEqual(['quiet1@subs.test', 'quiet2@subs.test']);
   });
 
   it('a send stopped by a restart: waiting rows show "Resume sending", which sends each once', async () => {

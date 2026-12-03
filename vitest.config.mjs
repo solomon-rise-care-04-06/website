@@ -52,6 +52,9 @@ export default defineConfig({
       // default sender address (a developer's .env can't change either).
       NEWSLETTER_SEND_INTERVAL_MS: '0',
       NEWSLETTER_FROM_EMAIL: '',
+      // Sending on for the tests (a stub sender, never SES); one test turns
+      // it off to check the default.
+      NEWSLETTER_SEND_ENABLED: 'true',
     },
 
     // Rebuilds the test database once per run (skipped if DATABASE_URL_TEST

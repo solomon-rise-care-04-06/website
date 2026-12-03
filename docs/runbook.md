@@ -379,6 +379,12 @@ Staff make, check, publish and hide issues on **Newsletter** (`/admin/newsletter
   UPDATE newsletter SET web_hidden_at = NULL, web_hidden_by = NULL, web_hidden_reason = NULL WHERE slug = '<slug>';
   ```
 - **A story or photo disappeared from a published issue.** Expected when someone's consent was withdrawn or the photo was removed: the page re-checks consent every time it's shown.
+- **Sending is off unless `NEWSLETTER_SEND_ENABLED=true`.** It's off by default on every server, so approving an issue (in a demo, say) can't email anyone by accident: the rows are still queued as `approved`, and the issue page says sending is switched off. To go live, set `NEWSLETTER_SEND_ENABLED` = `true` in Beanstalk's environment properties (Beanstalk restarts the app), then press **Resume sending** on each issue whose emails should go out. Setting it to anything else stops sending before the next email, even partway through an issue. Check what's queued before switching on:
+  ```sql
+  SELECT n.slug, count(*) FROM email_log l JOIN newsletter n USING (newsletter_id)
+   WHERE l.template = 'newsletter' AND l.status = 'approved' GROUP BY 1;
+  ```
+  To drop queued emails for an issue instead of sending them: `UPDATE email_log SET status = 'skipped' WHERE newsletter_id = <id> AND template = 'newsletter' AND status = 'approved';`
 - **Email sending.** Approving an issue writes one `email_log` row per opted-in contact (`template = 'newsletter'`, `status = 'approved'`), in the same transaction as publishing, then sends them in the background, about one per second (`NEWSLETTER_SEND_INTERVAL_MS`). Each row ends as `sent`, `failed` (SES refused it; the error is in `error_message`), or `skipped` (the person unsubscribed before their turn). The issue page shows the counts, and **Retry failed** (or **Resume sending**, when nothing failed) sends the failed and still-waiting ones. A unique index means nobody can get the same issue twice, even after a double click, a retry or two servers sending at once. Hiding an issue stops any emails still waiting. Sent emails can't be recalled. Check progress:
   ```sql
   SELECT status, count(*) FROM email_log WHERE template = 'newsletter' AND newsletter_id = <id> GROUP BY 1;
@@ -493,8 +499,8 @@ One transaction: a failure changes nothing. Running it twice is harmless. **Neve
    ```
    It prints `BEGIN`, `CREATE INDEX`, several `ALTER TABLE`, `DO`, `COMMIT`.
 4. Check: `\d contact` lists `newsletter_source`, and `\di email_log_newsletter_once` exists.
-5. On Beanstalk (Srca-prod → Configuration → Updates, monitoring, and logging → Environment properties), optionally set **`NEWSLETTER_FROM_EMAIL`** = `notifications@solomonrisecare.com`. The app's IAM policy already allows that sender (`ses:FromAddress`). Without it, newsletters come from `INQUIRY_FROM_EMAIL`. Links in the email use **`ADMIN_BASE_URL`** (set in migration 003's steps).
-6. Deploy. Then sign up on `/news` with a test address you own, publish a test issue, and in Gmail open the email → **⋮ → Show original**: SPF, DKIM and DMARC should all say `PASS`. Unsubscribe from the link and check the person shows as unsubscribed on **Newsletter → Subscribers**.
+5. On Beanstalk (Srca-prod → Configuration → Updates, monitoring, and logging → Environment properties), leave **`NEWSLETTER_SEND_ENABLED`** unset until SRCA is ready to send real email (see "Newsletter issues"). Optionally set **`NEWSLETTER_FROM_EMAIL`** = `notifications@solomonrisecare.com`. The app's IAM policy already allows that sender (`ses:FromAddress`). Without it, newsletters come from `INQUIRY_FROM_EMAIL`. Links in the email use **`ADMIN_BASE_URL`** (set in migration 003's steps).
+6. Deploy. To test email for real, set `NEWSLETTER_SEND_ENABLED=true` only while the subscriber list holds nothing but addresses the team owns. Sign up on `/news` with a test address you own, publish a test issue (then **Resume sending** if it was queued while off), and in Gmail open the email → **⋮ → Show original**: SPF, DKIM and DMARC should all say `PASS`. Unsubscribe from the link and check the person shows as unsubscribed on **Newsletter → Subscribers**.
 
 ## MFA_ENCRYPTION_KEY
 

@@ -40,12 +40,13 @@
     <div class="admin-card">
       <dl class="review-facts">
         <dt>Sent</dt><dd><%= email.sent %></dd>
-        <dt>Waiting to send</dt><dd><%= email.pending %><% if (email.pending) { %> (about one a second; refresh to see progress)<% } %></dd>
+        <dt>Waiting to send</dt><dd><%= email.pending %><% if (email.pending && email.enabled) { %> (about one a second; refresh to see progress)<% } %></dd>
         <dt>Failed</dt><dd><%= email.failed %></dd>
         <% if (email.skipped) { %><dt>Skipped</dt><dd><%= email.skipped %> (unsubscribed before their email went out)</dd><% } %>
       </dl>
+      <% if (!email.enabled) { %><p class="srca-small"><strong>Email sending is switched off on this server.</strong> These emails are queued and will go out only after the technical contact switches sending on and someone chooses <strong>Resume sending</strong>.</p><% } %>
       <p class="srca-small">Each person gets this issue once, at most. A sent email can’t be recalled: hiding the issue stops any emails still waiting, but not ones already sent.</p>
-      <% if (canWrite && (email.failed || email.pending) && onWeb) { %>
+      <% if (canWrite && email.enabled && (email.failed || email.pending) && onWeb) { %>
       <form method="post" action="/admin/newsletters/<%= n.newsletter_id %>/retry-failed">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <button class="srca-button srca-button--secondary" type="submit"><%= email.failed ? `Retry failed (${email.failed})` : 'Resume sending' %></button>

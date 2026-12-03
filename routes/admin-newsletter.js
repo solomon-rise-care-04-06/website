@@ -241,9 +241,12 @@ router.post('/newsletters/:id/publish', ...guardPost, wrap(async (req, res) => {
   if (out.result === 'ok') {
     // The approval is committed; emails go out in the background (sendIssue).
     if (out.recipients) newsletter.sendInBackground(id);
-    const emailing = out.recipients
-      ? ` Emailing ${out.recipients} subscriber${out.recipients === 1 ? '' : 's'}.`
-      : ' No one is subscribed yet, so no emails went out.';
+    const people = `${out.recipients} subscriber${out.recipients === 1 ? '' : 's'}`;
+    const emailing = !out.recipients
+      ? ' No one is subscribed yet, so no emails went out.'
+      : newsletter.sendEnabled()
+        ? ` Emailing ${people}.`
+        : ` Email to ${people} is queued but not sent: sending is switched off on this server.`;
     req.session.newsletterFlash = { type: 'success', text: `Published at /news/${out.slug}.${emailing}` };
   } else {
     req.session.newsletterFlash = { type: 'info', text: 'This issue was already approved. Nothing was changed.' };
@@ -255,6 +258,10 @@ router.post('/newsletters/:id/publish', ...guardPost, wrap(async (req, res) => {
 router.post('/newsletters/:id/retry-failed', ...guardPost, wrap(async (req, res) => {
   const id = idParam(req);
   if (!id) return notFound(res);
+  if (!newsletter.sendEnabled()) {
+    req.session.newsletterFlash = { type: 'info', text: 'Email sending is switched off on this server, so nothing was sent.' };
+    return res.redirect(303, `/admin/newsletters/${id}#email-title`);
+  }
   const out = await newsletter.retryFailed({ id, userId: req.session.user.id, ip: req.ip });
   if (out.result === 'not_found') return notFound(res);
   const queued = out.result === 'ok' ? out.retried + out.waiting : 0;
