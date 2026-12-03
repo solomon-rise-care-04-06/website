@@ -161,7 +161,7 @@ The AI writes the first version of the text, but never the numbers: every number
 
 **Editing**
 
-Change the **Subject**, **Summary** (shown in the list on /news) and **Text**, then choose **Save draft**. The text is simple HTML: `<p>` paragraphs, `<h2>`/`<h3>` headings, `<ul>`/`<ol>` lists with `<li>`, `<strong>`, `<em>`, and links starting `https://` or `/`. Anything else is removed when you save. Placeholders:
+Change the **Subject**, **Summary**, and **Text**, then choose **Save draft**. The summary appears in the News list and at the top of the issue. The text is simple HTML: `<p>` paragraphs, `<h2>`/`<h3>` headings, `<ul>`/`<ol>` lists with `<li>`, `<strong>`, `<em>`, and links starting `https://` or `/`. Anything else is removed when you save. Placeholders:
 - `{fig:3}` shows figure 3 from the table. Don't type numbers yourself if a figure exists for it.
 - A paragraph holding only `<p>{story:…}</p>` or `<p>{photo:…}</p>` shows that story or photo. Delete the paragraph to leave it out; move it to move it.
 

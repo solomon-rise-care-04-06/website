@@ -427,6 +427,7 @@ describeDb('newsletter', () => {
     expect(news.text).toContain(row.subject);
     const issue = await pub(`/news/${SLUG}`);
     expect(issue.status).toBe(200);
+    expect(issue.text).toContain(`class="news-issue-summary">${row.summary}</p>`);
     expect(issue.text).toContain('Mere’s reading corner');
     expect(issue.text).not.toContain('/admin/review/');
     expect(issue.text).not.toMatch(/\{(fig|story|photo):/);

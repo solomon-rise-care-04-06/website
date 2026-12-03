@@ -7,7 +7,7 @@
 | `newsletter_id` | Numeric issue ID. |
 | `slug` | Stable path segment. Link to `/news/<slug>`. |
 | `subject` | Plain-text issue title. |
-| `summary` | Plain-text summary of up to 300 characters. Older issues may have a null summary. |
+| `summary` | Plain-text summary of up to 300 characters, displayed in the News list and at the top of the issue. Older issues may have a null summary. |
 | `period_start`, `period_end` | Inclusive dates for the reporting period in Honiara. The newsletter readers also supply a formatted `periodLabel`. |
 | `web_published_at` | Web publication timestamp. |
 | `body_html` | Sanitised HTML with placeholders for figures, stories and photos. The server sanitises it again and fills placeholders on each issue request. Use the rendered `html` from `getPublished(slug)` for display. The rendered body excludes the cover, which is supplied separately. |
