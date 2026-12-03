@@ -93,6 +93,12 @@ app.use(session(sessionOptions));
 // every instance at once.
 app.get('/healthz', (req, res) => res.status(200).send('ok'));
 
+// For people and monitoring only, never the load balancer: is the database
+// answering? 200 {"db":"ok"} or 503 {"db":"down"}. Why it's separate from
+// /healthz: lib/db-health.js.
+const { createDbHealth, dbHealthHandler } = require('./lib/db-health');
+app.get('/healthz/db', dbHealthHandler(createDbHealth({ getPool: () => require('./db/pool').pool })));
+
 // Michael's review queue (and Phase 4 conflicts) goes first so its paths are
 // answered there; everything else under /admin falls through to Heidi's router.
 app.use('/admin', require('./routes/admin-field'));

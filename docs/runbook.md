@@ -1,15 +1,113 @@
 # Runbook
 
-Common tasks for keeping the SRCA app running. Fill these in as the infrastructure is built.
+Common tasks for keeping the SRCA app running. AWS details: environment `Srca-prod`, application `srca`, region `ap-southeast-2`, database `srca-db-4-06`, site `https://www.solomonrisecare.com`.
 
 ## Deploy a new version
-TODO
+
+Environment **`Srca-prod`**, application **`srca`**, region **`ap-southeast-2`** (Sydney). The site is `https://www.solomonrisecare.com`.
+
+**Before you deploy**
+1. The change is merged to `main`, and `npx vitest run` passes on your machine.
+2. If the pull request lists a database migration, apply it first (the migration sections below), unless its PR says otherwise. New code that reads a new column fails without it.
+3. Pick a quiet time. A deploy replaces the app on each server in turn, so the site stays up, but anyone mid-way through a form may have to resend it.
+
+**Deploy with the EB CLI** (from the repo root, on `main`, with `.elasticbeanstalk/config.yml` pointing at `srca` / `Srca-prod`):
+
+```sh
+git checkout main && git pull
+eb deploy Srca-prod --label "$(git rev-parse --short HEAD)" --message "what changed"
+```
+
+**Or in the console:** make a zip with `git archive -o srca-$(git rev-parse --short HEAD).zip HEAD` (it leaves out `.env`, `node_modules` and anything git ignores), then Elastic Beanstalk → Environments → `Srca-prod` → **Upload and deploy**. Use the short commit id as the version label.
+
+**After the deploy**
+1. Events shows "Environment update completed successfully" and Health goes back to **Ok** (green).
+2. Run the three `curl` checks in "Check application health" below.
+3. Open the public home page, sign in at `/admin/login`, and open the page the change was about.
+
+**If it goes wrong:** Elastic Beanstalk → Applications → `srca` → **Application versions** → tick the previous version → **Deploy** to `Srca-prod`. A migration is not undone by this, so new columns stay; the older code ignores them.
 
 ## Check application health
-TODO (Beanstalk console > Health; `/healthz` should return `ok`)
+
+**In the Beanstalk console** (`Srca-prod`):
+- **Health:** each server's status and the share of requests that failed (4xx and 5xx). Ok is green; Warning or Degraded means some requests are failing or a server isn't answering its health check.
+- **Events:** deploys, restarts, servers added or replaced, and health changes, newest first. Start here after anything unexpected.
+- **Logs:** **Request logs → Last 100 lines** for a quick look, **Full logs** for everything. The app's own messages are in `web.stdout.log`; nginx's (the proxy in front of the app) are in `nginx/error.log`.
+
+**From any terminal:**
+
+```sh
+curl -sI http://www.solomonrisecare.com/ | head -3      # expect 301, Location: https://www.solomonrisecare.com/
+curl -s  https://www.solomonrisecare.com/healthz         # expect: ok
+curl -s  https://www.solomonrisecare.com/healthz/db      # expect: {"db":"ok"}
+```
+
+`/healthz` is what the load balancer checks: it only asks "is the app running?" and never touches the database, so a database problem can't make the load balancer take every server out at once. `/healthz/db` runs `SELECT 1` with a 2-second limit (cached for 10 seconds). Only people and monitoring use it, and it only answers over HTTPS. Read them together:
+
+| `/healthz` | `/healthz/db` | What it means | Where to look |
+|---|---|---|---|
+| `ok` | `{"db":"ok"}` | All fine | — |
+| `ok` | `{"db":"down"}` (503) | The app runs but can't reach the database | RDS console: is `srca-db-4-06` **Available**? Events for a restart or maintenance. Then the `srca/db-app` secret (was the password just changed?) and the database security group |
+| no answer, 502 or 503 | anything | The app itself isn't answering | Beanstalk Health, Events and `web.stdout.log` |
+
+**What the load balancer's errors mean:**
+- **502 Bad Gateway:** the load balancer reached a server, but the app didn't answer properly. Usually the Node process crashed or is still starting, so nginx had nothing to pass the request to. Look in `web.stdout.log` for the crash, and in Events for a deploy that just happened.
+- **503 Service Unavailable** with the load balancer's own plain page: no server is passing the health check, or none is running. Look at Health and Events (servers being replaced, a failed deploy).
+- A **503 from our app** is different: it has our own text, such as `{"db":"down"}` or "temporarily unavailable" on a public page. Those mean the database didn't answer; see the table above.
 
 ## Restore the database from a backup
-TODO (test one restore before launch)
+
+The database is **`srca-db-4-06`** (PostgreSQL 18.3, `db.t4g.micro`, Single-AZ, `ap-southeast-2`). RDS keeps automatic backups for the retention period set on the instance (RDS → `srca-db-4-06` → **Maintenance & backups**), and can restore to any second in that window. A restore always makes a **new** instance; it never overwrites the old one. Run the commands from `srca-rds-shell`.
+
+**1. Restore to a new instance.** Use a time just before the problem (UTC), or `--use-latest-restorable-time` for a test:
+
+```sh
+aws rds restore-db-instance-to-point-in-time --region ap-southeast-2 \
+  --source-db-instance-identifier srca-db-4-06 \
+  --target-db-instance-identifier srca-db-restore-test \
+  --restore-time 2026-12-03T01:00:00Z \
+  --db-instance-class db.t4g.micro --no-multi-az --no-publicly-accessible \
+  --db-subnet-group-name <same subnet group as srca-db-4-06> \
+  --vpc-security-group-ids <same security group as srca-db-4-06>
+aws rds wait db-instance-available --region ap-southeast-2 --db-instance-identifier srca-db-restore-test
+```
+
+Copy the subnet group and security group from `srca-db-4-06` → **Connectivity & security**, so the app and `srca-rds-shell` can reach the copy and nothing else can. It takes about 10–20 minutes.
+
+**2. Check the row counts** on both instances (same query, two hosts) and compare. For a restore to an earlier time, the copy should have the same or slightly fewer rows:
+
+```sql
+SELECT 'app_user' AS t, count(*) FROM app_user UNION ALL
+SELECT 'contact', count(*) FROM contact UNION ALL
+SELECT 'inquiry', count(*) FROM inquiry UNION ALL
+SELECT 'field_entry', count(*) FROM field_entry UNION ALL
+SELECT 'photo', count(*) FROM photo UNION ALL
+SELECT 'consent_record', count(*) FROM consent_record UNION ALL
+SELECT 'story', count(*) FROM story UNION ALL
+SELECT 'business', count(*) FROM business UNION ALL
+SELECT 'newsletter', count(*) FROM newsletter UNION ALL
+SELECT 'email_log', count(*) FROM email_log UNION ALL
+SELECT 'audit_log', count(*) FROM audit_log
+ORDER BY 1;
+```
+
+```sh
+psql "host=<endpoint> port=5432 dbname=srca user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" -f counts.sql
+```
+
+Also open one recent inquiry and one recent field entry on the copy to see that the data looks right.
+
+**3. Then do one of these:**
+- **The whole database is lost or broken: switch the app to the copy.** In Secrets Manager, edit `srca/db-app` and change `host` to the copy's endpoint. If `RDS_HOSTNAME` is set as an environment property on `Srca-prod`, change it there too. Then **Restart app server(s)** (see "Rotate the database password" for why a restart is needed) and run the health checks. The copy is now production: rename it in RDS, or keep it and delete the old instance only once you're sure.
+- **Only some rows were lost or changed: copy them back.** Export just those tables from the copy and load them into `srca-db-4-06`, e.g. `pg_dump --data-only --table=<table>` from the copy into a file, check it, then `psql -f` into production inside a transaction. Ask the developer team first, because foreign keys decide the order.
+
+**4. Delete the test instance** when you're done (a restore test, or after copying rows back), or it keeps costing money:
+
+```sh
+aws rds delete-db-instance --region ap-southeast-2 --db-instance-identifier srca-db-restore-test --skip-final-snapshot
+```
+
+Restore tested on: ____ by ____ (restored to ____, row counts matched: ____)
 
 ## Prepare the staff session table
 
@@ -37,7 +135,38 @@ authenticator screen or staff dashboard, and opening the public homepage in
 the same browser session.
 
 ## Rotate the database password
-TODO (Secrets Manager)
+
+The app signs in to the database as `srca_app`. Its password lives in the Secrets Manager secret **`srca/db-app`** (region `ap-southeast-2`). Both halves of the app read it when they start:
+- the staff app and field API: `npm start` (`scripts/start-app.js`) fetches `srca/db-app` itself, through `DB_SECRET_ARN`;
+- the public site: `RDS_USERNAME` and `RDS_PASSWORD`, which Beanstalk fills from the same secret.
+
+Neither notices a new password until the app restarts. **Restart app server(s)** covers both: it restarts the Node process (so `npm start` fetches the secret again), and AWS's docs say a restart, or an environment update, makes Beanstalk fetch secret values again ([Fetching secrets to Elastic Beanstalk environment variables](https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/AWSHowTo.secrets.env-vars.html), checked 3 Dec 2026). Beanstalk only does that if the instance role has **`secretsmanager:DescribeSecret`** as well as `GetSecretValue` on the secret. Check the role (IAM → the Beanstalk instance profile) before you start. If it's missing, use an environment update instead (Configuration → any setting → **Apply**, or a redeploy of the current version), which re-launches the app with fresh values.
+
+Between steps 3 and 4 the database already has the new password but the app still has the old one. Connections already open keep working, but new ones fail, so do steps 3 and 4 back to back, at a quiet time.
+
+1. **Make a new password** (letters and numbers only, so it needs no escaping anywhere): `openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c1-32`.
+2. **Update the secret.** Secrets Manager → `srca/db-app` → **Retrieve secret value → Edit** → change `password` only → **Save**. The old value is kept automatically as the `AWSPREVIOUS` version.
+3. **Change it in the database.** From `srca-rds-shell`, sign in as `postgres` and run `\password srca_app`, entering the same value twice. (`\password` doesn't put the password in your shell history or the server log, unlike `ALTER ROLE srca_app PASSWORD '…'`.)
+4. **Restart the app.** Elastic Beanstalk → `Srca-prod` → **Actions → Restart app server(s)**, or:
+   ```sh
+   aws elasticbeanstalk restart-app-server --region ap-southeast-2 --environment-name Srca-prod
+   ```
+5. **Check that it worked.** Wait for Events to show the restart finished, then:
+   - `curl -s https://www.solomonrisecare.com/healthz/db` returns `{"db":"ok"}` (HTTP 200);
+   - a staff member signs in at `https://www.solomonrisecare.com/admin/login` and the dashboard loads.
+
+   If `/healthz/db` says `down`, look in `web.stdout.log` for `password authentication failed`.
+
+**Roll back** (if the checks fail and you can't see why):
+1. Secrets Manager → `srca/db-app` → **Versions**: note the `AWSPREVIOUS` version id, then make it current again:
+   ```sh
+   aws secretsmanager update-secret-version-stage --region ap-southeast-2 --secret-id srca/db-app \
+     --version-stage AWSCURRENT --move-to-version-id <AWSPREVIOUS id> --remove-from-version-id <current id>
+   ```
+2. In `srca-rds-shell` as `postgres`, `\password srca_app` with the **old** value (read it from that version in Secrets Manager).
+3. **Restart app server(s)** again and repeat the checks in step 5.
+
+Never paste the password into a chat, ticket or file. If it may have leaked, rotate it again at once.
 
 ## Anthropic API key (the Coach)
 The Coach calls Claude through the Anthropic API. The key is never in code or git.
