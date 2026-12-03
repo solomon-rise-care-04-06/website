@@ -3,6 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import request from 'supertest';
 import app from '../app.js';
+import { renderImpactMap } from '../donor-site/impact-map.js';
 
 describe('smoke', () => {
   it('health check returns ok', async () => {
@@ -35,6 +36,23 @@ describe('smoke', () => {
     expect(partnership.text).toContain('value="business" selected');
     await request(app).get('/donor-assets/css/tokens.css').expect(200).expect('Content-Type', /text\/css/);
     await request(app).get('/assets/leaflet/leaflet.js').expect(200).expect('Content-Type', /javascript/);
+  });
+
+  it('renders the bundled Impact Map project photos on the public cards', async () => {
+    const projects = [
+      ['auki-water-tanks', 'Auki Water Tanks', 'basic-needs', 'impact-map-water-tank.webp'],
+      ['tanagai-school-library', 'Tanagai School Library', 'education', 'impact-map-education.webp'],
+      ['honiara-business-incubator', 'Honiara Business Incubator', 'job-creation', 'impact-map-job-creation.webp'],
+    ];
+    const locations = projects.map(([id, name, category]) => ({ id, name, category }));
+    const reports = new Map(projects.map(([slug]) => [slug, { slug }]));
+    const html = renderImpactMap({ locations }, String, { reports });
+    for (const [slug, , , file] of projects) {
+      const src = `/donor-assets/photos/${file}`;
+      const detail = html.slice(html.indexOf(`data-map-detail="${slug}"`)).split('</article>')[0];
+      expect(detail).toContain(`src="${src}"`);
+      await request(app).get(src).expect(200).expect('Content-Type', /image\/webp/);
+    }
   });
 
   it('admin redirects to login when signed out', async () => {
