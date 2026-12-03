@@ -25,9 +25,14 @@ body:has(.admin-auth-page, .admin-shell) {
 }
 
 .admin-header,
+.admin-main,
 .admin-footer-inner {
   inline-size: min(89rem, calc(100% - 2 * var(--admin-gutter)));
   margin-inline: auto;
+}
+
+.admin-header,
+.admin-footer-inner {
   display: flex;
   align-items: center;
 }
@@ -146,7 +151,8 @@ details[open] > summary.admin-nav-control::after { transform: translateY(25%) ro
   .admin-header--staff .admin-brand span { padding-inline-start: var(--space-2); }
 }
 
-@media (min-width: 64rem) {
+/* Allow room for the full staff navigation, logo, and Log out in one row. */
+@media (min-width: 70rem) {
   .admin-staff-menu { display: none; }
 
   .admin-staff-nav--desktop {
@@ -190,7 +196,7 @@ details[open] > summary.admin-nav-control::after { transform: translateY(25%) ro
   color: var(--cream);
 }
 
-.admin-footer-inner { gap: var(--space-3); }
+.admin-footer-inner { gap: var(--space-4); }
 
 .admin-footer-brand {
   display: inline-flex;
@@ -205,8 +211,9 @@ details[open] > summary.admin-nav-control::after { transform: translateY(25%) ro
 .admin-footer-brand img { inline-size: 2.25rem; }
 .admin-footer-tagline {
   margin: 0;
-  padding-inline-start: var(--space-3);
+  padding-inline-start: var(--space-4);
   border-inline-start: 1px solid var(--sage);
   color: var(--jasmine);
   font-size: var(--text-small);
+  line-height: normal;
 }

@@ -4,7 +4,6 @@
 
   <main id="main" class="admin-main">
     <section class="admin-welcome" aria-labelledby="staff-title">
-      <p class="admin-eyebrow">Access management</p>
       <h1 id="staff-title" class="srca-heading--hunter">Staff</h1>
       <p class="admin-intro">Create staff accounts, assign a role, and disable access when someone leaves the team.</p>
     </section>
@@ -13,7 +12,7 @@
     <% if (error) { %><p class="srca-notice srca-notice--error" role="alert"><%= error %></p><% } %>
 
     <section class="admin-section" aria-labelledby="accounts-title">
-      <div class="admin-section-heading"><div><p class="admin-eyebrow">Accounts</p><h2 id="accounts-title">Staff access</h2></div></div>
+      <div class="admin-section-heading"><h2 id="accounts-title">Staff access</h2></div>
       <div class="srca-table-wrap">
         <table class="srca-table admin-staff-table">
           <caption>Staff accounts and current MFA status</caption>
@@ -54,20 +53,20 @@
     </section>
 
     <section class="admin-section" aria-labelledby="create-staff-title">
-      <div class="admin-section-heading"><div><p class="admin-eyebrow">Invite a teammate</p><h2 id="create-staff-title">Create staff account</h2></div></div>
+      <div class="admin-section-heading"><h2 id="create-staff-title">Create a staff account</h2></div>
       <form method="post" action="/admin/staff" class="admin-staff-create admin-card">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="admin-form-field"><label for="new-full-name">Full name</label><input class="srca-control" id="new-full-name" name="full_name" type="text" autocomplete="name" required maxlength="100"></div>
         <div class="admin-form-field"><label for="new-email">Staff email</label><input class="srca-control" id="new-email" name="email" type="email" autocomplete="off" required maxlength="255"></div>
         <div class="admin-form-field"><label for="new-role">Role</label><select class="srca-control" id="new-role" name="role" required><% Object.entries(roleLabels).forEach(([role, label]) => { %><option value="<%= role %>" <%= role === 'viewer' ? 'selected' : '' %>><%= label %></option><% }); %></select></div>
-        <div class="admin-form-field admin-password-field"><label for="new-password">Temporary password</label><input class="srca-control" id="new-password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"><span class="srca-help">At least 12 characters. Share it with the teammate privately. Admins, editors and viewers must set up MFA at first sign-in; for field agents it's recommended, not required.</span></div>
+        <div class="admin-form-field admin-password-field"><label for="new-password">Temporary password</label><input class="srca-control" id="new-password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"><span class="srca-help">At least 12 characters. Share it with the teammate privately. Admins, editors, and viewers must set up MFA when they first sign in. We recommend MFA for field agents.</span></div>
         <div class="admin-form-field admin-password-field"><label for="confirm-password">Confirm temporary password</label><input class="srca-control" id="confirm-password" name="password_confirm" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"></div>
         <button class="srca-button" type="submit">Create account</button>
       </form>
     </section>
 
     <section class="admin-section" aria-labelledby="permissions-title">
-      <div class="admin-section-heading"><div><p class="admin-eyebrow">Permission guide</p><h2 id="permissions-title">What each role can do</h2></div></div>
+      <div class="admin-section-heading"><h2 id="permissions-title">What each role can do</h2></div>
       <div class="srca-table-wrap">
         <table class="srca-table admin-permissions-table">
           <caption>Permission policy for current and planned admin workflows</caption>

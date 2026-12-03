@@ -6,18 +6,19 @@
   <main id="main" class="admin-main admin-overview">
     <section class="admin-welcome" aria-labelledby="page-title">
       <h1 id="page-title" class="srca-heading--hunter">Overview</h1>
+      <p class="admin-intro">Find work that needs your attention, open staff tools, and check field activity and progress toward team goals.</p>
     </section>
 
-    <%- include('overview-goals') %>
-    <% if (showFieldMetrics) { %>
-    <%- include('overview-field-metrics') %>
-    <% } %>
     <% if (showActions) { %>
     <%- include('overview-actions') %>
     <% } %>
     <% if (!user.localPreview) { %>
     <%- include('overview-tools') %>
     <% } %>
+    <% if (showFieldMetrics) { %>
+    <%- include('overview-field-metrics') %>
+    <% } %>
+    <%- include('overview-goals') %>
   </main>
 
 </div>

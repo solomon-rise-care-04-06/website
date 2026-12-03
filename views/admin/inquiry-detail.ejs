@@ -166,16 +166,20 @@
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <div class="srca-field">
             <label class="srca-label" for="status">Status</label>
-            <select class="srca-control" id="status" name="status">
-              <% for (const [k, label] of Object.entries(STATUSES)) { %><option value="<%= k %>"<%= typed('contact', 'status', i.status) === k ? ' selected' : '' %>><%= label %></option><% } %>
-            </select>
+            <div class="crm-select">
+              <select class="srca-control" id="status" name="status">
+                <% for (const [k, label] of Object.entries(STATUSES)) { %><option value="<%= k %>"<%= typed('contact', 'status', i.status) === k ? ' selected' : '' %>><%= label %></option><% } %>
+              </select>
+            </div>
           </div>
           <div class="srca-field">
             <label class="srca-label" for="owner">Owner</label>
-            <select class="srca-control" id="owner" name="owner">
-              <option value="">No owner</option>
-              <% for (const s of staff) { %><option value="<%= s.user_id %>"<%= String(typed('contact', 'owner', i.owner_user_id ?? '')) === String(s.user_id) ? ' selected' : '' %>><%= s.full_name %></option><% } %>
-            </select>
+            <div class="crm-select">
+              <select class="srca-control" id="owner" name="owner">
+                <option value="">No owner</option>
+                <% for (const s of staff) { %><option value="<%= s.user_id %>"<%= String(typed('contact', 'owner', i.owner_user_id ?? '')) === String(s.user_id) ? ' selected' : '' %>><%= s.full_name %></option><% } %>
+              </select>
+            </div>
           </div>
           <button class="srca-button" type="submit">Save</button>
         </form>

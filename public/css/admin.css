@@ -1,13 +1,14 @@
-.admin-main { width: min(100% - 2rem, var(--content-width)); max-width: none; margin-inline: auto; padding: clamp(2rem, 5vw, 4rem) 0 var(--space-8); }
+.admin-main { max-inline-size: none; padding: clamp(2rem, 5vw, 4rem) 0 var(--space-8); }
+/* Keep visually hidden labels inside the scrolling table, including on phones. */
+.admin-main .srca-table-wrap { position: relative; }
 .admin-welcome { margin-block-end: clamp(2.5rem, 5vw, 4rem); }
-.admin-eyebrow { margin: 0 0 .5rem; color: var(--hunter); font-size: .78rem; font-weight: 700; letter-spacing: .11em; text-transform: uppercase; }
-.admin-welcome h1 { margin: 0; font-size: clamp(2.4rem, 5vw, 3.6rem); }
-.admin-intro { margin: .8rem 0 0; color: #43566A; font-size: 1.15rem; }
+.admin-eyebrow { margin: 0 0 var(--space-2); color: var(--hunter); font-size: var(--text-small); }
+.admin-welcome h1 { margin: 0; font-size: var(--text-h1); overflow-wrap: anywhere; }
+.admin-intro { margin: var(--space-3) 0 0; }
 .admin-section { margin-block-start: var(--space-7); }
 .admin-section-heading { display: flex; align-items: end; justify-content: space-between; gap: var(--space-4); margin-block-end: var(--space-5); }
 .admin-section-heading h2 { margin: 0; font-size: var(--text-h2); }
 .admin-updated { max-width: 24rem; margin: 0 0 .25rem; color: #536476; font-size: var(--text-small); text-align: right; }
-.admin-overview > section.admin-section:not(.admin-card) { border-block-start-color: var(--jasmine); }
 .admin-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -30,7 +31,11 @@
   line-height: var(--leading-heading);
 }
 .admin-metric-action { margin: auto 0 0; padding-block-start: var(--space-2); }
-.admin-metric-action .srca-button { margin: 0; }
+.admin-metric-action .srca-button {
+  min-block-size: var(--control-height);
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+}
 .admin-metric-note { margin: var(--space-2) 0 0; max-inline-size: 30ch; font-size: var(--text-small); }
 .admin-card { min-width: 0; padding: var(--space-5); border: 1px solid var(--border-subtle); border-radius: var(--radius-card); background: var(--white); box-shadow: 0 5px 20px rgb(16 42 67 / 4%); }
 .admin-status { color: #536476; font-size: .75rem; }
@@ -38,13 +43,13 @@
 .admin-tool-card {
   display: block;
   min-inline-size: 0;
-  padding: var(--space-4);
+  padding: var(--space-5);
   border-radius: var(--radius-card);
   background: var(--white);
   color: var(--navy);
   text-decoration: none;
 }
-.admin-tool-card h3 { margin: 0 0 var(--space-2); color: var(--hunter); }
+.admin-tool-card h3 { margin: 0 0 var(--space-2); color: var(--hunter); font-size: var(--text-h3); }
 .admin-tool-card p { margin: 0; }
 .admin-tool-card:is(:hover, :focus-visible) h3 { color: var(--navy); }
 .admin-tool-card:focus-visible { outline: var(--focus-ring); outline-offset: -4px; }
@@ -78,26 +83,23 @@
   font-weight: var(--font-weight-body);
 }
 .admin-status, .admin-updated { color: var(--navy); }
-.admin-eyebrow { font-weight: var(--font-weight-body); }
 .admin-welcome h1, .admin-section-heading h2, .admin-tool-card h3 {
   font-family: var(--font-family);
   font-weight: var(--font-weight-heading);
+  line-height: var(--leading-heading);
 }
-.admin-welcome h1 { font-size: clamp(2.25rem, 4.5vw, 3rem); }
-.admin-intro { color: var(--navy); }
 .admin-card { box-shadow: 0 5px 20px rgb(16 42 67 / 5%); }
 .admin-note { background: var(--success-bg); }
 .admin-audit-table { min-width: 52rem; }
 .admin-staff-email { color: var(--navy); font-size: var(--text-small); font-weight: var(--font-weight-body); }
 
 @media (max-width: 42rem) {
-  .admin-main { width: min(100% - 1.5rem, var(--content-width)); }
   .admin-metrics { grid-template-columns: 1fr; }
   .admin-metric + .admin-metric {
     padding-inline-start: 0;
     padding-block-start: var(--space-3);
     border-inline-start: 0;
-    border-block-start: 1px solid var(--jasmine);
+    border-block-start: 1px solid var(--border-subtle);
   }
   .admin-tools { grid-template-columns: 1fr; }
   .admin-section-heading { align-items: flex-start; flex-direction: column; }
