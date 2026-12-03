@@ -428,4 +428,56 @@ test.describe('admin pages (desktop)', () => {
     await db.query(`DELETE FROM contact WHERE contact_id = $1`, [c.contact_id]);
     expect(ours).toEqual([]);
   });
+
+  test('/admin/content: site content list, an item with draft and history, errors, viewer', async ({ page, context }) => {
+    const ours = [];
+    const check = async (name) => ours.push(...(await scan(page, `admin: ${name}`)).filter((v) => v.owner === 'ours'));
+    const stamp = Date.now();
+    const { rows: [editor] } = await db.query(`SELECT user_id FROM app_user WHERE email = 'editor@example.org'`);
+    const { rows: [biz] } = await db.query(`
+      INSERT INTO business (project_id, pillar_id, name, slug, what_it_does, status)
+      SELECT project_id, pillar_id, $1, $2, 'Sells fresh fish.', 'operating' FROM project LIMIT 1 RETURNING business_id`,
+    [`A11y Fish Market ${stamp}`, `a11y-fish-${stamp}`]);
+    await db.query(`INSERT INTO business_version (business_id, what_it_does, status, created_by, created_at, published_by, published_at) VALUES
+      ($1, 'Sells fish.', 'archived', $2, now() - interval '2 days', $2, now() - interval '2 days'),
+      ($1, 'Sells fresh fish.', 'published', $2, now() - interval '1 day', $2, now() - interval '1 day'),
+      ($1, 'Sells fresh fish and ice.
+
+Open every morning.', 'draft', $2, now(), NULL, NULL)`, [biz.business_id, editor.user_id]);
+    const staff = await createStaffSession(db, { id: editor.user_id, role: 'editor' }, 'e2e-only-secret');
+    await context.addCookies([{ name: staff.name, value: encodeURIComponent(staff.value), domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax' }]);
+
+    await page.goto('/admin/content');
+    await expect(page.getByRole('heading', { level: 1, name: 'Site content' })).toBeVisible();
+    await check('site content list');
+    await page.goto(`/admin/businesses/${biz.business_id}`);
+    await expect(page.getByRole('button', { name: 'Publish draft' })).toBeVisible();
+    await check('business profile with draft and history');
+    await page.getByLabel('Text').fill('');
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await check('business profile with an error');
+    const { rows: [block] } = await db.query(`INSERT INTO content_block (page_key, block_key, label, max_length)
+      VALUES ('a11y', $1, 'A11y: intro text', 300) RETURNING block_id`, [`intro-${stamp}`]);
+    await page.goto(`/admin/pages/${block.block_id}`);
+    await expect(page.getByText('the page shows its built-in wording')).toBeVisible();
+    await check('page text block with nothing published');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/admin/businesses/${biz.business_id}`);
+    await check('business profile at phone width');
+    await page.goto('/admin/content');
+    await check('site content list at phone width');
+
+    const { rows: [viewerUser] } = await db.query(
+      `INSERT INTO app_user (email, full_name, role) VALUES ($1, 'A11y Content Viewer', 'viewer') RETURNING user_id`, [`a11y-content-viewer-${stamp}@example.org`]);
+    const viewer = await createStaffSession(db, { id: viewerUser.user_id, role: 'viewer' }, 'e2e-only-secret');
+    await context.addCookies([{ name: viewer.name, value: encodeURIComponent(viewer.value), domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax' }]);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/admin/businesses/${biz.business_id}`);
+    await check('business profile (viewer)');
+
+    await db.query(`DELETE FROM business WHERE business_id = $1`, [biz.business_id]);
+    await db.query(`DELETE FROM content_block WHERE block_id = $1`, [block.block_id]);
+    expect(ours).toEqual([]);
+  });
 });

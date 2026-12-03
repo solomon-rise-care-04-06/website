@@ -17,7 +17,9 @@ INSERT INTO ai_call_log (call_id, feature, model_id, input_tokens, output_tokens
 INSERT INTO content_block (block_id, page_key, block_key, label, max_length) VALUES
   (1, 'home', 'hero_title', 'Home: hero title', 80),
   (2, 'about', 'history', 'About: our history', 1200),
-  (3, 'contact', 'intro', 'Contact: intro text', 300);
+  (3, 'contact', 'intro', 'Contact: intro text', 300),
+  (4, 'home', 'mission', 'Home: mission line', 200),
+  (5, 'give', 'intro', 'Donate: intro text', 400);
 
 INSERT INTO team_member (team_member_id, full_name, title, bio, photo_s3_key, is_board, is_named_contact, contact_for_type, public_email, sort_order) VALUES
   (1, 'Daniel Kelly', 'Founder and Board Chair', 'Co-founded SRCA in 2025 after serving a mission in Honiara.', 'team/daniel.jpg', true, true, 'funder', 'daniel@srca.org', 1),
@@ -98,7 +100,9 @@ INSERT INTO content_version (version_id, block_id, body, status, created_by, cre
   (1, 1, 'Rising together in the Solomon Islands', 'published', 2, '2026-08-30 10:00', 1, '2026-08-30 12:00'),
   (2, 1, 'Rise and care, together', 'draft', 2, '2026-09-12 15:00', NULL, NULL),
   (3, 2, 'Founded in 2025 by Daniel and Ruth Kelly while serving a mission in Honiara.', 'published', 2, '2026-09-01 09:00', 2, '2026-09-03 11:20'),
-  (4, 3, 'Questions? Reach a named person below.', 'published', 2, '2026-08-28 10:00', 2, '2026-08-28 10:30');
+  (4, 3, 'Questions? Reach a named person below.', 'published', 2, '2026-08-28 10:00', 2, '2026-08-28 10:30'),
+  (5, 4, 'We work alongside Solomon Islanders on education, healthcare, small businesses and safe homes.', 'published', 1, '2026-08-30 10:05', 1, '2026-08-30 12:00'),
+  (6, 5, 'Every gift goes to a named project. We report what it paid for, with photos, every quarter.', 'published', 2, '2026-09-02 09:00', 1, '2026-09-02 12:00');
 
 INSERT INTO governance_document (document_id, title, doc_type, fiscal_year, s3_key, file_bytes, is_public, uploaded_by, published_at) VALUES
   (1, '2025 Annual Report', 'annual_report', 2025, 'docs/annual-2025.pdf', 2400000, true, 1, '2026-02-15 10:00'),

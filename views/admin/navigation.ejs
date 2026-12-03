@@ -8,6 +8,7 @@
     <% if (locals.navNewsletter) { %><a href="/admin/newsletters"<% if (activePage === 'newsletters') { %> aria-current="page"<% } %>>Newsletter</a><% } %>
     <a href="/admin/inquiries"<% if (activePage === 'inquiries') { %> aria-current="page"<% } %>>Contact inquiries</a>
     <% if (locals.navProjects) { %><a href="/admin/projects"<% if (activePage === 'projects') { %> aria-current="page"<% } %>>Uni projects</a><% } %>
+    <% if (locals.navContent) { %><a href="/admin/content"<% if (activePage === 'content') { %> aria-current="page"<% } %>>Site content</a><% } %>
   <% } %>
   <% if (canManageStaff) { %>
     <a href="/admin/staff"<% if (activePage === 'staff') { %> aria-current="page"<% } %>>Field staff</a>
