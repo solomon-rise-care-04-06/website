@@ -147,7 +147,6 @@
 .srca a { color: var(--srca-link); text-decoration: underline; text-underline-offset: 0.18em; }
 .srca a:hover { color: var(--srca-link-hover); }
 .srca :focus-visible { outline: 3px solid var(--srca-focus); outline-offset: 3px; }
-.srca ::selection { background: var(--srca-pale-blue); color: var(--srca-navy); }
 
 /* 02. Containers, sections, and image shapes */
 .srca .srca-container { width: min(calc(100% - var(--srca-space-6) - var(--srca-space-6)), var(--srca-content-width)); margin-inline: auto; }
@@ -238,7 +237,6 @@
 .srca :is(.srca-input, .srca-select, .srca-textarea)[aria-invalid='true'] { border-color: var(--srca-error); }
 .srca :is(.srca-input, .srca-select, .srca-textarea):focus {
   outline: none;
-  background-color: var(--srca-pale-blue);
   box-shadow: inset 0 -2px var(--srca-navy);
 
   &:where(select) {

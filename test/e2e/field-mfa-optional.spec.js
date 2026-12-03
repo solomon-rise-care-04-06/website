@@ -40,7 +40,8 @@ async function passwordStep(page, email, password) {
 test('a field agent skips the authenticator, then signs in on the phone without a code and sees the reminder once', async ({ page }) => {
   await passwordStep(page, FIELD, PASSWORD);
   await expect(page.getByRole('heading', { name: 'Set up an authenticator (recommended)' })).toBeVisible();
-  await expect(page.locator('.admin-secret code')).toHaveText(/^[A-Z2-7]+$/);
+  await expect(page.locator('.admin-mfa-qr img')).toBeVisible();
+  await expect(page.locator('.admin-secret code')).toBeHidden();
   await page.getByRole('button', { name: 'Skip for now' }).click();
   await expect(page.getByRole('heading', { name: 'You’re set up.' })).toBeVisible();
   await expect(page.getByText('Open the field app and sign in with the same email and password.')).toBeVisible();

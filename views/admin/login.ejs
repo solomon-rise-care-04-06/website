@@ -1,6 +1,6 @@
-<%- include('../partials/head') %>
-<main id="main" class="admin-auth-page admin-login-page srca-typography">
-  <section class="admin-auth-card" aria-labelledby="login-title">
+<%- include('auth-head') %>
+<main id="main" class="admin-auth-page srca-typography">
+  <section class="admin-auth-content" aria-labelledby="login-title">
     <h1 id="login-title">Sign in</h1>
     <% if (error) { %><p class="admin-auth-error" role="alert"><%= error %></p><% } %>
     <form method="post" action="/admin/login" class="admin-auth-form">
@@ -14,4 +14,4 @@
     </form>
   </section>
 </main>
-<%- include('../partials/foot', { brandedFooter: true }) %>
+<%- include('../partials/foot', { adminChrome: true }) %>

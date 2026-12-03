@@ -1,40 +1,47 @@
-<%- include('../partials/head') %>
+<%- include('auth-head') %>
 <main id="main" class="admin-auth-page srca-typography">
-  <section class="admin-auth-card admin-enroll-card" aria-labelledby="enroll-title">
-    <div class="admin-auth-brand"><span class="admin-auth-mark" aria-hidden="true"><img src="/brand/03-symbol-only.svg" alt=""></span><span><strong>Solomon Rise &amp; Care</strong><small>Staff workspace</small></span></div>
-    <p class="admin-eyebrow">One-time setup</p>
-    <% if (optional) { %>
-    <h1 id="enroll-title">Set up an authenticator (recommended)</h1>
-    <p class="admin-auth-intro">An authenticator app gives you a new 6-digit code every 30 seconds. With one set up, someone who learns your password still can't sign in as you. You can skip this and set it up later.</p>
+  <section class="admin-auth-content admin-enroll-content" aria-labelledby="enroll-title">
+    <h1 id="enroll-title"><%= optional ? 'Set up an authenticator (recommended)' : 'Set up your authenticator' %></h1>
+    <% if (secret) { %>
+    <p class="admin-auth-intro"><%= qrCode ? 'Scan the QR code with your authenticator app, then enter its 6-digit code.' : 'Use the setup key in your authenticator app, then enter its 6-digit code.' %></p>
+    <div class="admin-enroll-grid">
+      <div class="admin-enroll-qr">
+        <% if (qrCode) { %>
+        <figure class="admin-mfa-qr">
+          <img src="<%= qrCode %>" width="240" height="240" alt="QR code for the Solomon Rise &amp; Care authenticator">
+        </figure>
+        <% } %>
+        <% if (qrError) { %><p class="admin-auth-footnote" role="status"><%= qrError %></p><% } %>
+        <details class="admin-enroll-manual"<%= qrCode ? '' : ' open' %>>
+          <summary class="admin-enroll-action"><%= qrCode ? 'QR code not working?' : 'Manual setup' %></summary>
+          <p>Add an account named <strong>Solomon Rise &amp; Care</strong> using this key. Choose time-based if prompted.</p>
+          <p class="admin-secret"><code><%= secret %></code></p>
+        </details>
+      </div>
+
+      <div class="admin-enroll-confirm">
+        <% if (error) { %><p class="admin-auth-error" role="alert"><%= error %></p><% } %>
+        <form method="post" action="/admin/enroll-mfa" class="admin-auth-form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <label for="code">Authenticator code</label>
+          <input class="srca-control admin-otp-input" id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required>
+          <button class="srca-button" type="submit">Confirm and sign in</button>
+        </form>
+        <div class="admin-auth-actions">
+          <% if (optional) { %>
+          <form method="post" action="/admin/enroll-mfa/skip">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="srca-button srca-button--secondary" type="submit">Skip for now</button>
+          </form>
+          <% } %>
+          <a class="srca-link admin-enroll-action" href="/admin/login">Go back to sign-in</a>
+        </div>
+      </div>
+    </div>
     <% } else { %>
-    <h1 id="enroll-title">Set up your authenticator</h1>
-    <% } %>
-    <p class="admin-auth-intro">Add an account for <strong><%= email %></strong> in your authenticator app.</p>
     <% if (error) { %><p class="admin-auth-error" role="alert"><%= error %></p><% } %>
-    <% if (qrCode) { %>
-    <figure class="admin-mfa-qr">
-      <img src="<%= qrCode %>" width="240" height="240" alt="QR code to add the Solomon Rise &amp; Care authenticator account for <%= email %>">
-      <figcaption>Scan this QR code with your authenticator app.</figcaption>
-    </figure>
+    <a class="srca-link admin-enroll-action" href="/admin/login">Go back to sign-in</a>
     <% } %>
-    <% if (qrError) { %><p class="admin-auth-footnote" role="status"><%= qrError %></p><% } %>
-    <p class="admin-auth-footnote">You can also add an account named <strong>Solomon Rise &amp; Care</strong> and enter this setup key manually:</p>
-    <p class="admin-secret"><code><%= secret %></code></p>
-    <p class="admin-auth-footnote">Choose a time-based one-time password (TOTP), with a 6-digit code and a 30-second period. Keep this setup key private.</p>
-    <form method="post" action="/admin/enroll-mfa" class="admin-auth-form">
-      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <label for="code">Enter the code from your authenticator app</label>
-      <input class="srca-control admin-otp-input" id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required autofocus>
-      <button class="srca-button" type="submit">Confirm setup and sign in</button>
-    </form>
-    <% if (optional) { %>
-    <form method="post" action="/admin/enroll-mfa/skip" class="admin-auth-form admin-skip-form">
-      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <button class="srca-button srca-button--secondary" type="submit">Skip for now</button>
-      <p class="admin-auth-footnote">You'll sign in to the field app with your email and password only. You can set up an authenticator later by signing in here again.</p>
-    </form>
-    <% } %>
-    <p class="admin-auth-footnote"><a class="srca-link" href="/admin/login">Cancel and start over</a></p>
   </section>
 </main>
-<%- include('../partials/foot') %>
+<%- include('../partials/foot', { adminChrome: true }) %>

@@ -1,9 +1,11 @@
-  <% if (typeof brandedFooter !== 'undefined' && brandedFooter) { %>
-    <footer class="site-footer admin-login-footer">
-      <span class="admin-auth-mark"><img src="/brand/03-symbol-only.svg" alt="" width="900" height="810"></span>
-      <div>
-        <p class="admin-login-footer-name">Solomon Rise &amp; Care</p>
-        <p class="admin-login-footer-tagline">Rising Together</p>
+  <% if (locals.adminChrome) { %>
+    <footer class="admin-footer">
+      <div class="admin-footer-inner">
+        <span class="admin-footer-brand">
+          <img src="/brand/03-symbol-only.svg" alt="" width="900" height="810">
+          <span>SR&amp;C</span>
+        </span>
+        <p class="admin-footer-tagline">Rising Together, Caring Forever</p>
       </div>
     </footer>
   <% } else { %>
