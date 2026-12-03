@@ -60,10 +60,10 @@ test('an editor signs in with Heidi\'s login, then rejects, edits and approves t
   await expect(page).toHaveURL(/\/admin\/review$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Review field entries' })).toBeVisible();
 
-  // ---------- the account area, as on Heidi's dashboard ----------
+  // ---------- the shared header keeps sign-out available ----------
   const header = page.getByRole('banner');
-  await expect(header.getByText(staff.email)).toBeVisible();
-  await expect(header.locator('.admin-role')).toHaveText('Editor');
+  await expect(header.getByText(staff.email, { exact: true })).toHaveCount(0);
+  await expect(header.getByText('Editor', { exact: true })).toHaveCount(0);
   await expect(header.getByRole('button', { name: 'Log out' })).toBeVisible();
 
   // ---------- Reject, with a note ----------
@@ -97,7 +97,7 @@ test('an editor signs in with Heidi\'s login, then rejects, edits and approves t
   const conflicts = await page.goto('/admin/conflicts');
   expect(conflicts.status()).toBe(200);
   await expect(page.getByRole('heading', { level: 1, name: 'Sync conflicts' })).toBeVisible();
-  await expect(page.getByRole('banner').getByText(staff.email)).toBeVisible();
+  await expect(page.getByRole('banner').getByText(staff.email, { exact: true })).toHaveCount(0);
 
   // ---------- Log out ends the session ----------
   await page.getByRole('banner').getByRole('button', { name: 'Log out' }).click();

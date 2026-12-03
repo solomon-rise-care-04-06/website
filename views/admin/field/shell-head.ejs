@@ -5,36 +5,17 @@
     then open <main id="main" class="admin-main"> and end with shell-foot.
     admin-field.css only adds what her CSS has no class for (status chips,
     the fact list, photo grid, confirm actions), from tokens.
-    Below 640px the nav is a "Menu" button (the <details> below). %>
+    Staff navigation uses the shared header partial. %>
 <%- include('../../partials/head', {
   title: `${title} · SRCA staff`,
   adminChrome: true,
   stylesheets: ['/css/tokens.css', '/css/components.css', '/css/fonts.css', '/css/admin.css', '/css/admin-field.css'],
 }) %>
 <div class="admin-shell srca-typography">
-  <header class="admin-header">
-    <%- include('../brand', { brandHref: '/admin', brandDestination: 'staff dashboard' }) %>
-
-    <% const navArgs = { activePage: locals.navCurrent || 'review', showFieldLinks: true, canManageStaff: locals.canManageStaff, canReadAudit: locals.canReadAudit }; %>
-    <%- include('../navigation', { ...navArgs, navClass: 'admin-nav srca-nav admin-nav--wide' }) %>
-    <%# Below 640px (admin.css): the links above are hidden and this Menu
-        button opens the same list. A <details>, so it works by keyboard and
-        with no JavaScript. Only one of the two navs is ever displayed. %>
-    <details class="admin-menu">
-      <summary class="admin-menu-button">Menu</summary>
-      <%- include('../navigation', { ...navArgs, navClass: 'admin-menu-nav srca-nav' }) %>
-    </details>
-
-    <% if (locals.account) { %>
-    <div class="admin-account">
-      <div class="admin-account-copy">
-        <span class="admin-account-name"><%= account.email || 'Staff member' %></span>
-        <span class="admin-role"><%= account.roleLabel %></span>
-      </div>
-      <form method="post" action="/admin/logout">
-        <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
-        <button class="srca-button srca-button--secondary admin-logout" type="submit">Log out</button>
-      </form>
-    </div>
-    <% } %>
-  </header>
+  <%- include('../staff-header', {
+    activePage: locals.navCurrent || 'review',
+    showFieldLinks: true,
+    canManageStaff: locals.canManageStaff,
+    canReadAudit: locals.canReadAudit,
+    showLogout: Boolean(locals.account),
+  }) %>

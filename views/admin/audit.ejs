@@ -1,13 +1,6 @@
 <%- include('../partials/head', { adminChrome: true }) %>
 <div class="admin-shell srca-typography">
-  <header class="admin-header">
-    <%- include('brand', { brandHref: '/admin', brandDestination: 'staff dashboard' }) %>
-    <%- include('navigation', { navClass: 'admin-nav srca-nav', activePage: 'audit', showFieldLinks: true, canManageStaff: true, canReadAudit: true }) %>
-    <div class="admin-account">
-      <div class="admin-account-copy"><span class="admin-account-name"><%= currentUser.email %></span><span class="admin-role">Admin</span></div>
-      <form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="srca-button srca-button--secondary admin-logout" type="submit">Log out</button></form>
-    </div>
-  </header>
+  <%- include('staff-header', { activePage: 'audit', showFieldLinks: true, canManageStaff: true, canReadAudit: true, showLogout: true }) %>
   <main id="main" class="admin-main">
     <section class="admin-welcome" aria-labelledby="audit-title">
       <p class="admin-eyebrow">Security and accountability</p>
