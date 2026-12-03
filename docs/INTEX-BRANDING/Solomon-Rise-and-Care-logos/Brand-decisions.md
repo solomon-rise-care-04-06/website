@@ -43,6 +43,10 @@ Hierarchy comes from size, spacing, and placement as well as weight. Exact sizes
 - Buttons use a hunter green background at rest and a deep navy background on hover, with white text in both states.
 - The active navigation tab has an underline in both states.
 
+## Form field focus
+
+Across Solomon Rise & Care, use a pale blue fill (`#DCEBFA`) and a 2 px inset navy underline (`#102A43`) when a text field, text area, or dropdown receives focus. Apply this on click, tap, and keyboard focus. Keep the focus indicator inside the control and omit the outer ring. In forced-colors mode, use a heavier bottom border so focus stays visible.
+
 ## Accessible color pairings
 
 Contrast ratios below use the hex values above. The first color listed is the background.

@@ -23,3 +23,38 @@ body:has(.admin-auth-page) { min-height: 100vh; background: var(--cream); color:
 .admin-mfa-qr figcaption { margin-top: var(--space-2); color: var(--navy); font-size: var(--text-small); }
 body:has(.admin-auth-page) .site-footer { margin: 0; border-top: 1px solid var(--border-subtle); background: var(--white); color: var(--navy); font-family: var(--font-family); font-size: var(--text-small); }
 @media (max-width: 40rem) { .admin-auth-page { min-height: calc(100vh - 5rem); padding: 1rem; } .admin-auth-brand { margin-block-end: var(--space-6); } }
+
+body:has(.admin-login-page) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+
+.admin-login-page {
+  flex: 1;
+  min-height: auto;
+  margin: 0;
+}
+
+.admin-login-page .admin-auth-card { width: min(100%, 26rem); }
+
+.admin-login-page .admin-auth-card h1 {
+  margin-block-end: var(--space-4);
+  font-size: var(--text-h2);
+}
+
+body:has(.admin-login-page) .admin-login-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  border-top-color: transparent;
+  background: var(--navy);
+  color: var(--cream);
+  text-align: start;
+}
+
+.admin-login-footer .admin-auth-mark { flex: none; }
+.admin-login-footer p { margin: 0; }
+.admin-login-footer-name { font-size: 1rem; }
+.admin-login-footer-tagline { color: var(--jasmine); }
