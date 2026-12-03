@@ -99,6 +99,37 @@ These depend on your form, so they're yours to write (the staff side is covered 
 - A repeat submission from the same email reuses the contact (your existing `ON CONFLICT (email)`), and the second application links to the second inquiry.
 - `/projects` doesn't list closed or past-deadline projects.
 
-## 5. Page text blocks
+## 5. Page text blocks (staff-edited text on public pages)
 
-A "For Ash" section on showing staff-edited page text (`getPublishedBlock`) will go here, or in `docs/page-text-for-ash.md`, with the site-content pull request.
+Staff can now edit short pieces of page text at **Site content** (`/admin/content`). Each piece is a `content_block` row named by `page_key` and `block_key`. These exist in `seed.sql` today:
+
+| page_key | block_key | What it is | Most characters |
+|---|---|---|---|
+| `home` | `hero_title` | Home: hero title | 80 |
+| `home` | `mission` | Home: mission line | 200 |
+| `about` | `history` | About: our history | 1200 |
+| `contact` | `intro` | Contact: intro text | 300 |
+| `give` | `intro` | Donate: intro text | 400 |
+
+Nothing on the public site uses them yet; that part is yours, if and where you want it.
+
+**Read the live text** with `getPublishedBlock(pageKey, blockKey, db)` from `lib/versions.js`. It returns the published text as a string, or `null` if nothing is published yet. It never returns a draft. Pass your own pool as `db`:
+
+```js
+const { getPublishedBlock } = requireCjs('../lib/versions.js');
+const mission = await getPublishedBlock('home', 'mission', pool).catch(() => null);
+```
+
+**Show it safely.** The text is plain, with a blank line between paragraphs. The server refuses `<` and `>`, but escape it anyway, then split it into paragraphs:
+
+```js
+const paragraphs = (text) => text.split(/\n{2,}/).map((p) => `<p>${escapeHtml(p.trim())}</p>`).join('');
+body = body.replace('{{homeMission}}', () => (mission ? paragraphs(mission) : '<p>Your built-in wording here.</p>'));
+```
+
+- **Keep your current wording as the fallback** for `null` or a database error, so the page never shows an empty gap.
+- **Business profiles need nothing from you.** Publishing a business profile updates `business.what_it_does`, which your Job Creation page and the Impact Map already read. A draft never reaches that column.
+- **A new block for a page:** add a `content_block` row (via a small migration), and it appears on **Site content** for staff.
+- **Grants:** none extra. The donor site connects as `srca_app`, and migration 005 gives it `SELECT` on `content_block` and `content_version`.
+
+**Tests you might add:** with a published row and a newer draft, your page shows the published text; with no published row, it shows your fallback.

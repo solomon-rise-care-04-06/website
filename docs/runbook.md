@@ -442,6 +442,27 @@ Nothing is deleted. One transaction: a failure changes nothing. If it stops on a
 3. Check: `\d university_application` lists `inquiry_id`, and `SELECT name, max_points FROM rubric_criterion;` shows five criteria.
 4. Deploy, then open **Uni projects** in the staff menu. Any applications already in the database have no inquiry linked, so they show on their project with "(no inquiry linked)"; new ones come in through the public form once Ash adds it ([docs/university-board-for-ash.md](university-board-for-ash.md)).
 
+## Apply migration 005 (site content: drafts and publishing) on RDS
+
+Run this **before** deploying the version with **Site content** in the staff menu. It can run before or after 004. It changes the three version tables only:
+- if any business, page text block or story has more than one draft, or more than one published version, the newest is kept and the others are set to `archived` (nothing is deleted, so the history stays);
+- unique indexes then allow at most **one draft and one published version** per item, so two staff publishing at the same moment can't leave two live versions;
+- `srca_app` gets `SELECT` on `content_block`, `SELECT, UPDATE` on `business`, `SELECT, INSERT, UPDATE` on `business_version`, `content_version` and `story_version`, and their sequences, if the role exists.
+
+One transaction: a failure changes nothing. Running it twice is harmless. **Never run `npm run db:init` on RDS.**
+
+1. In `srca-rds-shell`, get `db/migrations/005_site_versions.sql`, the `postgres` password from Secrets Manager and `global-bundle.pem` (never commit it).
+2. Run, as `postgres`:
+   ```bash
+   export PGPASSWORD='<postgres password>'
+   psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
+        -v ON_ERROR_STOP=1 -f db/migrations/005_site_versions.sql
+   unset PGPASSWORD
+   ```
+   It prints `BEGIN`, six `UPDATE` (usually `UPDATE 0`), six `CREATE INDEX`, `DO`, `COMMIT`.
+3. Check: `\di *_one_*` lists six indexes.
+4. Deploy, then open **Site content** in the staff menu.
+
 ## MFA_ENCRYPTION_KEY
 
 Staff authenticator secrets are stored encrypted with `MFA_ENCRYPTION_KEY`.

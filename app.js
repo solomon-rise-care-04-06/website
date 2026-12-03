@@ -105,12 +105,15 @@ app.get('/healthz/db', dbHealthHandler(createDbHealth({ getPool: () => require('
 // (views/admin/navigation.ejs reads them from res.locals).
 app.use('/admin', (req, res, next) => {
   const role = req.session?.user?.role;
-  res.locals.navProjects = Boolean(role && require('./middleware/permissions').hasPermission(role, 'projects:read'));
+  const { hasPermission } = require('./middleware/permissions');
+  res.locals.navProjects = Boolean(role && hasPermission(role, 'projects:read'));
+  res.locals.navContent = Boolean(role && hasPermission(role, 'content:read'));
   next();
 });
 app.use('/admin', require('./routes/admin-field'));
 app.use('/admin', require('./routes/admin-inquiries'));
 app.use('/admin', require('./routes/admin-projects'));
+app.use('/admin', require('./routes/admin-content'));
 app.use('/admin', require('./routes/admin'));
 app.use('/field', require('./routes/field'));
 app.use('/', require('./routes/public'));

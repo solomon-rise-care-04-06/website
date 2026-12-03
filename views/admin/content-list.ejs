@@ -1,0 +1,72 @@
+<%# /admin/content: every business profile and page text block, with what the
+    public site shows now and whether a draft is waiting. Each opens its own
+    page, where editors and admins save drafts and publish. %>
+<%- include('field/shell-head') %>
+<%
+  const short = (t) => { const s = String(t || ''); return s.length > 140 ? `${s.slice(0, 139)}…` : s; };
+  const statusCell = (row) => row.draft
+    ? `Draft waiting${row.draft_by ? ` (${row.draft_by}, ${showWhen(row.draft_at)})` : ''}`
+    : 'No draft';
+%>
+<main id="main" class="admin-main">
+  <section class="admin-welcome" aria-labelledby="page-title">
+    <p class="admin-eyebrow">Public site</p>
+    <h1 id="page-title" class="srca-heading--hunter">Site content</h1>
+    <p class="admin-intro">Change what the public site says. Your changes are a draft until someone chooses Publish, and every published version is kept, so you can always go back.</p>
+  </section>
+
+  <% if (message) { %>
+  <p class="srca-notice<%= message.type === 'error' ? ' srca-notice--error' : '' %>" role="<%= message.type === 'error' ? 'alert' : 'status' %>"><%= message.text %></p>
+  <% } %>
+
+  <section class="admin-section" aria-labelledby="businesses-title">
+    <div class="admin-section-heading"><h2 id="businesses-title">Business profiles</h2></div>
+    <p>The “what it does” line on each business’s public profile.</p>
+    <% if (!businesses.length) { %>
+    <p>No businesses yet.</p>
+    <% } else { %>
+    <div class="srca-table-wrap">
+      <table class="srca-table crm-table admin-cards">
+        <caption class="srca-visually-hidden">Business profiles: live text and drafts</caption>
+        <thead><tr><th scope="col">Business</th><th scope="col">Live text</th><th scope="col">Draft</th><th scope="col">Last published</th></tr></thead>
+        <tbody>
+          <% for (const b of businesses) { %>
+          <tr>
+            <th scope="row"><a class="srca-link" href="/admin/businesses/<%= b.id %>"><%= b.name %></a><% if (!b.is_public) { %><br><span class="srca-small">Not shown publicly</span><% } %></th>
+            <td data-label="Live text"><%= b.live ? short(b.live) : 'Nothing yet' %></td>
+            <td data-label="Draft"><%= statusCell(b) %></td>
+            <td data-label="Last published"><%= b.published_at ? `${showWhen(b.published_at)}${b.published_by ? `, ${b.published_by}` : ''}` : 'Never' %></td>
+          </tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+  </section>
+
+  <section class="admin-section" aria-labelledby="pages-title">
+    <div class="admin-section-heading"><h2 id="pages-title">Page text</h2></div>
+    <p>Short pieces of text on the public pages. Until one is published, the page shows its built-in wording.</p>
+    <% if (!blocks.length) { %>
+    <p>No page text blocks yet.</p>
+    <% } else { %>
+    <div class="srca-table-wrap">
+      <table class="srca-table crm-table admin-cards">
+        <caption class="srca-visually-hidden">Page text: live text and drafts</caption>
+        <thead><tr><th scope="col">Where</th><th scope="col">Live text</th><th scope="col">Draft</th><th scope="col">Last published</th></tr></thead>
+        <tbody>
+          <% for (const c of blocks) { %>
+          <tr>
+            <th scope="row"><a class="srca-link" href="/admin/pages/<%= c.id %>"><%= c.name %></a></th>
+            <td data-label="Live text"><%= c.live ? short(c.live) : 'Built-in wording' %></td>
+            <td data-label="Draft"><%= statusCell(c) %></td>
+            <td data-label="Last published"><%= c.published_at ? `${showWhen(c.published_at)}${c.published_by ? `, ${c.published_by}` : ''}` : 'Never' %></td>
+          </tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+  </section>
+</main>
+<%- include('field/shell-foot') %>

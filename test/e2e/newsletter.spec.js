@@ -72,7 +72,7 @@ test('choose a cover, edit a draft, add a source, publish to /news, then hide it
 
   // ---------- New draft, from the link in the staff navigation ----------
   // The staff navigation with the Newsletter link still fits on one row at
-  // 1280 px (#32), checked as an Admin, who sees the most links (10, with Uni projects).
+  // 1280 px (#32), checked as an Admin, who sees the most links (11, with Uni projects and Site content).
   const { rows: [adminUser] } = await db.query(
     `INSERT INTO app_user (email, full_name, role) VALUES ($1, 'News Admin', 'admin') RETURNING user_id`, [`news-admin-${STAMP}@example.org`]);
   const adminSession = await createStaffSession(db, { id: adminUser.user_id, role: 'admin' }, 'e2e-only-secret');
@@ -81,7 +81,7 @@ test('choose a cover, edit a draft, add a source, publish to /news, then hide it
   const adminPage = await adminContext.newPage();
   await adminPage.goto('/admin/newsletters');
   const navLinks = adminPage.getByRole('navigation', { name: 'Staff navigation' }).getByRole('link');
-  await expect(navLinks).toHaveCount(10);
+  await expect(navLinks).toHaveCount(11);
   const navTops = await navLinks.evaluateAll((links) => [...new Set(links.map((a) => Math.round(a.getBoundingClientRect().top)))]);
   expect(navTops).toHaveLength(1);
   await adminContext.close();

@@ -676,6 +676,30 @@ CREATE TABLE story_version (
     published_at           TIMESTAMPTZ
 );
 
+-- Drafts and publishing (lib/versions.js, migration 005): at most one open
+-- draft and one published version per business, page text block and story;
+-- older versions are 'archived' history. The database enforces it, so two
+-- staff publishing at once can't leave two live versions.
+CREATE UNIQUE INDEX business_version_one_draft     ON business_version (business_id) WHERE status = 'draft';
+CREATE UNIQUE INDEX business_version_one_published ON business_version (business_id) WHERE status = 'published';
+CREATE UNIQUE INDEX content_version_one_draft      ON content_version (block_id)     WHERE status = 'draft';
+CREATE UNIQUE INDEX content_version_one_published  ON content_version (block_id)     WHERE status = 'published';
+CREATE UNIQUE INDEX story_version_one_draft        ON story_version (story_id)       WHERE status = 'draft';
+CREATE UNIQUE INDEX story_version_one_published    ON story_version (story_id)       WHERE status = 'published';
+
+-- The app's own role edits drafts and publishes (/admin/content). No DELETE:
+-- drafts are replaced or archived, never removed. Same grants as migration 005.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'srca_app') THEN
+    GRANT SELECT ON TABLE content_block TO srca_app;
+    GRANT SELECT, UPDATE ON TABLE business TO srca_app;
+    GRANT SELECT, INSERT, UPDATE ON TABLE business_version, content_version, story_version TO srca_app;
+    GRANT USAGE, SELECT ON SEQUENCE business_version_version_id_seq, content_version_version_id_seq,
+      story_version_version_id_seq TO srca_app;
+  END IF;
+END $$;
+
 -- email_log: email_id replaces the weak natural key.
 CREATE TABLE email_log (
     email_id               SERIAL PRIMARY KEY,

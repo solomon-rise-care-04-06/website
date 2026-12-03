@@ -20,7 +20,8 @@ body:has(.admin-shell) {
 .admin-brand { display: flex; align-items: center; gap: var(--space-3); color: var(--navy); text-decoration: none; white-space: nowrap; }
 .admin-brand-mark { display: grid; place-items: center; inline-size: 2.65rem; block-size: 2.65rem; border-radius: 50%; background: var(--hunter); color: var(--white); font-size: .8rem; font-weight: 700; letter-spacing: .02em; }
 .admin-brand-name { font-size: 1rem; font-weight: 700; }
-.admin-nav { flex: 1; gap: var(--space-5); }
+/* 12px between nav links (was 24px), so all 11 staff links (with Uni projects and Site content) fit on one row at 1280px (#32). Michael, Dec 2026. */
+.admin-nav { flex: 1; gap: var(--space-5) var(--space-3); }
 .admin-nav-item { display: inline-flex; align-items: center; gap: .4rem; color: #536476; font-size: var(--text-small); }
 .admin-coming { padding: .05rem .45rem; border-radius: var(--radius-pill); background: #F1F3ED; color: #536476; font-size: .7rem; line-height: 1.6; }
 .admin-account { display: flex; align-items: center; gap: var(--space-4); }
