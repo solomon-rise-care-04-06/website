@@ -33,15 +33,6 @@ const pillarPages = {
   'basic-needs': 'Basic needs',
   'job-creation': 'Job creation',
 };
-// Local-only page checklist from the project brief. Never show it to visitors.
-const pageReminders = {
-  'about.html': ['Add current board and leadership roles when confirmed; the founders are already listed.', 'Add current partners when their information is available.'],
-  'our-work/education.html': ['Add examples of specific education projects and success stories with permission to publish.'],
-  'our-work/basic-needs.html': ['Add success stories with permission to publish.'],
-  'accountability.html': ['Publish verified funding figures and link annual reports and governance documents when SR&amp;C supplies them.'],
-  'contact.html': ['Add a named contact and link the full privacy policy when SRCA provides them.'],
-};
-
 function readDonationCheckout(configuredUrl) {
   if (!configuredUrl?.trim()) return null;
   try {
@@ -51,17 +42,6 @@ function readDonationCheckout(configuredUrl) {
     // A malformed checkout URL should leave the giving inquiry available.
   }
   return null;
-}
-
-function isLocalPreview(request) {
-  const localAddress = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress);
-  return process.env.NODE_ENV !== 'production' && localAddress && ['localhost', '127.0.0.1', '[::1]'].includes(request.hostname);
-}
-
-function renderLocalReminders(request, file) {
-  const items = pageReminders[file];
-  if (!items || !isLocalPreview(request)) return '';
-  return `<aside class="preview-reminders" aria-label="Local preview content checklist"><h2>Content reminders</h2><p>For our local preview only — not for visitors.</p><ul>${items.map(item => `<li>${item}</li>`).join('')}</ul></aside>`;
 }
 
 function renderImpactDate(date) {
@@ -192,7 +172,6 @@ function publicPage(title, file, { impact, map = false, inquiry = false, account
       }
       body = body.replace('{{contactInquiry}}', () => inquirySection);
     }
-    body += renderLocalReminders(request, file);
     response.send(layout
       .replace('{{pageClass}}', () => file === 'home.html' ? ' home-page' : '')
       .replace('{{title}}', () => pageTitle(title))
