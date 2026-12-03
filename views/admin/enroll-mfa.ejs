@@ -1,6 +1,6 @@
 <%- include('auth-head') %>
 <main id="main" class="admin-auth-page srca-typography">
-  <section class="admin-auth-card admin-enroll-card" aria-labelledby="enroll-title">
+  <section class="admin-auth-content admin-enroll-content" aria-labelledby="enroll-title">
     <h1 id="enroll-title"><%= optional ? 'Set up an authenticator (recommended)' : 'Set up your authenticator' %></h1>
     <% if (secret) { %>
     <p class="admin-auth-intro"><%= qrCode ? 'Scan the QR code with your authenticator app, then enter its 6-digit code.' : 'Use the setup key in your authenticator app, then enter its 6-digit code.' %></p>

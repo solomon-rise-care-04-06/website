@@ -19,6 +19,9 @@ async function submitPassword(page, email, password, next = '') {
 }
 
 async function submitEnrollment(page) {
+  const content = page.locator('.admin-auth-content');
+  await expect(content).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(content).toHaveCSS('box-shadow', 'none');
   await expect(page.locator('.admin-mfa-qr img')).toHaveAttribute('src', /^data:image\/png;base64,/);
   const setupKey = page.locator('.admin-secret code');
   await expect(setupKey).toBeHidden();

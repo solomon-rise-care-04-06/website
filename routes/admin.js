@@ -145,8 +145,9 @@ async function renderEnrollment(req, res, { email, secret = '', error = '', stat
     try {
       qrCode = await QRCode.toDataURL(totpProvisioningUri(email, secret), {
         errorCorrectionLevel: 'M',
-        margin: 2,
+        margin: 4,
         width: 240,
+        color: { light: '#00000000' },
       });
     } catch {
       // Keep manual setup available if QR rendering fails.

@@ -1,6 +1,6 @@
 <%- include('auth-head') %>
 <main id="main" class="admin-auth-page srca-typography">
-  <section class="admin-auth-card" aria-labelledby="mfa-title">
+  <section class="admin-auth-content" aria-labelledby="mfa-title">
     <h1 id="mfa-title">Verify it’s you</h1>
     <% if (error) { %><p class="admin-auth-error" role="alert"><%= error %></p><% } %>
     <form method="post" action="/admin/mfa" class="admin-auth-form">
