@@ -470,7 +470,15 @@ dl.kv dd { margin: 0; }
 .coach-card-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-weight: 600; }
 .coach-cards { margin-block-end: var(--space-4); }
 .coach-cards .meta { flex: none; white-space: nowrap; }
-.coach-back { display: inline-flex; align-items: center; min-block-size: var(--tap); font-weight: 600; }
+/* Back to Coach: a 48px target both ways, like .srca-button (the word
+   "Coach" alone was 47px wide). The inline padding gives the text room; the
+   matching negative margin keeps it lined up with the heading below. */
+.coach-back {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-block-size: var(--tap); min-inline-size: var(--tap);
+  padding-inline: var(--space-2); margin-inline-start: calc(-1 * var(--space-2));
+  font-weight: 600;
+}
 .coach-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-block-start: 0; }
 /* The four numbered steps. */
 .coach-step > h2 { display: flex; gap: var(--space-2); align-items: baseline; }

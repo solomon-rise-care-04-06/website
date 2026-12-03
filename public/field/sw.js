@@ -17,7 +17,7 @@
 import { syncNow } from './js/sync-engine.js';
 import * as store from './js/db.js';
 
-const CACHE_VERSION = 'srca-field-v40';
+const CACHE_VERSION = 'srca-field-v41';
 
 const SHELL = [
   '/field/',
