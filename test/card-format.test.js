@@ -129,7 +129,8 @@ describe('the 30 v2 cards (db/seed/playbook-cards-v2.js)', () => {
 
   it('db/seed/playbook_cards.sql and playbook_cards_v2.sql are up to date (run node db/seed/build-playbook-sql.js)', () => {
     for (const [name, sql] of Object.entries(OUT)) {
-      expect(fs.readFileSync(new URL(`../db/seed/${name}`, import.meta.url), 'utf8'), name).toBe(sql);
+      const checkedIn = fs.readFileSync(new URL(`../db/seed/${name}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+      expect(checkedIn, name).toBe(sql.replace(/\r\n/g, '\n'));
     }
   });
 });
