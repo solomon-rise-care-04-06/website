@@ -4,15 +4,19 @@ const ROLE_PERMISSIONS = Object.freeze({
     'staff:manage', 'playbook:read', 'playbook:edit',
     'supporter-drafts:read', 'supporter-drafts:manage', 'digest:read',
     'audit:read', 'crm:read', 'crm:edit', 'crm:export',
+    // University project board (routes/admin-projects.js).
+    'projects:read', 'projects:edit',
   ]),
   editor: Object.freeze([
     'dashboard:view', 'field:read', 'field:review', 'conflicts:resolve',
     'playbook:read', 'playbook:edit', 'supporter-drafts:read',
     'supporter-drafts:manage', 'digest:read', 'crm:read', 'crm:edit',
+    'projects:read', 'projects:edit',
   ]),
   viewer: Object.freeze([
     'dashboard:view', 'field:read', 'playbook:read',
     'supporter-drafts:read', 'digest:read', 'crm:read',
+    'projects:read',
   ]),
 });
 

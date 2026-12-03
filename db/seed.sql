@@ -51,7 +51,7 @@ INSERT INTO project (project_id, pillar_id, name, slug, summary, province_id, la
   (4, 3, 'Honiara Business Incubator', 'honiara-business-incubator', 'Training and start-up support for SRCA businesses.', 1, -9.4319, 159.9556, '2025-07-01', 'active', true, '2025-07-01 09:00', '2025-07-01 09:00');
 
 INSERT INTO university_project (uproject_id, pillar_id, title, problem_statement, skills_needed, funding_usd, apply_by, status, created_at, updated_at) VALUES
-  (1, 2, 'Offline Water Tank Monitor', 'Field staff can''t tell when a tank runs low without visiting.', 'IoT, React, low-power design', 3000, '2026-09-30', 'in_progress', '2026-08-15 09:00', '2026-09-09 10:00'),
+  (1, 2, 'Offline Water Tank Monitor', 'Field staff can''t tell when a tank runs low without visiting.', 'IoT, React, low-power design', 3000, '2026-09-30', 'funded', '2026-08-15 09:00', '2026-09-09 10:00'),
   (2, 3, 'Bakery Inventory App', 'The bakery runs out of flour without warning.', 'Mobile web, offline sync', 2000, '2026-10-15', 'open', '2026-08-15 09:00', '2026-09-09 10:00');
 
 INSERT INTO audit_log (audit_id, user_id, action, table_name, record_id, details, ip_address, created_at) VALUES
@@ -76,7 +76,8 @@ INSERT INTO contact (contact_id, email, first_name, last_name, phone, org_id, ro
   (2, 'maya.patel@pacifichope.org', 'Maya', 'Patel', '+1 415-555-0198', 1, 'Grants Director', 'US', 'California', 'funder', 'in_conversation', 1, true, '2026-09-05 16:20', false, NULL, '414fc2ae-de76-5b95-90b2-87943ff7b215', true, '2026-09-05 16:20', '2026-09-05 16:20'),
   (3, 'tlarsen@wasatch.edu', 'Thomas', 'Larsen', '+1 801-555-0177', 2, 'Professor', 'US', 'Utah', 'university', 'partner_donor', 2, true, '2026-09-06 13:02', true, NULL, '45265384-a1ff-50c0-b820-8f83ea1b207f', true, '2026-09-06 13:02', '2026-09-06 13:02'),
   (4, 'tom@reedlogistics.com', 'Tom', 'Reed', '+1 512-555-0110', 3, 'Owner', 'US', 'Texas', 'business', 'new', 1, true, '2026-09-10 11:45', false, NULL, '4341624c-f66a-55d3-8e11-277461619e69', false, '2026-09-10 11:45', '2026-09-10 11:45'),
-  (5, 'winbig@promo-blast.net', 'Ray', 'Smith', NULL, NULL, NULL, 'US', 'Florida', 'other', 'closed', NULL, true, '2026-09-11 03:12', false, NULL, '6d6412d6-3e7c-5769-8bf2-51f29aa3ad34', false, '2026-09-11 03:12', '2026-09-11 03:12');
+  (5, 'winbig@promo-blast.net', 'Ray', 'Smith', NULL, NULL, NULL, 'US', 'Florida', 'other', 'closed', NULL, true, '2026-09-11 03:12', false, NULL, '6d6412d6-3e7c-5769-8bf2-51f29aa3ad34', false, '2026-09-11 03:12', '2026-09-11 03:12'),
+  (6, 'ana.fifita@wasatch.edu', 'Ana', 'Fifita', NULL, 2, 'Student team lead', 'US', 'Utah', 'university', 'new', 2, true, '2026-09-18 09:20', false, NULL, '8b0f3c61-2d4e-5a7b-9c1d-3e5f7a9b1c2d', false, '2026-09-18 09:20', '2026-09-18 09:20');
 ALTER TABLE contact ENABLE TRIGGER contact_status_log;
 
 INSERT INTO alert (alert_id, rule_id, entity_type, entity_id, message, created_at, resolved_at, resolved_by) VALUES
@@ -155,11 +156,16 @@ INSERT INTO inquiry (inquiry_id, contact_id, inquiry_type, giving_range, univers
   (3, 2, 'funder', '$25k+', NULL, 'Our foundation funds clean-water projects in Melanesia. Please send a proposal.', '/get-involved/funders', false, '7b21d0f4', '2026-09-05 16:20', '2026-09-05 16:20', '2026-09-07 09:00'),
   (4, 3, 'university', NULL, 'Wasatch University - Information Systems', 'Our capstone teams want to apply for the water-tank monitor project.', '/get-involved/universities', false, 'c94e8a37', '2026-09-06 13:02', '2026-09-06 13:02', '2026-09-08 15:30'),
   (5, 4, 'business', NULL, NULL, 'We can ship donated sewing machines to Honiara.', '/get-involved/businesses', false, 'e5d1b9a2', '2026-09-10 11:45', '2026-09-10 11:45', NULL),
-  (6, 5, 'other', NULL, NULL, 'Cheap SEO backlinks!!! Click here', '/contact', true, '0f7c3e9d', '2026-09-11 03:12', NULL, NULL);
+  (6, 5, 'other', NULL, NULL, 'Cheap SEO backlinks!!! Click here', '/contact', true, '0f7c3e9d', '2026-09-11 03:12', NULL, NULL),
+  (7, 3, 'university', NULL, 'Wasatch University - Information Systems', 'A second team would like the bakery inventory project.', '/contact', false, 'c94e8a37', '2026-09-14 15:00', '2026-09-14 15:00', NULL),
+  (8, 6, 'university', NULL, 'Wasatch University - Computer Science', 'Our team of five has built offline-first apps before and would love the bakery project.', '/contact', false, 'b2a71e05', '2026-09-18 09:20', '2026-09-18 09:20', NULL);
 
-INSERT INTO university_application (application_id, uproject_id, contact_id, team_size, proposal, status, submitted_at) VALUES
-  (1, 1, 3, 4, 'Solar-powered level sensor that sends SMS alerts.', 'approved', '2026-09-09 10:00'),
-  (2, 2, 3, 3, 'Offline stock counter built as a PWA.', 'submitted', '2026-09-14 15:00');
+-- Each application is linked to the contact-form inquiry it came in with
+-- (migration 004), so staff review it on /admin/inquiries/:id.
+INSERT INTO university_application (application_id, uproject_id, contact_id, team_size, proposal, status, submitted_at, inquiry_id, decided_by, decided_at, decision_note) VALUES
+  (1, 1, 3, 4, 'Solar-powered level sensor that sends SMS alerts.', 'approved', '2026-09-09 10:00', 4, 1, '2026-09-14 09:00', 'Highest score; the team has built sensors before.'),
+  (2, 2, 3, 3, 'Offline stock counter built as a PWA.', 'submitted', '2026-09-14 15:00', 7, NULL, NULL, NULL),
+  (3, 2, 6, 5, 'A phone app that counts flour and sugar with a barcode scan and warns two weeks before stock runs out, working offline.', 'submitted', '2026-09-18 09:20', 8, NULL, NULL, NULL);
 
 INSERT INTO application_score (score_id, application_id, criterion_id, reviewer_id, score, comment, scored_at) VALUES
   (1, 1, 1, 2, 8, 'Tight but doable.', '2026-09-12 14:00'),
@@ -170,12 +176,34 @@ INSERT INTO application_score (score_id, application_id, criterion_id, reviewer_
   (6, 1, 3, 1, 5, NULL, '2026-09-13 10:00'),
   (7, 2, 1, 2, 7, NULL, '2026-09-16 11:00'),
   (8, 2, 2, 2, 8, NULL, '2026-09-16 11:00'),
-  (9, 2, 3, 2, 4, NULL, '2026-09-16 11:00');
+  (9, 2, 3, 2, 4, NULL, '2026-09-16 11:00'),
+  -- The two newer criteria (4 Fit with SRCA's pillars, 5 Sustainability).
+  (10, 1, 4, 2, 5, NULL, '2026-09-12 14:00'),
+  (11, 1, 5, 2, 4, NULL, '2026-09-12 14:00'),
+  (12, 1, 4, 1, 5, NULL, '2026-09-13 10:00'),
+  (13, 1, 5, 1, 4, NULL, '2026-09-13 10:00'),
+  (14, 2, 4, 2, 4, NULL, '2026-09-16 11:00'),
+  (15, 2, 5, 2, 3, 'Who maintains it after?', '2026-09-16 11:00'),
+  (16, 2, 1, 1, 6, NULL, '2026-09-17 10:00'),
+  (17, 2, 2, 1, 7, NULL, '2026-09-17 10:00'),
+  (18, 2, 3, 1, 3, NULL, '2026-09-17 10:00'),
+  (19, 2, 4, 1, 4, NULL, '2026-09-17 10:00'),
+  (20, 2, 5, 1, 3, NULL, '2026-09-17 10:00'),
+  (21, 3, 1, 2, 8, NULL, '2026-09-19 11:00'),
+  (22, 3, 2, 2, 9, 'Two-week warning is exactly what the bakery asked for.', '2026-09-19 11:00'),
+  (23, 3, 3, 2, 5, NULL, '2026-09-19 11:00'),
+  (24, 3, 4, 2, 5, NULL, '2026-09-19 11:00'),
+  (25, 3, 5, 2, 4, NULL, '2026-09-19 11:00'),
+  (26, 3, 1, 1, 8, NULL, '2026-09-20 09:30'),
+  (27, 3, 2, 1, 8, NULL, '2026-09-20 09:30'),
+  (28, 3, 3, 1, 5, NULL, '2026-09-20 09:30'),
+  (29, 3, 4, 1, 4, NULL, '2026-09-20 09:30'),
+  (30, 3, 5, 1, 4, 'Plan a training day for bakery staff.', '2026-09-20 09:30');
 
-INSERT INTO milestone (milestone_id, application_id, milestone_no, title, due_date, funding_usd, status, funds_released_at, released_by, progress_report, report_submitted_at, report_approved_by) VALUES
-  (1, 1, 1, 'Project plan and parts list', '2026-09-20', 500, 'paid', '2026-09-21 09:00', 1, 'Plan and parts list submitted.', '2026-09-19 17:00', 2),
-  (2, 1, 2, 'Working prototype', '2026-10-31', 1500, 'open', NULL, NULL, NULL, NULL, NULL),
-  (3, 1, 3, 'Field test in Auki', '2026-12-15', 1000, 'open', NULL, NULL, NULL, NULL, NULL);
+INSERT INTO milestone (milestone_id, application_id, milestone_no, title, due_date, funding_usd, status, funds_released_at, released_by, progress_report, report_submitted_at, report_approved_by, report_approved_at) VALUES
+  (1, 1, 1, 'Project plan and parts list', '2026-09-20', 500, 'released', '2026-09-21 09:00', 1, 'Plan and parts list submitted.', '2026-09-19 17:00', 2, '2026-09-20 10:00'),
+  (2, 1, 2, 'Working prototype', '2026-10-31', 1500, 'open', NULL, NULL, NULL, NULL, NULL, NULL),
+  (3, 1, 3, 'Field test in Auki', '2026-12-15', 1000, 'open', NULL, NULL, NULL, NULL, NULL, NULL);
 
 INSERT INTO fund_allocation (allocation_id, fiscal_year, category, pillar_id, amount_usd, source_document_id) VALUES
   (1, 2025, 'program', 1, 42000, 1),
@@ -208,7 +236,9 @@ INSERT INTO inquiry_pillar (inquiry_id, pillar_id) VALUES
   (4, 1),
   (4, 3),
   (5, 3),
-  (6, 1);
+  (6, 1),
+  (7, 3),
+  (8, 3);
 
 INSERT INTO inquiry_support_type (inquiry_id, support_type_id) VALUES
   (1, 1),

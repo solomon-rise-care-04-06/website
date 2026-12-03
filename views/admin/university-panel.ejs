@@ -1,0 +1,162 @@
+<%# The university application panel on /admin/inquiries/:id (only when
+    this inquiry came with an application). Data: lib/university.js getPanel;
+    forms post to routes/admin-projects.js. Viewers see it read-only.
+    The rules (score limits, reject needs a reason, milestone money can't
+    exceed the project's funding, release only after an approved report
+    except milestone 1) are enforced on the server; the page only explains. %>
+<%
+  const a = application.application;
+  const pv = panelValues || {};
+  const typedP = (form, key, fallback) => (pv.form === form && pv[key] !== undefined ? pv[key] : fallback);
+  const APP_LABELS = { submitted: 'To review', approved: 'Approved', rejected: 'Rejected', withdrawn: 'Withdrawn' };
+  const CHIP = { approved: ' review-chip--kept', rejected: ' review-chip--red', submitted: ' review-chip--yellow', withdrawn: '' };
+  const M_LABELS = { open: 'Waiting for report', reported: 'Report to approve', approved: 'Report approved', released: 'Funds released' };
+  const money = (n) => (n == null ? 'Not set' : `$${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}`);
+  const isSubmitted = a.status === 'submitted';
+  const canWrite = canEditProjects;
+%>
+<section class="admin-card admin-section" aria-labelledby="application-title">
+  <h2 id="application-title" class="crm-card-title">University application</h2>
+  <dl class="review-facts">
+    <dt>Project</dt><dd><a class="srca-link" href="/admin/projects/<%= a.uproject_id %>"><%= a.project_title %></a></dd>
+    <dt>Status</dt><dd><span class="review-chip<%= CHIP[a.status] %>"><%= APP_LABELS[a.status] %></span></dd>
+    <% if (a.team_size) { %><dt>Team size</dt><dd><%= a.team_size %></dd><% } %>
+    <dt>Applied</dt><dd><%= displayDate(a.submitted_at) %></dd>
+    <% if (a.decided_at) { %><dt>Decided</dt><dd><%= displayDate(a.decided_at) %><%= a.decided_by_name ? ` by ${a.decided_by_name}` : '' %></dd><% } %>
+    <% if (a.decision_note) { %><dt><%= a.status === 'rejected' ? 'Reason' : 'Note' %></dt><dd><%= a.decision_note %></dd><% } %>
+  </dl>
+  <h3 class="crm-subtitle">Proposal</h3>
+  <div class="crm-message"><%= a.proposal %></div>
+
+  <h3 class="crm-subtitle" id="scores-title">Scores</h3>
+  <% if (!application.reviewers.length) { %>
+  <p>No one has scored this application yet.</p>
+  <% } else { %>
+  <div class="srca-table-wrap">
+    <table class="srca-table crm-table admin-cards" aria-labelledby="scores-title">
+      <caption>Each reviewer’s scores. Average total: <strong><%= application.average %> of <%= application.maxTotal %></strong></caption>
+      <thead>
+        <tr><th scope="col">Reviewer</th><% for (const c of application.criteria) { %><th scope="col" class="srca-numeric"><%= c.name %> (of <%= c.max_points %>)</th><% } %><th scope="col" class="srca-numeric">Total</th></tr>
+      </thead>
+      <tbody>
+        <% for (const r of application.reviewers) { %>
+        <tr>
+          <th scope="row"><%= r.name %></th>
+          <% for (const c of application.criteria) { const s = r.scores[c.criterion_id]; %>
+          <td data-label="<%= c.name %>" class="srca-numeric"><%= s ? s.score : '–' %><% if (s && s.comment) { %><br><span class="srca-small"><%= s.comment %></span><% } %></td>
+          <% } %>
+          <td data-label="Total" class="srca-numeric"><strong><%= r.total %></strong></td>
+        </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+
+  <% if (canWrite && isSubmitted) { %>
+  <form method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/application/scores" aria-labelledby="my-scores-title">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <h3 class="crm-subtitle" id="my-scores-title">Your scores</h3>
+    <p class="srca-help">Score every criterion, from 0 to its maximum (one decimal place at most). Saving again replaces only your own scores.</p>
+    <div class="review-edit-grid">
+      <% for (const c of application.criteria) { const mine = application.mine[c.criterion_id] || {}; %>
+      <div class="srca-field">
+        <label class="srca-label" for="score-<%= c.criterion_id %>"><%= c.name %> (0 to <%= c.max_points %>)</label>
+        <p id="score-help-<%= c.criterion_id %>" class="srca-help"><%= c.description %></p>
+        <input class="srca-control" id="score-<%= c.criterion_id %>" name="score_<%= c.criterion_id %>" type="number" inputmode="decimal" min="0" max="<%= c.max_points %>" step="0.1" required
+          aria-describedby="score-help-<%= c.criterion_id %>" value="<%= typedP('application/scores', `score_${c.criterion_id}`, mine.score ?? '') %>">
+        <label class="srca-label" for="comment-<%= c.criterion_id %>">Comment on <%= c.name %> (optional)</label>
+        <input class="srca-control" id="comment-<%= c.criterion_id %>" name="comment_<%= c.criterion_id %>" maxlength="300" value="<%= typedP('application/scores', `comment_${c.criterion_id}`, mine.comment || '') %>">
+      </div>
+      <% } %>
+    </div>
+    <button class="srca-button srca-button--secondary" type="submit">Save my scores</button>
+  </form>
+
+  <form method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/application/decide" aria-labelledby="decide-title">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <h3 class="crm-subtitle" id="decide-title">Approve or reject</h3>
+    <div class="srca-field">
+      <label class="srca-label" for="decision-note">Reason or note</label>
+      <p id="decision-note-help" class="srca-help">Required to reject (up to 500 characters). Only staff see it; tell the team yourself.</p>
+      <textarea class="srca-control" id="decision-note" name="note" rows="3" maxlength="500" aria-describedby="decision-note-help"<%= pv.form === 'application/decide' ? ' aria-invalid=true' : '' %>><%= typedP('application/decide', 'note', '') %></textarea>
+    </div>
+    <div class="review-confirm-actions">
+      <button class="srca-button" type="submit" name="decision" value="approve">Approve application</button>
+      <button class="srca-button srca-button--secondary" type="submit" name="decision" value="reject">Reject application</button>
+    </div>
+  </form>
+  <% } %>
+
+  <% if (a.status === 'approved') { const f = application.funding; %>
+  <h3 class="crm-subtitle" id="milestones-title">Milestones</h3>
+  <p>Project funding <%= money(f.project) %> · promised in milestones <%= money(f.promised) %> · released <%= money(f.released) %>.
+    Funds for a milestone are released after its progress report is approved. Milestone 1 is start-up money, so it can be released as soon as the application is approved.</p>
+  <% if (!application.milestones.length) { %>
+  <p>No milestones yet.</p>
+  <% } else { %>
+  <ol class="crm-timeline">
+    <% for (const m of application.milestones) { %>
+    <li class="crm-event">
+      <p class="crm-event-head">
+        <span class="crm-event-kind">Milestone <%= m.milestone_no %>: <%= m.title %></span>
+        <span class="crm-event-time"><%= money(m.funding_usd) %><%= m.due_date ? ` · due ${new Date(m.due_date).toLocaleDateString('en-AU', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' })}` : '' %></span>
+      </p>
+      <p><span class="review-chip<%= m.status === 'released' ? ' review-chip--kept' : m.status === 'reported' ? ' review-chip--yellow' : '' %>"><%= M_LABELS[m.status] %></span>
+        <% if (m.report_approved_at) { %> · report approved <%= displayDate(m.report_approved_at) %><%= m.approved_by_name ? ` by ${m.approved_by_name}` : '' %><% } %>
+        <% if (m.funds_released_at) { %> · released <%= displayDate(m.funds_released_at) %><%= m.released_by_name ? ` by ${m.released_by_name}` : '' %><% } %></p>
+      <% if (m.progress_report) { %><p class="crm-quote"><%= m.progress_report %></p><% } %>
+      <% if (canWrite) { %>
+        <% if (m.status === 'open' || m.status === 'reported') { const err = pv.form === 'application/report' && pv.milestoneId === m.milestone_id; %>
+        <form method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/application/milestones/<%= m.milestone_id %>/report">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="srca-field">
+            <label class="srca-label" for="report-<%= m.milestone_id %>">Progress report for milestone <%= m.milestone_no %></label>
+            <textarea class="srca-control" id="report-<%= m.milestone_id %>" name="report" rows="3" maxlength="4000" required<%= err ? ' aria-invalid=true' : '' %>><%= err ? pv.report || '' : (m.progress_report || '') %></textarea>
+          </div>
+          <button class="srca-button srca-button--secondary" type="submit"><%= m.status === 'reported' ? 'Replace report' : 'Record report' %><span class="srca-visually-hidden"> for milestone <%= m.milestone_no %></span></button>
+        </form>
+        <% } %>
+        <div class="review-confirm-actions">
+          <% if (m.status === 'reported') { %>
+          <form method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/application/milestones/<%= m.milestone_id %>/approve">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="srca-button" type="submit">Approve report<span class="srca-visually-hidden"> for milestone <%= m.milestone_no %></span></button>
+          </form>
+          <% } %>
+          <% if (m.canRelease) { %>
+          <form method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/application/milestones/<%= m.milestone_id %>/release">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="srca-button" type="submit">Release <%= money(m.funding_usd) %><span class="srca-visually-hidden"> for milestone <%= m.milestone_no %></span></button>
+          </form>
+          <% } %>
+        </div>
+      <% } %>
+    </li>
+    <% } %>
+  </ol>
+  <% } %>
+
+  <% if (canWrite) { const errM = pv.form === 'application/milestones'; %>
+  <form method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/application/milestones" aria-labelledby="add-milestone-title">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <h3 class="crm-subtitle" id="add-milestone-title">Add a milestone</h3>
+    <div class="review-edit-grid">
+      <div class="srca-field">
+        <label class="srca-label" for="milestone-title">Title</label>
+        <input class="srca-control" id="milestone-title" name="milestone_title" maxlength="120" required value="<%= errM ? pv.milestone_title || '' : '' %>">
+      </div>
+      <div class="srca-field">
+        <label class="srca-label" for="milestone-due">Due date (optional)</label>
+        <input class="srca-control" id="milestone-due" name="due_date" type="date" value="<%= errM ? pv.due_date || '' : '' %>">
+      </div>
+      <div class="srca-field">
+        <label class="srca-label" for="milestone-funding">Funding (US dollars)</label>
+        <input class="srca-control" id="milestone-funding" name="funding_usd" inputmode="decimal" required value="<%= errM ? pv.funding_usd || '' : '' %>"<%= errM ? ' aria-invalid=true' : '' %>>
+      </div>
+    </div>
+    <button class="srca-button srca-button--secondary" type="submit">Add milestone</button>
+  </form>
+  <% } %>
+  <% } %>
+</section>

@@ -15,9 +15,11 @@ const { hasPermission, requirePermission, ROLE_LABELS } = require('../middleware
 const { csrfToken, requireCsrf } = require('../middleware/csrf');
 const { requireSameOrigin } = require('../lib/same-origin');
 const crm = require('../lib/crm');
+const university = require('../lib/university');
 const crmAi = require('../lib/crm-ai');
 const mail = require('../lib/crm-mail');
 const { query } = require('../db/pool');
+const { saveSession } = require('../lib/session-save');
 
 const router = express.Router();
 const canRead = [requireLogin('admin', 'editor', 'viewer'), requirePermission('crm:read')];
@@ -72,9 +74,11 @@ router.get('/inquiries', ...canRead, privatePage, async (req, res, next) => {
       crm.listInquiries({ filters, page }), crm.countNeedsReply(), crm.listStaff(), crm.listPillars(), crmAi.overrideRate(),
       res.locals.canSetFocus ? crmAi.loadStaff() : Promise.resolve(null),
     ]);
+    const flash = takeFlash(req);
+    await saveSession(req);
     res.render('admin/inquiry-list', {
       title: 'Contact inquiries', filters, list, needsReplyCount, staff, pillars, listQuery, aiRate, focus,
-      flash: takeFlash(req), filtered: Object.keys(filters).some((k) => k !== 'spam'),
+      flash, filtered: Object.keys(filters).some((k) => k !== 'spam'),
     });
   } catch (error) { next(error); }
 });
@@ -96,6 +100,7 @@ router.post('/inquiries/staff-focus', requireLogin('admin'), requirePermission('
     await query(`INSERT INTO audit_log (user_id, action, table_name, details, ip_address) VALUES ($1, 'crm_focus', 'staff_pillar_focus', $2, $3)`,
       [req.session.user.id, { rows: rows.length }, req.ip || null]);
     req.session.crmFlash = { type: 'success', text: 'Pillar focus saved. The AI uses it from the next triage.' };
+    await saveSession(req);
     res.redirect(303, '/admin/inquiries#focus-title');
   } catch (error) { next(error); }
 });
@@ -117,12 +122,24 @@ router.post('/inquiries/export', ...canExport, ...guardPost, async (req, res, ne
 });
 
 async function renderRecord(req, res, inquiryId, { status = 200, message = null, values = {} } = {}) {
-  const [record, staff, pillars, triage, draft] = await Promise.all([
+  const user = req.session.user;
+  // The university application panel (lib/university.js, its forms in
+  // routes/admin-projects.js): only when this inquiry has an application
+  // and the role may see projects.
+  const canSeeProjects = hasPermission(user.role, 'projects:read');
+  const [record, staff, pillars, triage, draft, application] = await Promise.all([
     crm.getRecord(inquiryId), crm.listStaff(), crm.listPillars(), crmAi.getTriage(inquiryId), mail.currentDraft(inquiryId),
+    canSeeProjects ? university.getPanel(inquiryId, user.id) : null,
   ]);
   if (!record) return notFound(res);
+  // What was typed in a panel form that didn't save (set by admin-projects).
+  const panelValues = req.session.crmValues || {};
+  delete req.session.crmValues;
+  const flash = message || takeFlash(req);
+  await saveSession(req); // the flash is gone for good before the page is sent (lib/session-save.js)
   res.status(status).render('admin/inquiry-detail', {
-    title: contactName(record.inquiry), ...record, staff, pillars, triage, draft, message: message || takeFlash(req), values,
+    title: contactName(record.inquiry), ...record, staff, pillars, triage, draft, message: flash, values,
+    application, panelValues, canEditProjects: hasPermission(user.role, 'projects:edit'),
   });
 }
 
@@ -143,6 +160,7 @@ const edit = (path, run, success) => router.post(`/inquiries/:inquiryId/${path}`
     }
     req.session.crmFlash = { type: out.warn ? 'error' : 'success', text: success(out) };
     const anchor = { notes: '#notes-title', triage: '#triage-title' }[path.split('/')[0]] || (path.startsWith('reply') ? '#write-reply-title' : '');
+    await saveSession(req);
     res.redirect(303, `/admin/inquiries/${inquiryId}${anchor}`);
   } catch (error) { next(error); }
 });
