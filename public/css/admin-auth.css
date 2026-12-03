@@ -23,6 +23,10 @@
   gap: var(--space-3);
 }
 
+.admin-auth-form .srca-control {
+  background-color: transparent;
+}
+
 .admin-auth-form label {
   margin: var(--space-2) 0 0;
   font-weight: var(--font-weight-body);
@@ -55,6 +59,7 @@
 .admin-enroll-content { inline-size: min(100%, 50rem); }
 
 .admin-enroll-grid {
+  --admin-enroll-control-width: 15rem;
   display: grid;
   gap: var(--space-5);
 }
@@ -69,15 +74,23 @@
   border-block-start: 1px solid var(--jasmine);
 }
 
-.admin-mfa-qr {
-  inline-size: fit-content;
-  max-inline-size: 100%;
-  margin: 0;
+.admin-mfa-qr,
+.admin-enroll-manual,
+.admin-enroll-qr .admin-auth-footnote,
+.admin-enroll-confirm .admin-auth-form,
+.admin-enroll-confirm .admin-auth-error,
+.admin-auth-actions {
+  inline-size: min(100%, var(--admin-enroll-control-width));
 }
+
+.admin-enroll-confirm .admin-otp-input { max-inline-size: none; }
+.admin-enroll-confirm .admin-auth-form .srca-button { inline-size: 100%; }
+
+.admin-mfa-qr { margin: 0; }
 
 .admin-mfa-qr img {
   display: block;
-  inline-size: min(15rem, 100%);
+  inline-size: 100%;
   block-size: auto;
   image-rendering: pixelated;
 }
@@ -94,19 +107,23 @@
   font-size: var(--text-small);
 }
 
-.admin-enroll-manual summary {
+.admin-enroll-action {
   inline-size: fit-content;
   min-block-size: 2.75rem;
   padding-block: var(--space-2);
   color: var(--hunter);
+  font-size: var(--text-small);
   text-decoration: underline;
   text-underline-offset: 0.2em;
   cursor: pointer;
 }
 
-.admin-enroll-manual summary:focus-visible {
+a.admin-enroll-action { display: inline-block; }
+
+.admin-enroll-action:hover { color: var(--navy); }
+
+.admin-enroll-action:focus-visible {
   outline: none;
-  background: var(--pale-blue);
   text-decoration-thickness: 2px;
 }
 
@@ -138,12 +155,6 @@
   margin: 0;
 }
 
-.admin-auth-actions .srca-link {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: 2.75rem;
-}
-
 @media (max-width: 40rem) {
   .admin-enroll-content h1 { font-size: clamp(1.45rem, 6.15vw, var(--text-h2)); }
   .admin-enroll-grid { gap: var(--space-3); }
@@ -151,15 +162,26 @@
 
 @media (min-width: 45rem) {
   .admin-enroll-grid {
-    grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
-    gap: clamp(1.5rem, 4vw, 3.25rem);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+  }
+
+  .admin-enroll-qr,
+  .admin-enroll-confirm {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-inline: clamp(1.5rem, 4vw, 3.25rem);
   }
 
   .admin-enroll-confirm {
-    align-self: start;
     padding-block-start: 0;
-    padding-inline-start: clamp(1.5rem, 4vw, 3.25rem);
     border-block-start: 0;
     border-inline-start: 1px solid var(--jasmine);
+  }
+
+  .admin-auth-actions {
+    margin-block-start: auto;
+    padding-block-start: var(--space-2);
   }
 }

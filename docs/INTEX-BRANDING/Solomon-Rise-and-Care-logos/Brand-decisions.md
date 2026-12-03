@@ -45,7 +45,7 @@ Hierarchy comes from size, spacing, and placement as well as weight. Exact sizes
 
 ## Form field focus
 
-Across Solomon Rise & Care, use a pale blue fill (`#DCEBFA`) and a 2 px inset navy underline (`#102A43`) when a text field, text area, or dropdown receives focus. Apply this on click, tap, and keyboard focus. Keep the focus indicator inside the control and omit the outer ring. In forced-colors mode, use a heavier bottom border so focus stays visible.
+Across Solomon Rise & Care, use a 2 px inset navy underline (`#102A43`) when a text field, text area, or dropdown receives focus. Apply it on click, tap, and keyboard focus. Keep the field’s resting background and omit the outer ring. In forced-colors mode, use a heavier bottom border so focus stays visible.
 
 ## Accessible color pairings
 

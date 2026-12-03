@@ -26,6 +26,7 @@ async function submitEnrollment(page) {
   const setupKey = page.locator('.admin-secret code');
   await expect(setupKey).toBeHidden();
   const disclosure = page.getByText('QR code not working?', { exact: true });
+  await expect(page.getByRole('link', { name: 'Go back to sign-in' })).toHaveAttribute('href', '/admin/login');
   await disclosure.press('Enter');
   await expect(setupKey).toBeVisible();
   const secret = await setupKey.innerText();

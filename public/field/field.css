@@ -506,20 +506,11 @@ html:has(.coach-pinned) { scroll-padding-bottom: calc(var(--tabs-h) + var(--tap)
    still get a 48px target. */
 .coach-link { display: inline-flex; align-items: center; min-block-size: var(--tap); font-weight: 600; }
 
-/* Keep focus visible inside controls and under labels. */
+/* Text fields use the shared focus styles from components.css. */
 :focus { outline: none; }
-.srca-control:focus-visible {
-  background-color: var(--pale-blue);
-  box-shadow: inset 0 -2px var(--navy);
-}
 :is(a, button, summary):focus-visible,
 :is(.choice, .types label):has(input:focus-visible) {
   text-decoration-line: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: var(--space-1);
-}
-@media (forced-colors: active) {
-  .srca-control:focus-visible {
-    border-block-end: var(--space-1) solid Highlight;
-  }
 }

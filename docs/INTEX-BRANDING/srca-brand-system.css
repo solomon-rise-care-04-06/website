@@ -238,7 +238,6 @@
 .srca :is(.srca-input, .srca-select, .srca-textarea)[aria-invalid='true'] { border-color: var(--srca-error); }
 .srca :is(.srca-input, .srca-select, .srca-textarea):focus {
   outline: none;
-  background-color: var(--srca-pale-blue);
   box-shadow: inset 0 -2px var(--srca-navy);
 
   &:where(select) {

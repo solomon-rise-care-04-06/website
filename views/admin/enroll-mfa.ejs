@@ -13,7 +13,7 @@
         <% } %>
         <% if (qrError) { %><p class="admin-auth-footnote" role="status"><%= qrError %></p><% } %>
         <details class="admin-enroll-manual"<%= qrCode ? '' : ' open' %>>
-          <summary><%= qrCode ? 'QR code not working?' : 'Manual setup' %></summary>
+          <summary class="admin-enroll-action"><%= qrCode ? 'QR code not working?' : 'Manual setup' %></summary>
           <p>Add an account named <strong>Solomon Rise &amp; Care</strong> using this key. Choose time-based if prompted.</p>
           <p class="admin-secret"><code><%= secret %></code></p>
         </details>
@@ -34,13 +34,13 @@
             <button class="srca-button srca-button--secondary" type="submit">Skip for now</button>
           </form>
           <% } %>
-          <a class="srca-link" href="/admin/login">Cancel</a>
+          <a class="srca-link admin-enroll-action" href="/admin/login">Go back to sign-in</a>
         </div>
       </div>
     </div>
     <% } else { %>
     <% if (error) { %><p class="admin-auth-error" role="alert"><%= error %></p><% } %>
-    <a class="srca-link" href="/admin/login">Start over</a>
+    <a class="srca-link admin-enroll-action" href="/admin/login">Go back to sign-in</a>
     <% } %>
   </section>
 </main>
