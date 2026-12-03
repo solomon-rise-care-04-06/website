@@ -72,7 +72,7 @@ test.describe('field screens (360x740 phone)', () => {
     await check('home');
 
     await page.locator('#tabs a[data-tab=new]').click();
-    await expect(page.locator('#f-location')).toContainText('Location');
+    await expect(page.locator('#f-location')).toContainText('Your location saved');
     await check('new entry');
 
     await page.locator('#tabs a[data-tab=coach]').click();
