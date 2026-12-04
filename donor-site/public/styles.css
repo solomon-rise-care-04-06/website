@@ -1276,8 +1276,16 @@ body {
 
 .news-issue-page:not(.news-issue-inline) { padding-block: var(--section-spacing); }
 .page-content .news-issue-back { margin-block-end: var(--space-4); }
-.news-issue-layout { display: grid; gap: var(--photo-text-gap); }
-.news-issue-copy { min-inline-size: 0; max-inline-size: 42rem; inline-size: 100%; margin-inline: auto; }
+/* One centred column at every width, cover included. 38rem keeps body
+   text (Nunito Sans at --text-body) to about 70-75 characters a line.
+   Same rule for /news and /news/<slug>. */
+.news-issue-layout {
+  display: grid;
+  gap: var(--photo-text-gap);
+  max-inline-size: 38rem;
+  margin-inline: auto;
+}
+.news-issue-copy { min-inline-size: 0; }
 .news-issue-cover { margin: 0; }
 .news-issue-layout > .news-issue-cover img {
   inline-size: 100%;
@@ -1335,48 +1343,10 @@ body {
 
 .news-issue-inline h4,
 .news-issue-inline h5 {
-  margin: var(--space-4) 0 var(--space-2);
+  margin: var(--space-5) 0 var(--space-2);
   font-size: var(--text-h3);
   font-weight: var(--font-weight-heading);
   line-height: var(--leading-heading);
-}
-
-/* Wide screens: the latest issue uses the card's full width in two columns
-   instead of one narrow centred column with blank space either side.
-   With a cover: photo left (stays in view while reading), words right.
-   Without one: title, date and summary left, the newsletter text right. */
-@media (min-width: 64rem) {
-  .news-issue-inline .news-issue-layout:has(> .news-issue-cover) {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-    align-items: start;
-  }
-  .news-issue-inline .news-issue-layout > .news-issue-cover {
-    position: sticky;
-    inset-block-start: var(--space-5);
-  }
-  .news-issue-inline .news-issue-layout > .news-issue-cover img {
-    aspect-ratio: var(--card-image-ratio);
-    max-block-size: none;
-  }
-  .news-issue-inline .news-issue-copy { max-inline-size: none; margin: 0; }
-  .news-issue-inline .news-issue-layout:not(:has(> .news-issue-cover)) .news-issue-copy {
-    display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-    column-gap: var(--photo-text-gap);
-    align-items: start;
-  }
-  .news-issue-inline .news-issue-layout:not(:has(> .news-issue-cover)) .news-issue-copy > header {
-    grid-column: 1;
-    grid-row: 1 / span 3;
-    position: sticky;
-    inset-block-start: var(--space-5);
-  }
-  .news-issue-inline .news-issue-layout:not(:has(> .news-issue-cover)) .news-issue-copy > :not(header) { grid-column: 2; }
-  .news-issue-inline .news-issue-layout:not(:has(> .news-issue-cover)) .news-issue-body {
-    margin-block-start: 0;
-    padding-block-start: 0;
-    border-block-start: 0;
-  }
 }
 
 /* Past issues: always visible, one card per issue, the whole card a link. */
