@@ -140,7 +140,7 @@ describeDb('site content: drafts, publishing, history', () => {
   it('viewers read every page but every change gets 403; POSTs need the CSRF token', async () => {
     const list = await get('/admin/content', 'viewer').expect(200);
     expect(list.text).toContain('Content Test Bakery');
-    expect(list.text).toContain('href="/admin/content" aria-current="page"');
+    expect(list.text).toMatch(/href="\/admin\/content"[^>]*aria-current="page"/);
     const item = await get(`/admin/businesses/${ids.business}`, 'viewer').expect(200);
     expect(item.text).not.toContain('Save draft');
     expect(item.text).not.toContain('Restore as draft');

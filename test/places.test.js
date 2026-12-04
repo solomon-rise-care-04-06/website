@@ -135,7 +135,7 @@ describeDb('/admin/places', () => {
     const list = await get('/admin/places', 'viewer');
     expect(list.status).toBe(200);
     expect(list.text).toContain(`Test Places Read ${TAG}`);
-    expect(list.text).toContain('href="/admin/places" aria-current="page"');   // the nav item, current
+    expect(list.text).toMatch(/href="\/admin\/places"[^>]*aria-current="page"/);   // the nav item, current
     expect(list.text).not.toContain('/admin/places/new');
     const page = await get(`/admin/places/project/${id}`, 'viewer');
     expect(page.status).toBe(200);
