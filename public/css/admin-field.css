@@ -25,6 +25,11 @@
 /* Review status controls and pagination. */
 .review-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block: 0 var(--space-4); }
 .review-tabs .srca-button { min-block-size: var(--control-height); padding: var(--space-1) clamp(var(--space-2), 1.25vw, var(--space-3)); }
+/* 48px tap targets (admin-mobile spec). Tabs are visible boxes, so they
+   grow; the settings summary has no box, so only its hit area grows
+   (transparent padding, equal negative margin: nothing moves). */
+.review-tabs .srca-button { min-block-size: 3rem; }
+.crm-focus-settings > summary { padding-block: 0.6875rem; margin-block: -0.6875rem; }
 .review-pager { display: flex; flex-wrap: wrap; gap: var(--space-5); margin-block: var(--space-5); }
 
 .review-timezone { margin: 0 0 var(--space-2); color: var(--placeholder-text); text-align: end; font-size: var(--text-small); }
