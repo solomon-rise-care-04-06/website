@@ -6,7 +6,7 @@ Audited on 2026-12-03 against `origin/main` at `1646526` (after #102). Read-only
 
 **Test run.** `npx vitest run`: 37 files, **473 passed, 0 failed** (about 29 s). Playwright: only `test/e2e/admin-mobile.spec.js` was run, to settle the tap-target known issue (3 of 3 passed). No other spec was re-run for this audit.
 
-**Totals:** 38 Done, 17 Partial, 1 Missing, 2 Not code (58 rows).
+**Totals:** 39 Done, 16 Partial, 1 Missing, 2 Not code (58 rows).
 
 ## Public site
 
@@ -95,7 +95,7 @@ Audited on 2026-12-03 against `origin/main` at `1646526` (after #102). Read-only
 | Threat model doc | Done | `docs/handoff.md#threat-model` (lines 9-25). | None. |
 | WCAG 2.2 AA: axe tests, labels, alt text, keyboard access | Partial | axe (`@axe-core/playwright`) runs in `test/e2e/a11y.spec.js` and 9 other specs. Keyboard: `form-focus.spec.js`, `field-combobox.spec.js`. Every `<img>` on the public pages checked has `alt`. **Covered by axe:** field app (sign-in, PIN, home, new entry, Coach, cards, sync status); `/admin/login` and authenticator setup; `/admin`, `/admin/okrs`; `/admin/review` (list and entry), `/admin/conflicts` (list and detail), withdraw and remove confirm pages, `/admin/field-devices`, `/admin/playbook`; `/admin/newsletters` (list, draft, issue, delete); `/admin/inquiries` (list, filtered, record as editor and viewer); `/admin/projects` and the university panel; `/admin/content`, `/admin/businesses/:id`, `/admin/pages/:id`; `/admin/places` (list, new, project, business); `/admin/site/documents`, `/admin/site/partners/new`; `/admin/staff`; public `/about`, `/accountability`, `/contact`, `/news`, `/news/:slug`. | **Not covered by axe:** `/` and `/home`, `/our-work/job-creation`, `/our-work/education`, `/our-work/basic-needs`, `/our-work/impact-map` (Leaflet), `/give`, `/contact?type=...` with the form open, `/admin/audit`, `/admin/mfa`, `/admin/site/team`, `/admin/inquiries/:id/work/:kind`, `/admin/newsletters/subscribers`. |
 | Admin guide, technical README, runbook for common tasks | Done | `docs/admin-guide-content.md`, `docs/admin-guide-field.md`, `docs/admin-guide-projects.md`, `README.md`, `docs/runbook.md` (deploy, health, restore, rotate secrets, sync and photo troubleshooting, migrations 001 to 011). | None. |
-| AI disclosure statement | Partial | `docs/ai-disclosure.md`. | Three of the four team sections are marked "DRAFT, ... to confirm" (Ashlynne, Frankie, Heidi). |
+| AI disclosure statement | Done | `docs/ai-disclosure.md` and the submitted `docs/INTEX-Team-4-06-AI-Disclosure.pdf` (#106). | All four team sections confirmed by each member (updated after the audit). |
 
 ## Class (code side)
 
