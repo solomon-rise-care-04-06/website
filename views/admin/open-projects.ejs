@@ -15,8 +15,21 @@
         <a class="srca-button srca-button--secondary" href="/admin/projects/university">University applications</a>
       </nav>
     </div>
+    <%- include('field/list-filters', {
+      action: '/admin/projects',
+      name: 'active work',
+      hidden: {},
+      clearHref: '/admin/projects',
+      filters,
+      countText: `${work.length} ${work.length === 1 ? 'item' : 'items'}${filters.active ? (work.length === 1 ? ' matches' : ' match') : ''}`,
+      fields: [
+        { key: 'q', label: 'Search by name', type: 'search' },
+        { key: 'pillar', label: 'Pillar', type: 'select', all: 'All pillars', options: pillars.map((p) => [p.slug, p.name]) },
+        { key: 'status', label: 'Status', type: 'select', all: 'All statuses', options: WORK_STATUSES.map((k) => [k, statuses[k]]) },
+      ],
+    }) %>
     <% if (!work.length) { %>
-    <p>No active projects or businesses.</p>
+    <p><%= filters.active ? 'Nothing matches these filters. Try fewer filters, or clear them.' : 'No active projects or businesses.' %></p>
     <% } else { %>
     <div class="srca-table-wrap">
       <table class="srca-table crm-table admin-cards">

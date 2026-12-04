@@ -16,6 +16,7 @@ const uni = require('../lib/university');
 const { listInquiryWorkSources } = require('../lib/crm');
 const { query } = require('../db/pool');
 const { saveSession } = require('../lib/session-save');
+const { parseFilters, buildWhere, matchRow } = require('../lib/list-filters');
 
 const router = express.Router();
 const canRead = [requireLogin('admin', 'editor', 'viewer'), requirePermission('projects:read')];
@@ -60,31 +61,49 @@ async function renderList(req, res, { status = 200, message = null, values = {} 
     title: 'University projects', projects, pillars, message: flash, values,
   });
 }
-router.get('/projects', ...canRead, privatePage, async (_req, res, next) => {
+// Search and filters for Active work (lib/list-filters.js).
+const WORK_STATUSES = ['active', 'startup', 'operating', 'open', 'funded'];
+const WORK_FILTERS = Object.freeze({
+  q: { kind: 'search', label: 'Search by name', columns: ['w.name', 'w.related_project'] },
+  pillar: { kind: 'slug', label: 'Pillar', column: 'w.pillar_slug' },
+  status: { kind: 'enum', label: 'Status', column: 'w.status', values: WORK_STATUSES },
+});
+
+router.get('/projects', ...canRead, privatePage, async (req, res, next) => {
   try {
-    const [{ rows }, universityProjects, sources] = await Promise.all([
-      query(`SELECT 'project' AS kind, p.project_id AS id, p.name, p.status, p.is_public,
-                    pl.name AS pillar, NULL::text AS related_project
+    const filters = parseFilters(WORK_FILTERS, req.query);
+    const params = [];
+    const { clauses } = buildWhere(WORK_FILTERS, filters.values, params);
+    const [{ rows }, universityProjects, sources, { rows: pillars }] = await Promise.all([
+      query(`SELECT * FROM (
+             SELECT 'project' AS kind, p.project_id AS id, p.name, p.status, p.is_public,
+                    pl.name AS pillar, pl.slug AS pillar_slug, NULL::text AS related_project
                FROM project p JOIN pillar pl USING (pillar_id)
               WHERE p.status = 'active'
               UNION ALL
              SELECT 'business', b.business_id, b.name, b.status, b.is_public,
-                    pl.name, p.name
+                    pl.name, pl.slug, p.name
                FROM business b JOIN pillar pl USING (pillar_id)
                JOIN project p USING (project_id)
-              WHERE b.status IN ('active', 'operating', 'startup')`),
+              WHERE b.status IN ('active', 'operating', 'startup')
+             ) w
+             ${clauses.length ? `WHERE ${clauses.join(' AND ')}` : ''}`, params),
       uni.listProjects(),
       listInquiryWorkSources(),
+      query(`SELECT pillar_id, slug, name FROM pillar ORDER BY sort_order, name`),
     ]);
+    const slugOf = new Map(pillars.map((p) => [p.pillar_id, p.slug]));
     const inquiryByWork = new Map(sources.map((row) => [
       row.project_id ? `project-${row.project_id}` : `business-${row.business_id}`, row.inquiry_id,
     ]));
     const work = rows.map((row) => ({ ...row, inquiry_id: inquiryByWork.get(`${row.kind}-${row.id}`) }));
-    work.push(...universityProjects.filter((p) => p.accepting || p.status === 'funded').map((p) => ({
-      kind: 'university', id: p.uproject_id, name: p.title, pillar: p.pillar_name, status: p.status,
-    })));
+    // University projects come from lib/university.js (its "accepting" rule),
+    // so the same filters are applied here rather than in SQL.
+    work.push(...universityProjects.filter((p) => p.accepting || p.status === 'funded')
+      .filter((p) => matchRow(WORK_FILTERS, filters.values, { q: [p.title], pillar: slugOf.get(p.pillar_id), status: p.status }))
+      .map((p) => ({ kind: 'university', id: p.uproject_id, name: p.title, pillar: p.pillar_name, status: p.status })));
     work.sort((a, b) => a.name.localeCompare(b.name, 'en-AU') || a.kind.localeCompare(b.kind) || a.id - b.id);
-    res.render('admin/open-projects', { title: 'Open projects', work });
+    res.render('admin/open-projects', { title: 'Open projects', work, filters, pillars, WORK_STATUSES });
   } catch (error) { next(error); }
 });
 
