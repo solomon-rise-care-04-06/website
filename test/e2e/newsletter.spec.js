@@ -163,9 +163,11 @@ test('choose a cover, edit a draft, add a source, publish to /news, then hide it
 
   const subscribe = inline.getByRole('link', { name: 'Subscribe to Newsletter' });
   const signup = pub.getByRole('dialog', { name: 'Subscribe to Newsletter' });
-  const pastIssues = pub.getByText('Past issues', { exact: true });
-  const pastIssuesPosition = () => pastIssues.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
-  const pastIssuesTop = await pastIssuesPosition();
+  // Opening the signup must not push the page below it (the footer is
+  // always below, whether or not there are past issues).
+  const below = pub.locator('.site-footer');
+  const belowPosition = () => below.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+  const belowTop = await belowPosition();
   await expect(subscribe).toHaveCSS('padding-inline-start', '12px');
   await subscribe.click();
   await expect(pub).toHaveURL('/news');
@@ -174,7 +176,7 @@ test('choose a cover, edit a draft, add a source, publish to /news, then hide it
   await expect(signup.getByRole('button', { name: 'Sign up' })).toHaveCSS('min-block-size', '44px');
   await expect(signup.getByRole('textbox', { name: 'Email' })).toBeFocused();
   await expect(signup.getByRole('checkbox', { name: 'I agree to receive newsletter emails.' })).toBeVisible();
-  expect(await pastIssuesPosition()).toBeCloseTo(pastIssuesTop);
+  expect(await belowPosition()).toBeCloseTo(belowTop);
   await pub.keyboard.press('Escape');
   await expect(signup).toBeHidden();
   await expect(subscribe).toBeFocused();

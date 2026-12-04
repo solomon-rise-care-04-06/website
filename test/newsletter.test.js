@@ -158,7 +158,7 @@ it('sanitizeBody keeps only the allowlist: no script, no img, no event handlers,
     '<h2>Hi</h2><p><a>a</a><a>b</a><a>c</a><a href="https://srca.org/x">d</a><a href="/news">e</a>f</p>');
 });
 
-it('renders the full latest issue inline and links to past issues', () => {
+it('renders the full latest issue in its own card, then past issues as cards', () => {
   const latest = {
     slug: '2025-03-15-to-2025-03-28',
     subject: 'Latest & greatest',
@@ -179,14 +179,23 @@ it('renders the full latest issue inline and links to past issues', () => {
   expect(html).not.toContain('/donor-assets/photos/impact-map-water-tank.webp');
   expect(html).toMatch(/<figure class="news-photo news-issue-cover">[\s\S]*?<\/figure>\s*<div class="news-issue-copy">/);
   expect(html).not.toContain(`href="/news/${latest.slug}"`);
-  expect(html).toContain(`href="/news/${SLUG}">Past issue</a>`);
-  expect(html).toContain('<span class="srca-small">Published <time datetime="2025-02-28T01:00:00.000Z">28 February 2025</time></span>');
-  expect(html).toMatch(/<details class="news-issues">\s*<summary>Past issues<\/summary>\s*<ul>/);
+  expect(html).toContain('<p class="news-issue-label">Latest issue</p>');
+  // Past issues: always visible (no toggle), one card each with cover, date, title link and summary.
+  expect(html).not.toContain('<details class="news-issues">');
+  expect(html).toMatch(/<section class="news-past" aria-labelledby="news-past-title">\s*<h3 class="srca-h3 srca-heading--hunter" id="news-past-title">Past issues<\/h3>/);
+  expect(html).toContain(`<h4 class="news-past-title"><a href="/news/${SLUG}">Past issue</a></h4>`);
+  expect(html).toContain('<p class="news-past-date">Published <time datetime="2025-02-28T01:00:00.000Z">28 February 2025</time></p>');
+  expect(html).toContain('<p class="news-past-summary">A short summary.</p>');
+  expect(html).toMatch(/<img class="news-past-cover" src="\/photo\.webp" alt=""/);
   expect(html.indexOf('A new shelf of books.')).toBeLessThan(html.indexOf(signup));
-  expect(html).toMatch(/A new shelf of books\.<\/p>\s*<\/section>\s*<\/div>\s*<\/div>\s*<details id="newsletter-signup">/);
+  // The signup sits inside the latest issue's text column, after its body.
+  expect(html).toMatch(/A new shelf of books\.<\/p>\s*<\/section>\s*<details id="newsletter-signup"><\/details>\s*<\/div>\s*<\/div>/);
   expect(html.indexOf(signup)).toBeLessThan(html.indexOf('Past issues'));
   expect(html).not.toContain('Archived text.');
-  expect(newsletter.renderNewsList([latest])).toMatch(/<details class="news-issues">\s*<summary>Past issues<\/summary>\s*<p class="srca-small">No past issues yet\.<\/p>/);
+  // No older issues: no empty archive section.
+  expect(newsletter.renderNewsList([latest])).not.toContain('news-past');
+  // An older issue without a photo still gets a cover, so the cards line up.
+  expect(newsletter.renderNewsList([latest, { ...older, cover: null }])).toContain('<img class="news-past-cover" src="/donor-assets/photos/impact-map-water-tank.webp" alt=""');
   expect(newsletter.renderNewsList([])).toContain('Newsletter issues will appear here');
   const withoutCover = newsletter.renderNewsIssue({ ...latest, cover: null });
   expect(withoutCover).toContain('>Latest &amp; greatest</h1>');
