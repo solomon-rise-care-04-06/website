@@ -202,7 +202,7 @@ Change the **Subject**, **Summary**, and **Text**, then choose **Save draft**. T
 - `{fig:3}` shows figure 3 from the table. Don't type numbers yourself if a figure exists for it.
 - A paragraph holding only `<p>{story:…}</p>` or `<p>{photo:…}</p>` shows that story or photo. Delete the paragraph to leave it out; move it to move it.
 
-A cover photo is optional. Save any text edits before setting the cover or changing sources. Under **Cover photo**, pick a photo and choose **Set cover photo**. The picker only shows eligible photos from the linked sources. Setting the cover moves its photo placeholder to the top of the saved text. If its consent is withdrawn, News uses the next eligible photo in the issue. With no eligible photos left, the issue appears without a cover.
+A cover photo is optional. Save any text edits before setting the cover or changing sources. Under **Cover photo**, pick a photo and choose **Set cover photo**. The picker only shows eligible photos from the linked sources. Setting the cover moves its photo placeholder to the top of the saved text. If its consent is withdrawn, News uses the next eligible photo in the issue. With no eligible photos left, News displays the site's decorative cover.
 
 **Publishing**
 
