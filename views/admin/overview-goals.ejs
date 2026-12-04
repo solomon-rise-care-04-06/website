@@ -1,3 +1,7 @@
+<%# IS 403 (meaningful metric): progress toward each team goal (key result) as
+    a percent with its target, so staff see how far off track a goal is, not
+    just a raw count. "Not enough data yet" instead of 0% when there's no
+    denominator, so a new goal doesn't look like a failure. %>
 <%# Hide the Overview goals if the key results could not be loaded. %>
 <% if (locals.goals && goals.length) { %>
 <section class="admin-section okr-summary" aria-labelledby="goals-title">

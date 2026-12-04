@@ -1,3 +1,6 @@
+/* IS 403 (public landing page): styles for the public site. Colors and type
+   come from the shared brand tokens (tokens.css), so pages match the brand.
+   font-display: swap shows text right away while the brand font loads. */
 @font-face {
   font-family: "Nunito Sans";
   src: url("/donor-assets/brand/NunitoSans-250.ttf") format("truetype");

@@ -1,4 +1,9 @@
+
 <%# The donor funding chart's row layout, used on the Goals page. %>
+<%# IS 403 (meaningful metric): the detailed view behind the Overview goals.
+    Each row shows the raw "X of Y" next to the percent, and the "as of" date
+    shows once when every figure shares it, so staff can check where a figure
+    came from and how fresh it is. %>
 <%
   const datedResults = results.filter((kr) => kr.asOf).map((kr) => ({ title: kr.title, day: showDay(kr.asOf) }));
   const asOf = datedResults[0]?.day;

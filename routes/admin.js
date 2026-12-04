@@ -2,6 +2,12 @@
 // account management is separate from editor workflow permissions.
 // MFA policy (lib/auth.js): required for admin, editor and viewer; recommended
 // for field agents, who may choose "Skip for now" at first sign-in.
+//
+// IS 403 (login + access control, meaningful metric): staff sign-in, MFA and
+// logout, then the staff dashboard (GET /) that shows signed-in users their
+// metrics. Main decision: sign-in is two steps (password, then a 6-digit
+// authenticator code) and the session only counts as logged in after both,
+// because a leaked password alone must not open donor and field records.
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const QRCode = require('qrcode');
@@ -32,6 +38,10 @@ const AUTH_STYLESHEETS = ['/css/tokens.css', '/css/components.css?v=2', '/css/fo
 // admin-goals.css (Overview strip and action list) is Michael's, Dec 2026,
 // kept out of admin.css. The nav is styled by admin-chrome.css (#75).
 const ADMIN_STYLESHEETS = ['/css/tokens.css', '/css/components.css?v=2', '/css/fonts.css', '/css/admin.css?v=7', '/css/admin-goals.css?v=13'];
+// 10 failed tries per 15 minutes slows password and code guessing.
+// skipSuccessfulRequests: staff who type their password right aren't counted.
+// The Postgres store shares the count across every Beanstalk instance;
+// an in-memory count would reset per instance and let guesses spread out.
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
@@ -62,6 +72,9 @@ function isLocalPreviewRequest(req) {
   }
 }
 
+// The page to return to after sign-in. Only /admin paths are allowed, so a
+// crafted login link can't bounce a staff member to another site (open
+// redirect). "//" and line breaks are refused for the same reason.
 function safeNext(value) {
   if (typeof value === 'string' && (value === '/admin' || value.startsWith('/admin/'))
     && !value.startsWith('//') && !/[\r\n]/.test(value)) return value;
@@ -69,6 +82,8 @@ function safeNext(value) {
 }
 
 function renderLogin(req, res, { error = '', status = 200, next = '/admin' } = {}) {
+  // no-store on every auth page: a shared office browser's Back button must not
+  // show a cached sign-in form with its CSRF token.
   res.set('Cache-Control', 'no-store');
   res.status(status).render('admin/login', {
     title: 'Staff sign in',
@@ -79,12 +94,19 @@ function renderLogin(req, res, { error = '', status = 200, next = '/admin' } = {
   });
 }
 
+// A new session ID at each step up in trust (password passed, MFA passed).
+// This stops session fixation: an ID an attacker planted before sign-in is
+// thrown away, so it never becomes a logged-in session.
 function sessionRegenerate(req) {
   return new Promise((resolve, reject) => {
     req.session.regenerate((error) => (error ? reject(error) : resolve()));
   });
 }
 
+// The half-signed-in user between the password and the MFA code. Only their ID
+// is kept in the session, and it expires after 10 minutes, so an abandoned
+// sign-in can't be finished later. The account is re-read so a disable in the
+// meantime still blocks it.
 async function loadPendingUser(req) {
   const userId = req.session?.pendingAuthUserId;
   const startedAt = req.session?.pendingAuthStartedAt;
@@ -102,6 +124,8 @@ async function loadPendingUser(req) {
 async function completeLogin(req, res, user, { withAuthenticator = true } = {}) {
   const next = safeNext(req.session.pendingNext);
   await sessionRegenerate(req);
+  // Field agents only set up their account here; they get no staff session
+  // and do their work in the field app, which signs in on its own.
   if (user.role === 'field') {
     return res.set('Cache-Control', 'no-store').render('admin/field-ready', {
       title: 'Field app setup complete',
@@ -240,6 +264,8 @@ router.post('/login', loginLimiter, requireCsrf, async (req, res) => {
       if (passwordMatches) await passSignInAttempt(attempt, req.ip); // writes 'field_login' (append-only)
       else await failSignInAttempt(account.user_id, req.ip);
     }
+    // One message for every failure (no such email, wrong password, locked,
+    // disabled), so the form can't be used to find out which emails have accounts.
     if (!account || locked || !passwordMatches || !account.is_active || !STAFF_ROLES.includes(account.role)) {
       return renderLogin(req, res, { error: 'Email or password is incorrect.', status: 401, next });
     }
@@ -247,6 +273,8 @@ router.post('/login', loginLimiter, requireCsrf, async (req, res) => {
       return renderLogin(req, res, { error: 'MFA is not configured correctly. Contact an administrator.', status: 503, next });
     }
 
+    // Password is right, but this is not a login yet: only pendingAuthUserId
+    // is set, never session.user, until the MFA step passes.
     await sessionRegenerate(req);
     req.session.pendingAuthUserId = account.user_id;
     req.session.pendingAuthStartedAt = Date.now();
@@ -286,6 +314,10 @@ router.post('/mfa', mfaLimiter, requireCsrf, async (req, res) => {
     const matchedStep = verifyTotp(secret, token);
     if (matchedStep === null) return renderMfa(req, res, { error: 'That code was not accepted. Check the current code and try again.', status: 401 });
 
+    // Records the code's time step and only succeeds if it's newer than the
+    // last one used, so a code seen over someone's shoulder can't be replayed
+    // while it's still valid. One SQL statement, so two requests racing with
+    // the same code can't both pass.
     const update = await query(
       `WITH verified AS (
          UPDATE app_user SET mfa_last_used_step = $1
@@ -319,6 +351,8 @@ router.get('/enroll-mfa', async (req, res) => {
     if (!account) return renderLogin(req, res, { error: 'Your sign-in session expired. Please start again.', status: 401 });
     if (account.mfa_enabled && account.mfa_secret_enc) return res.redirect('/admin/mfa');
 
+    // The new secret is kept encrypted even in the session row, and is saved
+    // to the account only after the user proves their app works (POST below).
     let encryptedSecret = req.session.pendingTotpSecret;
     if (!encryptedSecret) {
       encryptedSecret = encryptTotpSecret(generateTotpSecret());
@@ -398,13 +432,23 @@ router.post('/enroll-mfa/skip', mfaLimiter, requireCsrf, async (req, res) => {
   }
 });
 
+// Logout is a POST with a CSRF token, not a GET link, so another site can't
+// sign staff out. destroy() deletes the session row in Postgres, so the old
+// cookie is useless even if it was copied.
 router.post('/logout', requireCsrf, (req, res) => {
   req.session.destroy(() => res.redirect('/'));
 });
 
 // All routes below require a fresh password + MFA session.
+// This sits after the sign-in routes on purpose: they must stay reachable by
+// someone who isn't logged in yet.
 router.use(requireLogin());
 
+// The staff dashboard: the first page after sign-in and where logged-in users
+// see their metrics (field queues, goal progress, open actions).
+// Two checks: requireLogin above (who are you?) and dashboard:view here
+// (may your role see this?). The page is no-store so the figures are always
+// current and never cached on a shared computer.
 router.get('/', requirePermission('dashboard:view'), async (req, res) => {
   const user = req.session.user;
   const overview = user.localPreview
@@ -415,6 +459,8 @@ router.get('/', requirePermission('dashboard:view'), async (req, res) => {
     title: 'Staff dashboard',
     user,
     roleLabel: user.localPreview ? 'Local preview' : (ROLE_LABELS[user.role] || 'Staff'),
+    // These only decide which links to show. /staff and /audit check the same
+    // permission themselves, so a hidden link isn't the only protection.
     canManageStaff: !user.localPreview && hasPermission(user.role, 'staff:manage'),
     canReadAudit: !user.localPreview && hasPermission(user.role, 'audit:read'),
     ...overview,

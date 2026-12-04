@@ -1,5 +1,11 @@
 // SRCA web app entry point.
 //
+// IS 403 (cookies): the staff login is kept in a session cookie, set up below
+// (sessionOptions). The cookie holds only a random session ID; the session data
+// itself lives in Postgres. Main decision: the cookie is httpOnly, sameSite
+// 'lax', HTTPS-only in production and lasts one workday, so a stolen or
+// forgotten login has a small window.
+//
 // Why one Express app instead of three: the public site, the admin site and the
 // field app share one database, one login system and one deploy. On Elastic
 // Beanstalk that means one environment to pay for and one thing for SRCA to keep
@@ -66,16 +72,32 @@ app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1d' }));
 // in when Beanstalk routes them to a different instance in the other AZ. Without
 // a DATABASE_URL (local dev with no DB) we fall back to the in-memory store.
 const sessionOptions = {
+  // Signs the cookie so a visitor can't forge a session ID. It comes from the
+  // environment, never from code; the fallback is for local dev only and is
+  // refused in production by the check below.
   secret: process.env.SESSION_SECRET || 'dev-only-change-me',
+  // resave false: don't rewrite an unchanged session on every request, which
+  // would also let a slow request overwrite a newer one (see lib/session-save.js).
   resave: false,
+  // saveUninitialized false: public visitors get no cookie and no session row
+  // until they start signing in, so the donor site sets no tracking cookie.
   saveUninitialized: false,
   cookie: {
+    // httpOnly: page JavaScript can't read the cookie, so an XSS bug can't
+    // steal a staff login.
     httpOnly: true,
+    // 'lax' blocks the cookie on cross-site POSTs (a CSRF layer next to the
+    // form tokens in middleware/csrf.js) but still sends it when someone
+    // follows a link to us, so staff stay signed in from an emailed link.
     sameSite: 'lax',
+    // HTTPS-only in production so the cookie never crosses the network in the
+    // clear. Off locally because dev runs on plain http://localhost.
     secure: process.env.NODE_ENV === 'production',
     maxAge: 1000 * 60 * 60 * 8, // one workday
   },
 };
+// Fail at startup rather than run production with a guessable cookie secret
+// or a missing MFA key.
 if (process.env.NODE_ENV === 'production' && (!process.env.SESSION_SECRET || process.env.SESSION_SECRET === 'dev-only-change-me')) {
   throw new Error('SESSION_SECRET must be configured before running in production.');
 }
@@ -84,6 +106,8 @@ if (process.env.NODE_ENV === 'production' && !/^[a-f0-9]{64}$/i.test(process.env
 }
 if (pool) {
   const PgStore = require('connect-pg-simple')(session);
+  // createTableIfMissing false: the session table comes from our migrations,
+  // so the app's database user doesn't need permission to create tables.
   sessionOptions.store = new PgStore({ pool, createTableIfMissing: false });
 }
 app.use(session(sessionOptions));
@@ -99,10 +123,9 @@ app.get('/healthz', (req, res) => res.status(200).send('ok'));
 const { createDbHealth, dbHealthHandler } = require('./lib/db-health');
 app.get('/healthz/db', dbHealthHandler(createDbHealth({ getPool: () => require('./db/pool').pool })));
 
-// Michael's review queue (and Phase 4 conflicts) goes first so its paths are
-// answered there; everything else under /admin falls through to Heidi's router.
 // Nav links that depend on the signed-in role, for every /admin page
-// (views/admin/navigation.ejs reads them from res.locals).
+// (views/admin/navigation.ejs reads them from res.locals). Hiding a link is
+// only a convenience; each route still checks its own permission.
 app.use('/admin', (req, res, next) => {
   const role = req.session?.user?.role;
   const { hasPermission } = require('./middleware/permissions');
@@ -119,6 +142,9 @@ app.use('/admin', (req, res, next) => {
   res.locals.adminNav = require('./lib/admin-nav');
   next();
 });
+// The feature routers (goals, review queue and conflicts, CRM, projects,
+// places, content) are mounted before routes/admin.js, so their paths are
+// answered there; everything else under /admin falls through to it.
 // Goals page (/admin/okrs). Its own router, next to the other admin routers,
 // so routes/admin.js (Heidi's) doesn't grow.
 app.use('/admin', require('./routes/admin-okrs'));
