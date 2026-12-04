@@ -24,7 +24,7 @@ Owner: Michael (backup: Ash). The design and the reasons behind it are in [field
 
 | | |
 |---|---|
-| **Service** | Anthropic API (Claude, model `claude-opus-5-5` by default), Anthropic PBC, United States |
+| **Service** | Anthropic API (Claude, model `claude-haiku-5-5` in production, set by `ANTHROPIC_MODEL`; the code falls back to `claude-opus-5-5` only if it is unset), Anthropic PBC, United States |
 | **Where inference runs** | **United States only**: every request sets `inference_geo: "us"`, which costs **1.1x** the standard price ($4.40 input / $22 output per million tokens instead of $4 / $20) |
 | **What's sent** | The agent's question after scrubbing (names, phone numbers, emails replaced), the text of the 3 best-matching playbook cards, and optionally one business's monthly revenue, cost of goods and hours, **without the business name** |
 | **Never sent** | Business names, people's names, phone numbers, photos, GPS locations, consent records, anything about the people served |
@@ -37,7 +37,7 @@ Owner: Michael (backup: Ash). The design and the reasons behind it are in [field
 
 | | |
 |---|---|
-| **Service** | Same as the Coach: Anthropic API, model `claude-opus-5-5` by default, `inference_geo: "us"` (United States only), through `lib/ai.js`. Each call is logged in `ai_call_log` with `feature = 'newsletter_draft'`. |
+| **Service** | Same as the Coach: Anthropic API, model `claude-haiku-5-5` (`ANTHROPIC_MODEL`), `inference_geo: "us"` (United States only), through `lib/ai.js`. Each call is logged in `ai_call_log` with `feature = 'newsletter_draft'`. |
 | **When it runs** | Only when an Admin or Editor chooses **New draft** on `/admin/newsletters`. One call per draft. |
 | **What's sent** | The period; SRCA's pillar names; the names of the projects and businesses with approved entries in the period (which are marked to highlight); each figure as a placeholder (`{fig:3}`) with its label and value, all computed by SQL; each story as a placeholder (`{story:<id>}`) with only its project and pillar. The text also goes through `lib/scrub.js` (names from the period's consent records, phone numbers, emails). `buildNewsletterPrompt()` is a pure function and a test checks exactly what it produces. |
 | **Never sent** | Story titles or bodies, people's names, photos or photo ids, GPS locations, consent records, notes, agents' names, anything about the people served. |
@@ -49,7 +49,7 @@ Owner: Michael (backup: Ash). The design and the reasons behind it are in [field
 
 | | |
 |---|---|
-| **Service** | Same as the Coach: Anthropic API through `lib/ai.js` (`AI_DRIVER`, `ANTHROPIC_MODEL`, default `claude-opus-5-5`), US-only inference (`inference_geo: "us"`, 1.1x price) |
+| **Service** | Same as the Coach: Anthropic API through `lib/ai.js` (`AI_DRIVER`, `ANTHROPIC_MODEL` = `claude-haiku-5-5` in production), US-only inference (`inference_geo: "us"`, 1.1x price) |
 | **When it runs** | Only when an admin or editor presses **Suggest a merge** on an open conflict in `/admin/conflicts`. One call per press. Viewers can't; the server refuses them (403), and every POST needs Heidi's CSRF token and a same-origin request. |
 | **What's sent** | The entry type; "Agent A" / "Agent B" (never names); when each copy was recorded and synced; which copy is on the server; the app's own hints (which is newer, a reviewer edit, how far apart the locations are, empty versus filled); and for each **differing** field only, its label and the two values. Notes, story titles and roadblocks go through `lib/scrub.js` first (the two agents' names, names from their consent records, business names, phone numbers, emails). `buildConflictPrompt()` in `lib/conflicts.js` is a pure function; `test/conflicts-ai.test.js` checks its exact output. |
 | **Never sent** | Story text (only "story text differs, A is N words, B is M words"), GPS coordinates, photos or photo IDs, consent records, people's names, place and business names |
@@ -62,13 +62,13 @@ Owner: Michael (backup: Ash). The design and the reasons behind it are in [field
 
 | | |
 |---|---|
-| **Service** | Same as the Coach: Anthropic API through `lib/ai.js` (`AI_DRIVER`, `ANTHROPIC_MODEL`, default `claude-opus-5-5`), US-only inference (`inference_geo: "us"`, 1.1x price). Each call is one `ai_call_log` row with `feature = 'triage'`, tokens and cost; `ai_triage.call_id` points to it. |
+| **Service** | Same as the Coach: Anthropic API through `lib/ai.js` (`AI_DRIVER`, `ANTHROPIC_MODEL` = `claude-haiku-5-5` in production), US-only inference (`inference_geo: "us"`, 1.1x price). Each call is one `ai_call_log` row with `feature = 'triage'`, tokens and cost; `ai_triage.call_id` points to it. |
 | **When it runs** | Once for every new inquiry, **after** the contact form's response has been sent (it never slows or breaks the form), and again when an Admin or Editor presses **Run triage** on the inquiry's page. Viewers can't (403); every POST needs Heidi's CSRF token and a same-origin request. |
 | **What's sent** | The message after `lib/scrub.js` (the submitter's own first and last name, email addresses and phone numbers replaced with `[name]`, `[email]`, `[phone]`); the inquiry type chosen on the form; the organization name, the person's role, and their region (state and country). Also the three pillars, and each active staff member as `Staff <id>: role <role>; pillar focus: <pillars>`. `buildTriagePrompt()` in `lib/crm-ai.js` is a pure function; `test/crm-ai.test.js` checks its output. |
 | **Never sent** | The submitter's name, email address or phone number; staff names or emails; giving range, consent, newsletter or any other contact details; notes; anything about the people SRCA serves. |
 | **What comes back** | JSON: type, pillars, likely value (low, medium, high), spam yes or no, a suggested owner (one of the staff ids, or none), confidence and a one-line reason. Anything that isn't valid JSON with allowed values is treated as no answer. Nothing changes on the inquiry until staff press **Accept** or **Change** for a field; each change is an `ai_override` row (field, AI value, staff value, who, when). |
 | **Accuracy** | `docs/ai-accuracy.md`, from `node scripts/triage-accuracy.js --real` over 34 labelled test inquiries (`test/fixtures/inquiries-30.json`). The list page shows the live override rate (how often staff change a suggestion, last 90 days). |
-| **Monthly cost estimate** | About 700 tokens in and 150 out per inquiry. On `claude-opus-5-5` with US-only pricing that's under **$0.01 an inquiry**: about **$0.50 a month** at 50 inquiries, plus a little for reruns. Actual cost per call is in `ai_call_log.cost_usd`. |
+| **Monthly cost estimate** | About 700 tokens in and 150 out per inquiry. On `claude-haiku-5-5` that is about **$0.00016 an inquiry** (measured in [ai-accuracy.md](ai-accuracy.md)): about **$0.01 a month** at 50 inquiries, plus a little for reruns. Actual cost per call is in `ai_call_log.cost_usd`. |
 | **When the API is down or slow** | 15-second limit. If the API is down, slow, refuses, or replies with something unusable, the inquiry is saved as normal and stays **untriaged**; its page says "Untriaged: the AI was unavailable", and **Run triage** tries again. A rerun that fails keeps the earlier suggestions. `AI_DRIVER=fake` turns the AI off (a keyword-rule stand-in). |
 
 ## AI disclosure: inquiry reply draft (`draft_reply`)
