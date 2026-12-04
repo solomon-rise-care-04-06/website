@@ -12,6 +12,7 @@
 const path = require('path');
 const { Client } = require('pg');
 const { test, expect } = require('@playwright/test');
+const { choosePlace } = require('../helpers/field-place');
 const { createStaffSession } = require('../helpers/staff-session');
 
 const FIX = path.join(__dirname, '..', 'fixtures');
@@ -63,10 +64,11 @@ test('10 entries with photos made offline arrive exactly once', async ({ page, c
     } else {
       await group.getByLabel('Yes').check();
       const dialog = page.getByRole('dialog', { name: 'Who is in this photo?' });
+      await dialog.getByRole('button', { name: 'Add a person' }).click();
       await dialog.getByLabel('Their name').fill('Mere Tagini');
       await dialog.getByLabel('Said yes out loud').check();
       await dialog.getByLabel('OK to show on the SRCA website?').check();
-      await dialog.getByRole('button', { name: 'Add this person' }).click();
+      await dialog.getByRole('button', { name: 'Save person' }).click();
       await dialog.getByRole('button', { name: 'Done' }).click();
     }
     photoCount += 1;
@@ -75,7 +77,7 @@ test('10 entries with photos made offline arrive exactly once', async ({ page, c
     await page.getByRole('link', { name: 'New entry' }).click();
     await expect(page.getByRole('heading', { name: 'New entry' })).toBeVisible();
     if (type !== 'Visit') await page.locator('#f-type').getByText(type, { exact: true }).click();
-    await page.getByLabel('Project or business').selectOption({ label: place });
+    await choosePlace(page, place);
   }
   async function save() {
     await page.getByRole('button', { name: 'Save on this phone' }).click();

@@ -1,5 +1,5 @@
-// "Search projects and businesses" matching for the entry form. Pure functions, no DOM, so
-// they're unit-tested in test/field-client.test.js.
+// Matching for the entry form's "Project or business" combobox. Pure
+// functions, no DOM, so they're unit-tested in test/field-client.test.js.
 //
 // Every word typed must appear somewhere in the place's name, in any order,
 // ignoring case and accents: "auki water" and "water auki" both find
@@ -52,12 +52,23 @@ export function pickablePlaces(list, idKey, keepId = null) {
   return list.filter((p) => p.status !== 'closed' || (keepId != null && String(p[idKey]) === String(keepId)));
 }
 
-// The visible line between the search box and the list, so an agent who
-// types a name that matches several places sees why nothing was chosen.
-// Empty search: no line. (The wording is the PO's, Dec 2026.)
+// The visible line under the "Project or business" box while typing, so an
+// agent who types a name that matches several places sees how many there
+// are, and one who mistypes sees why the list is empty. Nothing typed: no
+// line. (The wording is the PO's, Dec 2026. Choosing is always a tap now,
+// so a single match is no longer chosen for the agent.)
 export function filterStatusText(query, count) {
   if (String(query ?? '').trim() === '') return '';
   if (count === 0) return 'No matches. Check the spelling or clear the search.';
-  if (count === 1) return '1 match — selected';
-  return `${count} matches — choose one below`;
+  return count === 1 ? '1 match' : `${count} matches`;
+}
+
+// Arrow keys in the combobox: the next (dir 1) or previous (dir -1) of the
+// options now shown, wrapping round at the ends. Nothing active yet: Down
+// starts at the first, Up at the last. No options: null.
+export function moveActive(values, current, dir) {
+  if (!values.length) return null;
+  const i = values.indexOf(current);
+  if (i === -1) return dir > 0 ? values[0] : values[values.length - 1];
+  return values[(i + dir + values.length) % values.length];
 }

@@ -6,6 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('@playwright/test');
+const { choosePlace } = require('../helpers/field-place');
 
 const OUT = process.env.SHOT_DIR || path.join('test-results', 'screenshots');
 
@@ -56,7 +57,7 @@ test('field screens at 360x740, and first-load size', async ({ page, context }) 
   await page.screenshot({ path: path.join(OUT, '2-new-entry.png') });
   await page.screenshot({ path: path.join(OUT, '2-new-entry-full.png'), fullPage: true });
   // With a place chosen: the one-line "pillar · place" summary appears.
-  await page.getByLabel('Project or business').selectOption({ label: 'Test School Literacy' });
+  await choosePlace(page, 'Test School Literacy');
   await expect(page.locator('#f-place-summary')).toBeVisible();
   await page.screenshot({ path: path.join(OUT, '2b-place-chosen.png') });
   await page.getByRole('button', { name: 'Save on this phone' }).scrollIntoViewIfNeeded();
@@ -71,7 +72,7 @@ test('field screens at 360x740, and first-load size', async ({ page, context }) 
   // ---------- sync status: an entry saved offline, waiting to send ----------
   await context.setOffline(true);
   await page.locator('#tabs a[data-tab=new]').click();
-  await page.getByLabel('Project or business').selectOption({ label: 'Test School Literacy' });
+  await choosePlace(page, 'Test School Literacy');
   await page.getByLabel('Note', { exact: true }).fill('Reading circle with year 3.');
   await page.getByRole('button', { name: 'Save on this phone' }).click();
   await expect(page.getByRole('heading', { name: 'Saved on this phone' })).toBeVisible();

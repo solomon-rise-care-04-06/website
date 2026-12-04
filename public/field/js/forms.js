@@ -7,7 +7,7 @@
 //
 // Nothing here needs a connection. Save writes to IndexedDB and that's it;
 // the sync engine sends it later.
-import { filterPlaces, filterStatusText, placeKindsFor, pickablePlaces } from './place-filter.js';
+import { filterPlaces, filterStatusText, placeKindsFor, pickablePlaces, moveActive } from './place-filter.js';
 import { setLeaveGuard } from './router.js';
 import { h, render, field, showErrors, announce, formatDate, confirmDialog } from './ui.js';
 import * as store from './db.js';
@@ -66,91 +66,189 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   const v = existing || {};
   const preType = existing?.entry_type || keep?.entry_type || 'visit';
 
-  // ---------- place ("Which project or business?"): one searchable list ----------
-  // One <select> with two groups (Projects, Businesses). Option values are
-  // "p:<id>" or "b:<id>". An entry is about exactly ONE place (schema CHECK
-  // entry_project_or_business): picking a business saves business_id only
-  // (project_id: null) and just SHOWS its project, read from
-  // business.project_id; picking a project saves project_id only (plan §4).
+  // ---------- place ("Which project or business?"): one combobox ----------
+  // One text box with a pop-up list, the WAI-ARIA APG "combobox with listbox
+  // popup" pattern: the input is role="combobox" (aria-expanded,
+  // aria-controls, aria-activedescendant), the list is role="listbox" with
+  // one role="group" per kind of place. Tap the box (or its ▾ button) for
+  // every place, grouped under Projects and Businesses; type to narrow it
+  // (place-filter.js: every word, any order, accents ignored); tap a name to
+  // choose it. Arrow keys move through the list, Enter chooses, Escape
+  // closes (or, when closed, empties the box).
+  //
+  // The choice is kept as "p:<id>" or "b:<id>" in a hidden field
+  // (#f-place-value), which save() reads. An entry is about exactly ONE
+  // place (schema CHECK entry_project_or_business): picking a business saves
+  // business_id only (project_id: null) and just SHOWS its project, read
+  // from business.project_id; picking a project saves project_id only (plan §4).
   const projectById = new Map(projects.map((p) => [p.project_id, p]));
   // Archived (closed) places can't be picked for new entries; this entry's
   // own place stays (place-filter.js pickablePlaces).
   const pickProjects = pickablePlaces(projects, 'project_id', v.project_id || keep?.project_id);
   const pickBusinesses = pickablePlaces(businesses, 'business_id', v.business_id || keep?.business_id);
-  const placeSelect = h('select', { required: true },
-    h('option', { value: '' }, 'Choose a project or business…'),
-    h('optgroup', { label: 'Projects' }, pickProjects.map((p) => h('option', { value: `p:${p.project_id}` }, p.name))),
-    h('optgroup', { label: 'Businesses' }, pickBusinesses.map((b) => {
+  const placeGroups = [
+    { label: 'Projects', key: 'p', options: pickProjects.map((p) => ({ value: `p:${p.project_id}`, text: p.name })) },
+    { label: 'Businesses', key: 'b', options: pickBusinesses.map((b) => {
       const parent = projectById.get(b.project_id);
-      return h('option', { value: `b:${b.business_id}` }, parent ? `${b.name} (${parent.name})` : b.name);
-    })));
-  const startBiz = v.business_id || keep?.business_id;
-  const startProj = v.project_id || keep?.project_id;
-  placeSelect.value = startBiz ? `b:${startBiz}` : startProj ? `p:${startProj}` : '';
+      return { value: `b:${b.business_id}`, text: parent ? `${b.name} (${parent.name})` : b.name };
+    }) },
+  ];
+  const optionText = new Map(placeGroups.flatMap((g) => g.options.map((o) => [o.value, o.text])));
+  const noPlaces = optionText.size === 0;
 
-  // "Searchable": typing narrows the list. A native <select> stays the most
-  // accessible picker on Android (TalkBack, keyboard), so we hide options
-  // that don't match rather than build a custom combobox. Matching is in
-  // place-filter.js: every typed word, anywhere in the name, any order.
-  // Hidden options are also disabled, so a phone that ignores `hidden` on
-  // <option> still can't pick one that doesn't match.
-  const noPlaces = pickProjects.length === 0 && pickBusinesses.length === 0;
-  const filterStatus = h('div', { class: 'filter-status', id: 'f-filter-status', role: 'status' });
-  const filterInput = h('input', {
-    type: 'search', placeholder: 'Type part of a name', autocomplete: 'off',
-    'aria-describedby': 'f-filter-status',
-    oninput: () => applyFilter(),
+  const placeValue = h('input', { type: 'hidden', id: 'f-place-value' });
+  let query = '';          // what's typed to narrow the list ('' = everything)
+  let activeValue = null;  // the option the arrow keys are on
+
+  const optionEls = new Map();
+  const groupEls = new Map();
+  const listbox = h('div', { role: 'listbox', id: 'f-place-list', class: 'combo-list', 'aria-label': 'Projects and businesses', hidden: true },
+    placeGroups.map((g) => {
+      const headId = `f-place-group-${g.key}`;
+      const el = h('ul', { role: 'group', class: 'combo-group', 'aria-labelledby': headId },
+        h('li', { role: 'presentation', class: 'combo-group-label', id: headId }, g.label),
+        g.options.map((o) => {
+          const li = h('li', { role: 'option', class: 'combo-option', id: `f-place-opt-${o.value.replace(':', '-')}`, 'aria-selected': 'false', onclick: () => choose(o.value) }, o.text);
+          optionEls.set(o.value, li);
+          return li;
+        }));
+      groupEls.set(g.label, el);
+      return el;
+    }));
+
+  const comboInput = h('input', {
+    type: 'text', role: 'combobox', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false',
+    'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': 'f-place-list',
+    placeholder: 'Tap, or type a name',
+    oninput: () => {
+      query = comboInput.value.trim();
+      // Typing over a chosen place un-chooses it: what's in the box is a search now.
+      if (placeValue.value) { placeValue.value = ''; dirty = true; updatePillar(); }
+      clearBtn.hidden = comboInput.value === '';
+      openList();
+      setActive(null);
+    },
+    onclick: () => { if (!isOpen()) openList(); },
+    onkeydown: (e) => onComboKey(e),
   });
-  const placeGroups = () => [...placeSelect.querySelectorAll('optgroup')].map((g) => ({
-    label: g.label, el: g,
-    options: [...g.querySelectorAll('option')].map((o) => ({ value: o.value, text: o.textContent, el: o })),
-  }));
-  // The entry type decides which groups can show at all (business numbers:
-  // businesses only); the search then narrows within them.
-  // (Read from typeGroup, defined below; applyFilter only runs after it exists.)
-  const currentType = () => typeGroup.querySelector('input[name=entry_type]:checked')?.value || preType;
-  function applyFilter() {
-    const query = filterInput.value.trim();
-    const kinds = placeKindsFor(currentType());
-    const groups = placeGroups();
-    const { visible, groupsShown, count, only } = filterPlaces(groups, query, { kinds });
-    for (const g of groups) {
-      const allowed = g.options.some((o) => kinds.includes(o.value.split(':')[0]));
-      for (const o of g.options) o.el.hidden = o.el.disabled = !kinds.includes(o.value.split(':')[0]) || (query !== '' && !visible.has(o.value));
-      g.el.hidden = !allowed || (query !== '' && !groupsShown.has(g.label));
-    }
-    // A VISIBLE line between the search box and the list (it used to say
-    // nothing when 2+ places matched, so agents thought the search failed).
-    // The container is role="status", so TalkBack still announces it.
-    filterStatus.replaceChildren();
-    const text = filterStatusText(query, count);
-    if (!text) return;
-    filterStatus.append(h('p', { class: 'filter-status-text' }, text));
-    if (count === 0) {
-      filterStatus.append(h('button', {
-        type: 'button', class: 'srca-button srca-button--secondary',
-        onclick: () => { filterInput.value = ''; applyFilter(); filterInput.focus(); announce('Search cleared. All projects and businesses are shown.'); },
-      }, 'Clear search'));
-    } else if (only && placeSelect.value !== only) {
-      // Exactly one left: choose it, so the agent doesn't have to open the list.
-      placeSelect.value = only;
-      updatePillar();
+  // The ▾ and × buttons keep focus in the box (mousedown), so the list
+  // doesn't close under the tap. ▾ is out of the Tab order, as in the APG
+  // example: the arrow keys do the same from the box.
+  const keepFocus = (e) => e.preventDefault();
+  const clearBtn = h('button', {
+    type: 'button', class: 'combo-btn combo-clear', 'aria-label': 'Clear the place', hidden: true,
+    onmousedown: keepFocus,
+    onclick: () => { setPlace(''); dirty = true; closeList(); comboInput.focus(); announce('Cleared. Choose a project or business.'); },
+  }, h('span', { 'aria-hidden': 'true' }, '×'));
+  const toggleBtn = h('button', {
+    type: 'button', class: 'combo-btn combo-toggle', tabindex: '-1', 'aria-label': 'Show the list',
+    'aria-expanded': 'false', 'aria-controls': 'f-place-list',
+    onmousedown: keepFocus,
+    onclick: () => { if (isOpen()) closeList(); else openList(); comboInput.focus(); },
+  }, h('span', { 'aria-hidden': 'true' }, '▾'));
+  // Tapping a name must not blur the box first (that would close the list).
+  listbox.addEventListener('mousedown', keepFocus);
+
+  const isOpen = () => !listbox.hidden;
+  const visibleValues = () => [...optionEls].filter(([, el]) => !el.hidden && !el.parentElement.hidden).map(([value]) => value);
+
+  function setActive(value) {
+    if (activeValue) optionEls.get(activeValue)?.setAttribute('aria-selected', 'false');
+    optionEls.get(activeValue)?.classList.remove('is-active');
+    activeValue = value;
+    const el = value ? optionEls.get(value) : null;
+    if (el) {
+      el.setAttribute('aria-selected', 'true');
+      el.classList.add('is-active');
+      comboInput.setAttribute('aria-activedescendant', el.id);
+      el.scrollIntoView({ block: 'nearest' });
+    } else {
+      comboInput.removeAttribute('aria-activedescendant');
     }
   }
+  function setExpanded(open) {
+    listbox.hidden = !open;
+    comboInput.setAttribute('aria-expanded', String(open));
+    toggleBtn.setAttribute('aria-expanded', String(open));
+  }
+  function openList() {
+    if (noPlaces) return;
+    // The box showing the chosen name isn't a search: open on everything.
+    if (placeValue.value) query = '';
+    setExpanded(true);
+    applyFilter();
+  }
+  function closeList() {
+    setActive(null);
+    setExpanded(false);
+    // Back to the chosen name, if there is one.
+    if (placeValue.value) { comboInput.value = optionText.get(placeValue.value); query = ''; }
+    applyFilter();
+  }
+  // Sets the hidden value and what the box shows (no "unsaved" flag: used
+  // when the form opens and when the type puts a project aside).
+  function setPlace(value) {
+    const ok = optionText.has(value) ? value : '';
+    placeValue.value = ok;
+    comboInput.value = ok ? optionText.get(ok) : '';
+    query = '';
+    clearBtn.hidden = comboInput.value === '';
+    for (const [val, el] of optionEls) el.classList.toggle('is-chosen', val === ok);
+    if (typeGroup) { applyFilter(); updatePillar(); }
+  }
+  function choose(value) {
+    setPlace(value);
+    dirty = true;
+    closeList();
+    comboInput.focus();
+  }
+  function onComboKey(e) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!isOpen()) { openList(); if (e.altKey) return; }
+      setActive(moveActive(visibleValues(), activeValue, e.key === 'ArrowDown' ? 1 : -1));
+    } else if (e.key === 'Enter') {
+      // Never submits the form from here.
+      e.preventDefault();
+      if (isOpen() && activeValue) choose(activeValue);
+    } else if (e.key === 'Escape') {
+      if (isOpen()) { e.preventDefault(); closeList(); } else if (comboInput.value) { e.preventDefault(); clearBtn.click(); }
+    } else if (e.key === 'Tab' && isOpen()) {
+      closeList();
+    }
+  }
+
+  // The entry type decides which groups can show at all (business numbers:
+  // businesses only); what's typed then narrows within them.
+  // (Read from typeGroup, defined below; applyFilter only runs after it exists.)
+  const currentType = () => typeGroup.querySelector('input[name=entry_type]:checked')?.value || preType;
+  const filterStatus = h('div', { class: 'filter-status', id: 'f-filter-status', role: 'status' });
+  function applyFilter() {
+    const kinds = placeKindsFor(currentType());
+    const { visible, groupsShown, count } = filterPlaces(placeGroups, query, { kinds });
+    for (const [value, el] of optionEls) el.hidden = !visible.has(value);
+    for (const g of placeGroups) groupEls.get(g.label).hidden = !groupsShown.has(g.label);
+    if (activeValue && !visible.has(activeValue)) setActive(null);
+    // A VISIBLE line under the box ("2 matches", "No matches. …"). The
+    // container is role="status", so TalkBack announces it too.
+    if (noPlaces) return;
+    const text = filterStatusText(query, count);
+    filterStatus.replaceChildren(...(text ? [h('p', { class: 'filter-status-text' }, text)] : []));
+  }
   if (noPlaces) {
-    placeSelect.disabled = true;
-    filterInput.disabled = true;
+    comboInput.disabled = true;
+    toggleBtn.disabled = true;
     filterStatus.append(h('p', { class: 'srca-notice' }, 'No projects or businesses are set up for you yet. Ask an admin.'));
   }
 
-  // One short line under the dropdown once a place is chosen, e.g.
+  // One short line under the box once a place is chosen, e.g.
   // "Basic Needs · Auki Water Tanks" (a business adds its project). Hidden
-  // until then, and read by TalkBack with the dropdown (aria-describedby).
+  // until then, and read by TalkBack with the box (aria-describedby).
   const pillarText = h('span', { id: 'f-pillar' });
   const projectText = h('span', { id: 'f-project' });
   const placeSummary = h('p', { class: 'place-summary', id: 'f-place-summary', hidden: true }, pillarText, ' · ', projectText);
   const place = () => {
-    const [kind, id] = placeSelect.value.split(':');
+    const [kind, id] = placeValue.value.split(':');
     const b = kind === 'b' ? businesses.find((x) => String(x.business_id) === id) : undefined;
     const p = kind === 'p' ? projectById.get(Number(id)) : b ? projectById.get(b.project_id) : undefined;
     return { b, p, best: b || p };
@@ -162,10 +260,16 @@ export async function entryForm({ user, entryId = null, keep = null }) {
     projectText.textContent = b ? (p ? `${b.name} · ${p.name}` : b.name) : p ? p.name : '';
     updateLocationChip();
   };
-  placeSelect.addEventListener('change', updatePillar);
+  // Where the form starts: the entry's place, or what "Add another here" /
+  // a Coach card brought along. (typeGroup isn't built yet, so setPlace
+  // skips the list; showType() at the end draws it.)
+  let typeGroup = null;
+  const startBiz = v.business_id || keep?.business_id;
+  const startProj = v.project_id || keep?.project_id;
+  setPlace(startBiz ? `b:${startBiz}` : startProj ? `p:${startProj}` : '');
 
   // ---------- type switcher ----------
-  const typeGroup = h('fieldset', { class: 'types', id: 'f-type', 'aria-describedby': 'f-type-error' },
+  typeGroup = h('fieldset', { class: 'types', id: 'f-type', 'aria-describedby': 'f-type-error' },
     h('legend', { class: 'srca-visually-hidden' }, 'Type of entry'),
     Object.entries(ENTRY_TYPES).map(([value, label]) =>
       h('label', {}, h('input', { type: 'radio', name: 'entry_type', value, checked: value === preType, onchange: () => showType(value) }), h('span', {}, label))));
@@ -369,11 +473,11 @@ export async function entryForm({ user, entryId = null, keep = null }) {
     // Emptied as well as hidden: aria-describedby reads hidden text aloud.
     placeHint.hidden = !numbers;
     placeHint.textContent = numbers ? 'Choose the business these numbers are for.' : '';
-    if (numbers && placeSelect.value.startsWith('p:')) {
-      projectSetAside = placeSelect.value;
-      placeSelect.value = '';
-    } else if (!numbers && projectSetAside && placeSelect.value === '') {
-      placeSelect.value = projectSetAside;
+    if (numbers && placeValue.value.startsWith('p:')) {
+      projectSetAside = placeValue.value;
+      setPlace('');
+    } else if (!numbers && projectSetAside && placeValue.value === '') {
+      setPlace(projectSetAside);
       projectSetAside = null;
     }
     applyFilter();
@@ -391,14 +495,19 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   // would give the card the same accessible name as the field inside it,
   // e.g. two things called "What happened".)
   const card = (id, title, attrs, ...children) => h('section', { class: 'form-card', ...attrs }, h('h2', { id }, title), ...children);
-  // One choice, one control: the search box sits directly above the list
-  // it narrows, with the status line between them.
-  const filterField = field({ id: 'f-filter', label: 'Search projects and businesses', input: filterInput });
-  const placeField = field({ id: 'f-place', label: 'Project or business', hint: 'Choose the business these numbers are for.', input: placeSelect });
+  // One choice, one control: the "Project or business" combobox, with the
+  // status line, the list and the "Education · Tanagai School Library"
+  // summary under it, then the location chip.
+  const placeField = field({ id: 'f-place', label: 'Project or business', hint: 'Choose the business these numbers are for.', input: comboInput });
   const placeHint = placeField.querySelector('#f-place-hint');
-  placeSelect.after(placeSummary);
-  placeSelect.setAttribute('aria-describedby', `${placeSelect.getAttribute('aria-describedby')} f-place-summary`);
-  filterInput.setAttribute('aria-describedby', `${filterInput.getAttribute('aria-describedby')} f-filter-status`);
+  const comboRow = h('div', { class: 'combo-row' });
+  comboInput.replaceWith(comboRow);
+  comboRow.append(comboInput, clearBtn, toggleBtn);
+  comboRow.after(filterStatus, listbox, placeSummary, placeValue);
+  placeField.classList.add('combo');
+  comboInput.setAttribute('aria-describedby', `${comboInput.getAttribute('aria-describedby')} f-place-summary`);
+  // Leaving the box (Tab, or a tap anywhere else) closes the list.
+  placeField.addEventListener('focusout', (e) => { if (isOpen() && !placeField.contains(e.relatedTarget)) closeList(); });
   const form = h('form', { class: 'field-entry-form', novalidate: true, onsubmit: (e) => { e.preventDefault(); save(); } },
     card('fc-what', 'What happened', {},
       typeGroup,
@@ -408,8 +517,6 @@ export async function entryForm({ user, entryId = null, keep = null }) {
       storyGroup),
     card('fc-place', 'Which project or business?', {},
       h('p', { class: 'srca-help' }, 'Every entry is about one SRCA project or business.'),
-      filterField,
-      filterStatus,
       placeField,
       chip),
     card('fc-numbers', 'Numbers', { 'data-for': 'business_metrics' }, metricsGroup),
@@ -518,13 +625,14 @@ export async function entryForm({ user, entryId = null, keep = null }) {
     window.removeEventListener('beforeunload', warnOnClose);
   }
 
-  // Unsaved changes: anything the agent typed, chose or photographed. The
-  // "Search projects and businesses" box alone doesn't count; it only filters.
+  // Unsaved changes: anything the agent typed, chose or photographed.
+  // Typing in the "Project or business" box alone doesn't count (it only
+  // narrows the list); choosing, clearing or un-choosing a place does.
   // A note filled in by a Coach card ("Record the commitment") counts as
   // unsaved too: leaving would lose it.
   let dirty = Boolean(!existing && keep?.note);
-  form.addEventListener('input', (e) => { if (e.target !== filterInput) dirty = true; });
-  form.addEventListener('change', (e) => { if (e.target !== filterInput) dirty = true; });
+  form.addEventListener('input', (e) => { if (e.target !== comboInput) dirty = true; });
+  form.addEventListener('change', (e) => { if (e.target !== comboInput) dirty = true; });
   const isDirty = () => dirty || state.photos.some((x) => x.isNew) || state.removedPhotoIds.length > 0;
   // app.js asks this before routing away (tab, link, Back) and calls leave()
   // only when the agent really leaves. Closing or reloading the tab gets the

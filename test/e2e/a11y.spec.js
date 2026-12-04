@@ -14,6 +14,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { Client } = require('pg');
 const { test, expect } = require('@playwright/test');
+const { choosePlace } = require('../helpers/field-place');
 const AxeBuilder = require('@axe-core/playwright').default;
 const { createStaffSession } = require('../helpers/staff-session');
 
@@ -87,7 +88,7 @@ test.describe('field screens (360x740 phone)', () => {
     // Sync status: one entry saved offline, waiting to send.
     await context.setOffline(true);
     await page.locator('#tabs a[data-tab=new]').click();
-    await page.getByLabel('Project or business').selectOption({ label: 'Test School Literacy' });
+    await choosePlace(page, 'Test School Literacy');
     await page.getByLabel('Note', { exact: true }).fill('A11y scan entry');
     await page.getByRole('button', { name: 'Save on this phone' }).click();
     await expect(page.getByRole('heading', { name: 'Saved on this phone' })).toBeVisible();
