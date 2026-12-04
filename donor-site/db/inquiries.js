@@ -1,3 +1,8 @@
+// IS 403 (external API): saves a public inquiry, then emails a receipt to the
+// submitter and an alert to staff through Amazon SES. Main decision: the
+// inquiry and its email_log rows are saved first, in one transaction, and the
+// emails are sent after. If SES is down the inquiry is never lost; the log row
+// is just marked failed, so staff can see which emails didn't go out.
 import { randomUUID } from 'node:crypto';
 import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
 import { createPool } from './connection.js';
@@ -16,6 +21,9 @@ export const inquiriesAvailable = Boolean(pool);
 
 // Local previews record a receipt in the local database without contacting SES.
 const previewEmail = NODE_ENV !== 'production' && isLocalDatabase;
+// No access keys here: on Beanstalk the AWS SDK gets short-lived credentials
+// from the instance role. maxAttempts 1 plus the 5-second timeout in sendEmail
+// keep a slow SES from holding the visitor's form submission open.
 const ses = !previewEmail && INQUIRY_FROM_EMAIL && AWS_REGION
   ? new SESv2Client({ region: AWS_REGION, maxAttempts: 1 })
   : null;
@@ -182,6 +190,9 @@ export async function sendEmail({ to, replyTo, subject, body, label, html, heade
     }), { abortSignal: AbortSignal.timeout(5000) });
     return response.MessageId;
   } catch (error) {
+    // Error name only: the full error can echo the recipient's address.
+    // Returning instead of throwing is the fallback: the caller marks the
+    // log row failed and the visitor still sees "sent".
     console.error(`Inquiry ${label} failed:`, error.name);
     return undefined;
   }

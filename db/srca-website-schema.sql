@@ -183,10 +183,12 @@ CREATE TABLE university_project (
     updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- audit_log: audit_id replaces the 4-part natural key.
+-- audit_log: audit_id replaces the 4-part natural key. user_id has no
+-- foreign key (migration 011): the log is append-only, so a deleted staff
+-- account's rows keep its number, and its 'account_delete' row says who it was.
 CREATE TABLE audit_log (
     audit_id               BIGSERIAL PRIMARY KEY,
-    user_id                INT REFERENCES app_user(user_id),
+    user_id                INT,
     action                 VARCHAR(20) NOT NULL,
     table_name             VARCHAR(50) NOT NULL,
     record_id              VARCHAR(50),
@@ -458,6 +460,14 @@ BEGIN
     GRANT SELECT, INSERT, UPDATE ON TABLE inquiry_work TO srca_app;
     GRANT SELECT, INSERT ON TABLE project, business TO srca_app;
     GRANT USAGE, SELECT ON SEQUENCE project_project_id_seq, business_business_id_seq TO srca_app;
+  END IF;
+END $$;
+
+-- Deleting unused staff accounts (migration 011, lib/staff-delete.js).
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'srca_app') THEN
+    GRANT DELETE ON TABLE app_user, field_session TO srca_app;
   END IF;
 END $$;
 

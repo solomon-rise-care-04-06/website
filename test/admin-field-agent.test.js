@@ -100,9 +100,13 @@ describeDb('Field agent provisioning', () => {
       secret = enrollment.text.match(/<code>([A-Z2-7]+)<\/code>/)[1];
       const [[setupUri]] = renderQr.mock.calls;
       expect(setupUri.match(/[?&]issuer=([^&]+)/)?.[1]).toBe('Solomon%20Rise%20%26%20Care');
+      // The note under the QR code; not shown when the QR code can't be drawn.
+      expect(enrollment.text).toContain('<p class="mfa-note">');
+      expect(enrollment.text).toContain('Scan this QR code with an authenticator app (Google Authenticator, Microsoft Authenticator or Authy)');
       renderQr.mockRejectedValueOnce(new Error('QR rendering failed'));
       const fallback = await agent.get('/admin/enroll-mfa').expect(200);
       expect(fallback.text).toContain('The QR code is unavailable.');
+      expect(fallback.text).not.toContain('class="mfa-note"');
       expect(fallback.text).toContain('<details class="admin-enroll-manual" open>');
       expect(fallback.text).toContain(`<code>${secret}</code>`);
     } finally {

@@ -1,5 +1,6 @@
 <%# These totals surface field work that may need follow-up and link directly
-    to the relevant queue. If totals fail to load, say so instead of showing zeros. %>
+    to its queue. If totals fail, say so instead of showing zero. Only staff
+    who can act on this work see the section. %>
 <section class="admin-section" aria-labelledby="field-activity-title">
   <div class="admin-section-heading">
     <h2 id="field-activity-title" class="srca-heading--sage-large">Field activity</h2>
@@ -24,6 +25,7 @@
     </div>
   </dl>
   <% } else { %>
+  <%# Say the totals failed instead of showing 0, which would wrongly mean "nothing to review". %>
   <p class="srca-notice srca-notice--error" role="status">Could not load dashboard totals. Try refreshing the page.</p>
   <% } %>
 </section>

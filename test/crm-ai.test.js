@@ -327,13 +327,20 @@ describeDb('/admin/inquiries AI and email', () => {
   });
 
   it('admins set pillar focus; it reaches the next triage prompt', async () => {
+    const settings = '<details class="crm-focus-settings" id="focus-title"';
+    const admin = await get('/admin/inquiries', 'admin');
+    expect(admin.text).toContain(`${settings}>`);
+    expect(admin.text).toContain('<summary>AI owner suggestion settings</summary>');
     const res = await post('/admin/inquiries/staff-focus', { [`focus_${ids.editor}`]: ['education', 'job-creation'], [`focus_${ids.viewer}`]: 'not-a-pillar' }, 'admin');
     expect(res.status).toBe(303);
+    expect(res.headers.location).toBe('/admin/inquiries#focus-title');
     const staff = await crmAi.loadStaff();
     expect(staff.find((x) => x.user_id === ids.editor).focus).toEqual(['Education', 'Job Creation']);
     expect(staff.find((x) => x.user_id === ids.viewer).focus).toEqual([]);
-    expect((await get('/admin/inquiries', 'admin')).text).toContain('Pillar focus for AI triage');
-    expect((await get('/admin/inquiries', 'editor')).text).not.toContain('Pillar focus for AI triage');
+    const saved = await get('/admin/inquiries', 'admin');
+    expect(saved.text).toContain(`${settings} open>`);
+    expect(saved.text).toContain('Pillar focus saved.');
+    expect((await get('/admin/inquiries', 'editor')).text).not.toContain('AI owner suggestion settings');
   });
 
   it('background triage (after the public form) runs without a request', async () => {

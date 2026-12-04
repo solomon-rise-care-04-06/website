@@ -28,7 +28,6 @@ router.get('/okrs', ...canRead, async (req, res, next) => {
     res.render('admin/okrs', {
       title: 'Goals',
       navCurrent: 'okrs',
-      extraStylesheets: ['/css/admin-goals.css?v=11'],
       canManageStaff: !user.localPreview && hasPermission(user.role, 'staff:manage'),
       canReadAudit: !user.localPreview && hasPermission(user.role, 'audit:read'),
       csrfToken: csrfToken(req),

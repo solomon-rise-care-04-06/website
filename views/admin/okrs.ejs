@@ -1,12 +1,10 @@
-<%# Show each goal's current result beside its target and measurement period,
-    then show when the supporting information was last updated. When there is
-    not enough information, say so instead of implying progress is zero. %>
-<%- include('field/shell-head') %>
+<%# Show goal progress alongside how recently results were reported and how
+    supporters are moving through follow-up, so staff can judge the figures in context. %>
+<%- include('field/shell-head', { extraStylesheets: ['/css/admin-goals.css?v=16'] }) %>
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
-    <p class="admin-eyebrow">Goals</p>
-    <h1 id="page-title" class="srca-heading--hunter">Are we on track?</h1>
-    <p class="admin-intro">Two key results for the field team, how fresh our reported results are, and where supporters are in the pipeline.</p>
+    <h1 id="page-title" class="srca-heading--hunter">Goals</h1>
+    <p class="admin-intro">Track field team activation and retention, how recently results were reported, and where supporters are in the pipeline.</p>
   </section>
 
   <% if (!goals) { %>
@@ -15,7 +13,7 @@
 
   <section class="admin-section" aria-labelledby="krs-title">
     <div class="srca-card okr-chart">
-      <div class="okr-chart-heading"><h2 id="krs-title" class="srca-h3 srca-heading--sage-large">Key results</h2></div>
+      <h2 id="krs-title" class="srca-heading--sage-large">Key results</h2>
       <% if (!goals.krs.ok) { %>
       <p class="srca-notice srca-notice--error" role="status">Could not load the key results. Try refreshing the page.</p>
       <% } else { %>
@@ -24,11 +22,11 @@
     </div>
   </section>
 
-  <%# Show when field results were last refreshed so staff can judge whether
-      the goal figures are current. %>
   <section class="admin-section" aria-labelledby="fresh-title">
+    <%# Show when field results were last refreshed so staff can judge whether
+        the goal figures are current. %>
     <div class="srca-card okr-chart">
-      <div class="okr-chart-heading"><h2 id="fresh-title" class="srca-h3 srca-heading--sage-large">Results freshness</h2></div>
+      <h2 id="fresh-title" class="srca-heading--sage-large">Results freshness</h2>
       <% if (!goals.freshness.ok) { %>
       <p class="srca-notice srca-notice--error" role="status">Could not load results freshness. Try refreshing the page.</p>
       <% } else {
@@ -42,11 +40,11 @@
     </div>
   </section>
 
-  <%# Keep supporter follow-up alongside field goals, since both affect the
-      team's progress and response workload. %>
   <section class="admin-section" aria-labelledby="pipeline-title">
+    <%# Keep supporter follow-up alongside field goals because both affect team
+        progress and the staff response workload. %>
     <div class="srca-card okr-chart">
-      <div class="okr-chart-heading"><h2 id="pipeline-title" class="srca-h3 srca-heading--sage-large">Supporter pipeline</h2></div>
+      <h2 id="pipeline-title" class="srca-heading--sage-large">Supporter pipeline</h2>
       <% if (!goals.pipeline.ok) { %>
       <p class="srca-notice srca-notice--error" role="status">Could not load the supporter pipeline. Try refreshing the page.</p>
       <% } else { const p = goals.pipeline.value; %>
@@ -65,7 +63,7 @@
       </ul>
       <p class="okr-what">
         <% if (p.overdue.pct == null) { %>No inquiries yet.<% } else { %>
-        <strong><%= p.overdue.pct %>%</strong> of inquiries (<%= p.overdue.numerator %> of <%= p.overdue.denominator %>, spam left out) have had no staff reply after <%= p.replyAfterDays %> business days.
+        <strong><%= p.overdue.pct %>%</strong> of inquiries (<%= p.overdue.numerator %> of <%= p.overdue.denominator %>) have had no staff reply after <%= p.replyAfterDays %> business days.
         <% if (p.overdue.numerator) { %><a class="srca-link" href="/admin/inquiries?needs_reply=1">See them</a><% } %>
         <% } %>
       </p>

@@ -1,0 +1,86 @@
+EnvironmentConfigurationMetadata:
+  Description: Configuration created from the EB CLI using "eb config save".
+  DateCreated: '1796343795000'
+  DateModified: '1796343795000'
+Platform:
+  PlatformArn: arn:aws:elasticbeanstalk:ap-southeast-2::platform/Node.js 26 running
+    on 64bit Amazon Linux 2023/6.12.4
+OptionSettings:
+  aws:elasticbeanstalk:command:
+    BatchSize: '100'
+    BatchSizeType: Percentage
+    IgnoreHealthCheck: false
+    DeploymentPolicy: AllAtOnce
+  aws:ec2:instances:
+    InstanceTypes: t4g.micro,t4g.small
+    SupportedArchitectures: arm64
+  aws:elasticbeanstalk:application:environment:
+    S3_BUCKET: srca-media-257851647898
+    INQUIRY_FROM_EMAIL: inquiries@solomonrisecare.com
+    AWS_REGION: ap-southeast-2
+    INQUIRY_PROXY_HOPS: '2'
+    STORAGE_DRIVER: s3
+    RDS_DB_NAME: srca
+    AI_DRIVER: anthropic
+    DB_SSLROOTCERT: donor-site/db/ap-southeast-2-bundle.pem
+    INQUIRY_REPLY_TO_EMAIL: staff@solomonrisecare.com
+    RDS_HOSTNAME: srca-db-4-06.cn68ackmit6l.ap-southeast-2.rds.amazonaws.com
+    RDS_PORT: '5432'
+    ADMIN_BASE_URL: https://www.solomonrisecare.com
+    ANTHROPIC_MODEL: claude-haiku-5-5
+    NODE_ENV: production
+    INQUIRY_STAFF_EMAIL: staff@solomonrisecare.com
+  aws:elasticbeanstalk:environment:
+    ServiceRole: arn:aws:iam::257851647898:role/service-role/aws-elasticbeanstalk-service-role
+    EnvironmentType: LoadBalanced
+    LoadBalancerType: application
+  aws:elasticbeanstalk:healthreporting:system:
+    ConfigDocument:
+      Version: 1
+      CloudWatchMetrics:
+        Instance: {}
+        Environment: {}
+      Rules:
+        Environment:
+          ELB:
+            ELBRequests4xx:
+              Enabled: true
+          Application:
+            ApplicationRequests4xx:
+              Enabled: true
+    SystemType: enhanced
+    HealthCheckSuccessThreshold: Ok
+  aws:ec2:vpc:
+    Subnets: subnet-0474914a756643985,subnet-06f73746e4f12c013
+    VPCId: vpc-0493e378b89e9fd4f
+    ELBSubnets: subnet-0474914a756643985,subnet-06f73746e4f12c013
+  aws:elbv2:listener:443:
+    ListenerEnabled: true
+    SSLPolicy: ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09
+    SSLCertificateArns: arn:aws:acm:ap-southeast-2:257851647898:certificate/63f723e2-1539-4eb4-a30d-378ac4d891d3
+    DefaultProcess: default
+    Protocol: HTTPS
+  aws:autoscaling:launchconfiguration:
+    SecurityGroups: sg-04033a2cedcafa5d9
+    DisableIMDSv1: true
+    IamInstanceProfile: aws-elasticbeanstalk-ec2-role
+  aws:elasticbeanstalk:application:environmentsecrets:
+    INQUIRY_DATABASE_URL: arn:aws:secretsmanager:ap-southeast-2:257851647898:secret:srca/donor/inquiry-database-url-RwW4O4
+    RDS_PASSWORD: arn:aws:secretsmanager:ap-southeast-2:257851647898:secret:srca/db-app-CSYFkf:password
+    DB_USER: arn:aws:secretsmanager:ap-southeast-2:257851647898:secret:srca/db-app-CSYFkf:username
+    SESSION_SECRET: arn:aws:secretsmanager:ap-southeast-2:257851647898:secret:srca/session-secret-99YNea:value
+    MFA_ENCRYPTION_KEY: arn:aws:secretsmanager:ap-southeast-2:257851647898:secret:srca/mfa-encryption-key-ZeGKi2:value
+    RDS_USERNAME: arn:aws:secretsmanager:ap-southeast-2:257851647898:secret:srca/db-app-CSYFkf:username
+    DB_PASSWORD: arn:aws:secretsmanager:ap-southeast-2:257851647898:secret:srca/db-app-CSYFkf:password
+    ANTHROPIC_API_KEY: arn:aws:secretsmanager:ap-southeast-2:257851647898:secret:srca/anthropic-key-9gCpIo:value
+  aws:autoscaling:asg:
+    MaxSize: '2'
+  aws:elasticbeanstalk:managedactions:
+    ManagedActionsEnabled: true
+    PreferredStartTime: SUN:03:00
+  aws:elasticbeanstalk:managedactions:platformupdate:
+    UpdateLevel: minor
+EnvironmentTier:
+  Type: Standard
+  Name: WebServer
+AWSConfigurationTemplateVersion: 1.1.0.0

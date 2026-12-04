@@ -23,9 +23,7 @@ Commit facts below come from `git log` on `main` on 3 December 2026. A commit's 
 
 ## Frankie Cappello (public site data, inquiry form, infrastructure): DRAFT, Frankie to confirm
 
-**Commit facts:** 9 commits as "Frankie Cappello", 1–2 December 2026; 5 have a "Co-Authored-By: Claude" line. Areas: the public site's inquiry form and server (`donor-site/inquiry-form.js`, `donor-site/server.js`, `donor-site/db`), pages and the donor-site README. Owner of `infra/`.
-
-A second author name, `fmciv`, has 10 commits in the same files (5 with a Claude co-author line). **Ask Frankie whether this is his account.**
+**Commit facts:** 10 commits on `main` as "Frankie Cappello" (GitHub user `fmciv`; both commit emails, his GitHub no-reply address and his business Gmail, are Frankie's), 2–3 December 2026; 3 have a "Co-Authored-By: Claude" line, and the rest are mostly pull-request merges. Areas: the public site's inquiry form, thank-you panel and browser titles (`donor-site/`), newsletter email through SES (#73), and the README stack and handoff docs. Owner of `infra/`.
 
 **Frankie, please fill in:**
 - What did you use AI tools for (code, AWS setup, docs)? Which tools?

@@ -1,6 +1,14 @@
 <%# Keep translations waiting for approval separate from approved text, so
     reviewers can focus on pending work and see what field staff already use. %>
 <%- include('shell-head') %>
+<%# /admin/playbook: Pijin card review as a table (routes/admin-field.js).
+    Filters live in the URL (?q=&status=&topic=, default status=waiting);
+    each Card ID opens /admin/playbook/:id with the same query string. %>
+<%
+  const dateFormat = new Intl.DateTimeFormat('en-AU', { timeZone: 'Pacific/Guadalcanal', day: 'numeric', month: 'short', year: 'numeric' });
+  const statusLabels = { waiting: 'Waiting', approved: 'Approved', all: 'All' };
+  const filtered = filters.q || filters.topic || filters.status !== 'waiting';
+%>
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
     <h1 id="page-title" class="srca-heading--hunter">Playbook: Pijin text</h1>
@@ -11,32 +19,67 @@
   <p class="srca-notice<%= flash.type === 'error' ? ' srca-notice--error' : '' %>" role="<%= flash.type === 'error' ? 'alert' : 'status' %>"><%= flash.text %></p>
   <% } %>
 
-  <section class="admin-section" aria-labelledby="h-drafts">
-    <div class="admin-section-heading"><h2 id="h-drafts">Waiting for approval (<%= drafts.length %>)</h2></div>
-    <% if (!drafts.length) { %><p>None. Every Pijin text is approved.</p><% } %>
-    <% for (const c of drafts) { %>
-    <article class="admin-card review-card" aria-labelledby="card-<%= c.card_id %>">
-      <h3 id="card-<%= c.card_id %>"><%= c.card_code %>: <span lang="pis"><%= c.pis_title_clean %></span></h3>
-      <p class="srca-small">English: <%= c.en_title || '—' %></p>
-      <dl class="review-facts">
-        <dt>Problem signs</dt><dd lang="pis"><%= c.problem_signs %></dd>
-        <dt>What to say</dt><dd lang="pis"><%= c.what_to_say %></dd>
-        <dt>Exercise</dt><dd lang="pis"><%= c.exercise %></dd>
-      </dl>
-      <form method="post" action="/admin/playbook/<%= c.card_id %>/approve-pis">
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <button class="srca-button" type="submit">Approve Pijin text<span class="srca-visually-hidden"> of <%= c.card_code %></span></button>
-      </form>
-    </article>
-    <% } %>
-  </section>
+  <section class="admin-section" aria-labelledby="h-cards">
+    <div class="admin-section-heading"><h2 id="h-cards">Waiting for approval (<%= waiting %>)</h2></div>
 
-  <section class="admin-section" aria-labelledby="h-approved">
-    <div class="admin-section-heading"><h2 id="h-approved">Approved (<%= approved.length %>)</h2></div>
-    <% if (!approved.length) { %><p>None yet.</p><% } else { %>
-    <ul class="srca-list admin-card">
-      <% for (const c of approved) { %><li><%= c.card_code %>: <span lang="pis"><%= c.pis_title_clean %></span></li><% } %>
-    </ul>
+    <form class="crm-filters" method="get" action="/admin/playbook" role="search" aria-label="Filter playbook cards">
+      <div class="crm-filter-grid">
+        <div class="srca-field">
+          <label class="srca-label" for="f-q">Search ID, titles or card text</label>
+          <input class="srca-control" id="f-q" name="q" type="search" maxlength="100" value="<%= filters.q || '' %>">
+        </div>
+        <div class="srca-field">
+          <label class="srca-label" for="f-status">Status</label>
+          <div class="crm-select">
+            <select class="srca-control" id="f-status" name="status">
+              <% for (const [k, v] of Object.entries(statusLabels)) { %><option value="<%= k %>"<%= filters.status === k ? ' selected' : '' %>><%= v %></option><% } %>
+            </select>
+          </div>
+        </div>
+        <div class="srca-field">
+          <label class="srca-label" for="f-topic">Topic</label>
+          <div class="crm-select">
+            <select class="srca-control" id="f-topic" name="topic">
+              <option value="">All topics</option>
+              <% for (const t of topics) { %><option value="<%= t %>"<%= filters.topic === t ? ' selected' : '' %>><%= t %></option><% } %>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="crm-filter-actions">
+        <div class="crm-filter-buttons">
+          <button class="srca-button" type="submit">Apply filters</button>
+          <a class="srca-button srca-button--secondary" href="/admin/playbook">Clear filters</a>
+        </div>
+      </div>
+    </form>
+
+    <p class="srca-small" role="status" aria-live="polite" id="cards-count">Showing <%= cards.length %> of <%= total %> cards</p>
+
+    <% if (!cards.length) { %>
+    <p><%= filtered ? 'No cards match these filters. Try fewer filters, or clear them.' : 'None. Every Pijin text is approved.' %></p>
+    <% } else { %>
+    <div class="srca-table-wrap">
+      <table class="srca-table crm-table" aria-describedby="cards-count">
+        <caption class="srca-visually-hidden">Playbook cards, in playbook order. Open a card ID to review it.</caption>
+        <thead><tr>
+          <th scope="col">Card ID</th><th scope="col">English title</th><th scope="col">Pijin title</th>
+          <th scope="col">Topic</th><th scope="col">Status</th><th scope="col">Last changed</th>
+        </tr></thead>
+        <tbody>
+          <% for (const c of cards) { %>
+          <tr>
+            <th scope="row"><a class="srca-link" href="/admin/playbook/<%= c.card_id %>?<%= qs %>"><%= c.card_code %></a></th>
+            <td><%= c.en_title || '—' %></td>
+            <td lang="pis"><%= c.pis_title_clean %></td>
+            <td><%= c.topic %></td>
+            <td><%= c.is_draft ? 'Waiting' : 'Approved' %></td>
+            <td><time datetime="<%= new Date(c.updated_at).toISOString() %>"><%= dateFormat.format(new Date(c.updated_at)) %></time></td>
+          </tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
     <% } %>
   </section>
 </main>

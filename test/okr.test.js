@@ -174,9 +174,15 @@ describeDb('/admin/okrs', () => {
     const res = await request(app).get('/admin/okrs').set('Host', 'okr.test').set('Cookie', s.cookie);
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
-    for (const text of ['Activation', 'Retention', 'Results freshness', 'Supporter pipeline', 'Partner/Donor', 'Target']) {
+    expect(res.text).toContain('<h1 id="page-title" class="srca-heading--hunter">Goals</h1>');
+    for (const heading of ['Key results', 'Results freshness', 'Supporter pipeline']) {
+      expect(res.text).toContain(`class="srca-heading--sage-large">${heading}</h2>`);
+    }
+    for (const text of ['Activation', 'Retention', 'Partner/Donor', 'Target']) {
       expect(res.text).toContain(text);
     }
+    expect(res.text.match(/<details class="okr-chart-calculation">\s*<summary class="srca-link">How we measure this<\/summary>/g)).toHaveLength(2);
+    expect(res.text.match(/<p class="okr-chart-date">/g)).toHaveLength(2);
     expect(res.text.match(/class="okr-bar-svg"[^>]*role="img"/g)).toHaveLength(3);
     expect(res.text).toMatch(/href="\/admin\/okrs" aria-current="page">Goals</);
     // Read-only: no forms in the page body (the header's Log out is the shell's).

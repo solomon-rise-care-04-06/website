@@ -22,10 +22,18 @@
 .review-reasons p { margin: 0; }
 .review-chip--yellow { background: var(--status-progress-bg); color: var(--status-progress-text); }
 
-/* Pending / Approved / Rejected links, and Previous / Next. */
-.review-tabs { margin-block: 0 var(--space-5); }
-.review-tabs a { display: inline-flex; align-items: center; min-block-size: var(--space-7); }
+/* Review status controls and pagination. */
+.review-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block: 0 var(--space-4); }
+.review-tabs .srca-button { min-block-size: var(--control-height); padding: var(--space-1) clamp(var(--space-2), 1.25vw, var(--space-3)); }
 .review-pager { display: flex; flex-wrap: wrap; gap: var(--space-5); margin-block: var(--space-5); }
+
+.review-timezone { margin: 0 0 var(--space-2); color: var(--placeholder-text); text-align: end; font-size: var(--text-small); }
+.review-list-table { min-width: 0; font-size: 1rem; }
+.review-list-table :is(th, td) { padding: var(--space-2) clamp(var(--space-2), 1.25vw, var(--space-3)); }
+.review-list-table tbody :is(th, td) { overflow-wrap: anywhere; }
+.review-list-table tbody th { font-weight: var(--font-weight-body); }
+.review-timestamp { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.review-list-meta { display: block; color: var(--placeholder-text); font-size: var(--text-small); font-weight: var(--font-weight-body); }
 
 /* Entry facts: label / value pairs. */
 .review-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-5); margin: 0; }
@@ -59,15 +67,16 @@
    The differing value gets the "in progress" pair as a subtle highlight;
    the words carry the meaning, so nothing depends on the colour. */
 .review-chip--kept { background: var(--success-bg); color: var(--hunter); box-shadow: inset 0 0 0 1px var(--hunter); }
-.conflict-summary { margin-block: var(--space-5); font-size: var(--text-h3); line-height: var(--leading-heading); }
+.conflicts-queue .admin-section-heading { margin-block-end: var(--space-3); }
+.conflict-clear { inline-size: fit-content; margin: 0; padding: var(--space-3) var(--space-4); border: 0; border-radius: var(--radius-card); }
+.conflict-summary { margin-block: var(--space-4); }
 .conflict-hints { margin-block-start: 0; }
-.conflict-suggestion { background: var(--pale-blue); }
 .conflict-suggestion form { margin-block-start: var(--space-4); }
 .conflict-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); min-inline-size: 0; margin-inline: 0; padding: 0; border: 0; }
 .conflict-sides > legend { grid-column: 1 / -1; margin-block-end: var(--space-3); padding: 0; }
 .conflict-side { margin: 0; }
-.conflict-side-title { margin-block: 0 var(--space-3); font-size: var(--text-h3); font-weight: var(--font-weight-heading); }
-.conflict-side-role { font-size: var(--text-body); }
+.conflict-side-title { margin-block: 0 var(--space-3); }
+.conflict-side-role { color: var(--navy); font-size: var(--text-body); }
 .conflict-keep { margin-block: var(--space-4) 0; }
 .conflict-value--differs { padding: 0 var(--space-1); border-radius: var(--radius); background: var(--status-progress-bg); }
 .conflict-value--quiet { color: var(--disabled-text); font-style: italic; }
@@ -79,9 +88,15 @@
 .conflict-choice .review-inline-check { margin-block-end: 0; }
 .conflict-matching .review-facts { margin-block-start: var(--space-4); }
 
+.project-intake-links { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+
 /* Contact inquiries (CRM): filters, list, and the two-column record page. */
 .crm-list-header { margin-block-end: var(--space-4); }
-.crm-overdue { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin-block: 0 var(--space-4); }
+.crm-overdue.srca-button {
+  min-block-size: var(--space-7);
+  margin-block: 0 var(--space-4);
+  padding: var(--space-2) var(--space-4);
+}
 .crm-filters { display: grid; gap: var(--space-3); }
 .crm-filter-grid { display: grid; gap: var(--space-3) var(--space-4); grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
 .crm-filter-grid .srca-field, .crm-filter-checks .review-inline-check { margin: 0; }
@@ -124,9 +139,9 @@
   margin: 0;
   cursor: pointer;
 }
-.crm-ai-summary { margin-block-start: var(--space-5); }
-.crm-ai-summary summary { color: var(--hunter); cursor: pointer; }
-.crm-ai-summary p { margin-block: var(--space-2) 0; }
+.crm-ai-summary, .crm-focus-settings { margin-block-start: var(--space-5); }
+:is(.crm-ai-summary, .crm-focus-settings) > summary { color: var(--hunter); cursor: pointer; }
+:is(.crm-ai-summary, .crm-focus-settings) > p { margin-block: var(--space-2) 0; }
 .crm-table th[scope="row"] { font-weight: var(--font-weight-body); }
 .crm-table .review-chip { white-space: nowrap; }
 .crm-record { display: grid; gap: var(--space-5); grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr); align-items: start; margin-block-start: var(--space-5); }
@@ -171,7 +186,6 @@
   .review-facts dd { margin-block-end: var(--space-3); }
   /* Phone: A above B, each value under its own small label. */
   .conflict-sides { grid-template-columns: 1fr; }
-  .conflict-summary { font-size: var(--text-body); }
   .conflict-table { min-width: 0; }
   .conflict-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .conflict-table :is(tr, th, td) { display: block; }
@@ -195,6 +209,7 @@
   .admin-cards .srca-numeric { text-align: left; }
   .admin-cards :is(th, td) { overflow-wrap: anywhere; }
   .admin-cards td[data-label]::before { content: attr(data-label) ": "; font-size: var(--text-small); color: var(--disabled-text); }
+  .review-list-table td[data-label].review-timestamp-cell { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: var(--space-2); }
   .admin-cards .review-chips, .admin-cards td > form { display: inline-flex; }
   .admin-cards .review-people { padding-inline-start: var(--space-5); }
   .admin-cards .admin-cards-action { display: block; order: 1; padding-block-start: var(--space-2); }

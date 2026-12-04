@@ -77,6 +77,7 @@
 .admin-mfa-qr,
 .admin-enroll-manual,
 .admin-enroll-qr .admin-auth-footnote,
+.mfa-note,
 .admin-enroll-confirm .admin-auth-form,
 .admin-auth-actions {
   inline-size: min(100%, var(--admin-enroll-control-width));
@@ -86,6 +87,15 @@
 .admin-enroll-confirm .admin-auth-form .srca-button { inline-size: 100%; }
 
 .admin-mfa-qr { margin: 0; }
+
+/* Under the QR code: navy on the cream page, about 14:1. */
+.mfa-note {
+  margin: var(--space-3) 0 0;
+  color: var(--navy);
+  font-size: var(--text-small);
+  line-height: var(--leading-body);
+  overflow-wrap: anywhere;
+}
 
 .admin-mfa-qr img {
   display: block;

@@ -62,15 +62,7 @@
   padding: var(--space-4) clamp(var(--space-4), 2vw, var(--space-5));
 }
 
-.okr-chart-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-4);
-}
-
-.okr-chart-heading h2 { margin: 0; font-size: var(--text-h3); }
+.okr-chart > h2 { margin: 0 0 var(--space-1); }
 
 .okr-chart-rows {
   display: grid;
@@ -102,10 +94,16 @@
 .okr-bar-track { fill: color-mix(in srgb, var(--border-subtle) 60%, var(--white)); }
 
 .okr-bar-fill { fill: var(--hunter); }
-.okr-bar .okr-bar-fill { fill: var(--navy); }
+.okr-summary-meter .okr-bar-fill { fill: var(--navy); }
 .okr-bar-target {
   fill: var(--hunter);
   stroke: var(--hunter);
+}
+
+.okr-chart .okr-bar-target {
+  stroke: var(--white);
+  stroke-width: 2px;
+  paint-order: stroke;
 }
 
 .okr-chart-value {
@@ -119,6 +117,7 @@
 
 .okr-chart-value span,
 .okr-chart-meta,
+.okr-chart-date,
 .okr-chart-scale { color: var(--placeholder-text); }
 
 .okr-chart-scale {
@@ -127,15 +126,21 @@
   justify-content: space-between;
 }
 
-.okr-chart-details { grid-column: 2 / -1; padding-block-end: var(--space-2); }
-
-.okr-chart-meta {
+.okr-chart-footer {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--space-4);
-  margin: 0;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+  margin-block-start: var(--space-3);
   font-size: var(--text-small);
 }
+
+.okr-chart-calculation[open] { flex-basis: 100%; }
+.okr-chart-calculation > summary { inline-size: fit-content; cursor: pointer; }
+.okr-chart-calculation dl { display: grid; gap: var(--space-2); margin: var(--space-2) 0; }
+.okr-chart-calculation dd { margin: 0; }
+.okr-chart-date { margin: 0; margin-inline-start: auto; text-align: end; }
+.okr-chart-meta { margin: 0; font-size: var(--text-small); }
 
 .okr-what { margin: 0; font-size: var(--text-small); }
 .okr-chart-rows + .okr-what { margin-block-start: var(--space-2); }
@@ -152,12 +157,8 @@
 
 .admin-action-banner p { margin: 0; }
 
-.admin-actions,
-.admin-action-text { display: flex; align-items: center; }
-
 .admin-actions {
-  flex-wrap: wrap;
-  gap: var(--space-3) var(--space-6);
+  display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -171,9 +172,22 @@
   gap: var(--space-3);
 }
 
-.admin-action-text { min-inline-size: 0; gap: var(--space-3); }
+.admin-action + .admin-action {
+  margin-block-start: var(--space-1);
+  padding-block-start: var(--space-1);
+  border-block-start: 1px solid var(--border-subtle);
+}
+
+.admin-action-text {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  gap: var(--space-3);
+}
 
 .admin-action-count {
+  min-inline-size: 2ch;
+  flex: none;
   color: var(--hunter);
   font-size: var(--text-h3);
   font-weight: var(--font-weight-heading);
@@ -183,16 +197,20 @@
 
 .admin-action-banner .admin-action-link {
   position: relative;
-  min-block-size: var(--control-height);
+  min-block-size: 2.5rem;
   margin: 0;
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-small);
+}
+
+@media (any-pointer: coarse) {
+  .admin-action-banner .admin-action-link { min-block-size: var(--control-height); }
 }
 
 @media (max-width: 40rem) {
-  .admin-action { inline-size: 100%; }
   .okr-summary-stats { grid-template-columns: 1fr; }
   .okr-chart { --okr-column-gap: var(--space-2); --okr-value-width: 8rem; }
   .okr-chart-row { grid-template-columns: minmax(0, 1fr) var(--okr-value-width); }
-  .okr-chart-label, .okr-chart-details { grid-column: 1 / -1; }
+  .okr-chart-label { grid-column: 1 / -1; }
   .okr-chart-scale { grid-column: 1; }
 }

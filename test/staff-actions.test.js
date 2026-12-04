@@ -256,9 +256,13 @@ describeDb('Phase 6b staff actions', () => {
     expect((await get('/admin/review', 'viewer')).text).not.toContain('href="/admin/playbook"');
     const page = await get('/admin/playbook');
     expect(page.status).toBe(200);
-    expect(page.text).toContain(`action="${path}"`);
+    // The list is a table; each card ID opens the card, where Approve is.
+    expect(page.text).toContain(`href="/admin/playbook/${cardId}?status=waiting"`);
     expect(page.text).toContain('Praes wea kavarem evri kost');
     expect(page.text).not.toContain('(DRAFT, needs SRCA review.)');   // shown clean, in the drafts list
+    const detail = await get(`/admin/playbook/${cardId}?status=waiting`);
+    expect(detail.text).toContain(`action="${path}?status=waiting"`);
+    expect(detail.text).toContain('Back to list');
 
     expect((await post(path, {}, 'viewer')).status).toBe(403);
     expect((await post(path, {}, 'editor', { token: false })).status).toBe(403);
