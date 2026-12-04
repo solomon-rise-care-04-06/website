@@ -1,3 +1,8 @@
+// IS 403 (public landing page): routes for the public site donors and partners
+// see, mounted at / by routes/public.js. No login is needed for any page here.
+// Main decision: pages are plain HTML files filled into one shared layout
+// (pages/layout.html), so every page has the same header, footer and styles,
+// and a failed database query shows a short notice instead of breaking the page.
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { readFile } from 'node:fs/promises';
@@ -131,6 +136,8 @@ function allowNewsletterPhotos(response) {
   if (csp) response.set('Content-Security-Policy', csp.replace(/img-src ([^;]*)/, `img-src $1 ${source}`));
 }
 
+// The footer's "Staff login" link is the only way from the public site to the
+// staff side; the staff pages themselves are behind sign-in (routes/admin.js).
 // A plain page in the site layout (unsubscribe pages).
 async function sendLayoutPage(request, response, title, content) {
   const layout = await readFile(layoutFile, 'utf8');
@@ -240,6 +247,8 @@ function publicPage(title, file, { impact, map = false, inquiry = false, account
 
 router.use('/assets/leaflet', express.static(leafletDirectory, { immutable: true, maxAge: '30d' }));
 router.use('/donor-assets', express.static(publicDirectory));
+// "/" is a short branded welcome screen; its one button leads to /home, the
+// full landing page with the mission, the three pillars and contact details.
 router.get('/', (_req, res) => res.sendFile(join(publicDirectory, 'index.html')));
 router.get('/home', publicPage('Home', 'home.html', { impact: 'headline' }));
 router.get('/about', publicPage('About', 'about.html'));
@@ -369,10 +378,14 @@ const inquiryLimiter = rateLimit({
 });
 router.post('/inquiries', inquiryLimiter, express.urlencoded({ extended: false, limit: '32kb', parameterLimit: 40 }),
   async (request, response) => {
+    // The public site has no session, so no CSRF token: refusing cross-site
+    // posts (and the hourly rate limit above) blocks forms other sites submit.
     if (request.get('Sec-Fetch-Site') === 'cross-site') {
       return response.status(403).send('Open the contact page directly to send an inquiry.');
     }
     if (!inquiriesAvailable) return contactPage(request, response.status(503));
+    // "website" is a hidden honeypot field. People never fill it; bots do,
+    // and they get the normal thank-you page so they don't learn to skip it.
     if (request.body?.website) return response.redirect(303, '/contact?sent=1#inquiry');
 
     const { errors, values } = validateInquiry(request.body || {});
