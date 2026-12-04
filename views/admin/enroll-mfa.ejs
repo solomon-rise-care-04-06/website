@@ -11,6 +11,9 @@
         <figure class="admin-mfa-qr">
           <img src="<%= qrCode %>" width="240" height="240" alt="QR code for the Solomon Rise &amp; Care authenticator">
         </figure>
+        <p class="mfa-note">
+          Scan this QR code with an authenticator app (Google Authenticator, Microsoft Authenticator or Authy) to finish setting up sign-in. You'll need the app's 6-digit code every time you sign in.
+        </p>
         <% } %>
         <% if (qrError) { %><p class="admin-auth-footnote" role="status"><%= qrError %></p><% } %>
         <details class="admin-enroll-manual"<%= qrCode ? '' : ' open' %>>
