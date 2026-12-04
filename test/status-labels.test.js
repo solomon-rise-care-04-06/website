@@ -1,4 +1,4 @@
-// lib/status-labels.js: one word, first letter capital, for every status;
+// lib/status-labels.js: a capitalised label (one word, bar two CRM names) for every status;
 // unknown values are capitalised, nothing logged; tables use it.
 import { describe, expect, it, vi } from 'vitest';
 import labels from '../lib/status-labels.js';
@@ -9,14 +9,17 @@ describe('statusLabel', () => {
   it.each([
     ['draft', 'Draft'], ['published', 'Published'], ['on_news', 'Published'], ['sent', 'Sent'],
     ['pending', 'Pending'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['new', 'New'],
-    ['contacted', 'Contacted'], ['closed', 'Closed'], ['in_conversation', 'Talking'],
-    ['partner_donor', 'Partner'], ['submitted', 'Submitted'], ['open', 'Open'], ['startup', 'Startup'],
+    ['contacted', 'Contacted'], ['closed', 'Closed'], ['in_conversation', 'In conversation'],
+    ['partner_donor', 'Partner/Donor'], ['submitted', 'Submitted'], ['open', 'Open'], ['startup', 'Startup'],
   ])('%s -> %s', (value, label) => {
     expect(statusLabel(value)).toBe(label);
   });
 
-  it('every mapped label is one word with a capital first letter', () => {
-    for (const label of Object.values(LABELS)) expect(label).toMatch(/^[A-Z][a-z]+$/);
+  it('every mapped label starts with a capital; one word except the CRM names from the brief', () => {
+    const crmNames = ['In conversation', 'Partner/Donor'];
+    for (const label of Object.values(LABELS)) {
+      expect(label).toMatch(crmNames.includes(label) ? /^[A-Z]/ : /^[A-Z][a-z]+$/);
+    }
   });
 
   it('unknown values: first letter capitalised, underscores to spaces, nothing logged', () => {
