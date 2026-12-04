@@ -39,13 +39,14 @@ describe('smoke', () => {
     expect(accountability.text).toContain('id="data-privacy"');
     const contact = await request(app).get('/contact').expect(200);
     expect(contact.text).toContain('/donor-assets/photos/contact-portrait.webp');
+    expect(contact.text).toMatch(/<h1[^>]*>Contact<\/h1>[\s\S]*Office address[\s\S]*Mailing address[\s\S]*<h2[^>]*>Partnerships<\/h2>/);
     expect(contact.text).not.toContain('class="inquiry-form"');
     const partnership = await request(app).get('/contact?type=business').expect(200);
     expect(partnership.text).toContain('value="business" selected');
     const jobs = await request(app).get('/our-work/job-creation').expect(200);
     expect(jobs.text).toContain('<a class="srca-button srca-button--secondary" id="businesses" href="/our-work/impact-map#impact-map-search">Explore Businesses &amp; Projects</a>');
     expect(jobs.text).toContain('about 9,000 young people');
-    expect(jobs.text).not.toMatch(/Read the World Bank update|Meet the businesses|Read the business pilot update|class="srca-card business-profile"/);
+    expect(jobs.text).not.toMatch(/Read the World Bank update|Meet the businesses|Read the business pilot update|class="[^"]*\bbusiness-profile\b/);
     await request(app).get('/our-work/businesses').expect(302).expect('Location', '/our-work/impact-map#impact-map-search');
     await request(app).get('/donor-assets/css/tokens.css').expect(200).expect('Content-Type', /text\/css/);
     await request(app).get('/assets/leaflet/leaflet.js').expect(200).expect('Content-Type', /javascript/);

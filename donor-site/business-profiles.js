@@ -26,14 +26,16 @@ function renderReportingMonth(month) {
 
 export function renderBusinessProfile({ name, description, startDate, employees, progress, reportingMonth }, renderDate) {
   return `
-    <article class="srca-card business-profile">
-      <h3 class="srca-heading--hunter">${escapeHtml(name)}</h3>
-      ${description ? `<p>${escapeHtml(description)}</p>` : ''}
-      <dl>
-        <div><dt>People employed</dt><dd>${employees === null ? 'Awaiting report' : numberFormat.format(employees)}</dd></div>
-        <div><dt>Started</dt><dd>${startDate ? renderDate(startDate) : 'Date pending'}</dd></div>
-      </dl>
-      <div class="business-progress">${renderProgress(progress)}</div>
-      ${renderReportingMonth(reportingMonth)}
+    <article class="srca-card business-profile impact-location-profile">
+      <div class="impact-location-profile-copy">
+        <h3 class="srca-heading--hunter">${escapeHtml(name)}</h3>
+        ${description ? `<p>${escapeHtml(description)}</p>` : ''}
+        <dl>
+          <div><dt>People employed</dt><dd>${employees === null ? 'Awaiting report' : numberFormat.format(employees)}</dd></div>
+          <div><dt>Started</dt><dd>${startDate ? renderDate(startDate) : 'Date pending'}</dd></div>
+        </dl>
+        <div class="business-progress">${renderProgress(progress)}</div>
+        ${renderReportingMonth(reportingMonth)}
+      </div>
     </article>`;
 }
