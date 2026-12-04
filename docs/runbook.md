@@ -107,7 +107,19 @@ Also open one recent inquiry and one recent field entry on the copy to see that 
 aws rds delete-db-instance --region ap-southeast-2 --db-instance-identifier srca-db-restore-test --skip-final-snapshot
 ```
 
-Restore tested on: ____ by ____ (restored to ____, row counts matched: ____)
+Restore tested on: **2026-12-04** by **Frankie Cappello** (restored to **2026-12-04 06:16 UTC**, row counts matched: **yes, all 7 tables**)
+
+| Table | `srca-db-4-06` | `srca-db-restore-test` |
+|---|---|---|
+| app_user | 28 | 28 |
+| audit_log | 56 | 56 |
+| contact | 12 | 12 |
+| email_log | 25 | 25 |
+| field_entry | 43 | 43 |
+| inquiry | 13 | 13 |
+| newsletter | 3 | 3 |
+
+Spot check on the copy: all 3 newsletter issues show `sent`, including issue 2, emailed at 06:04 UTC, 12 minutes before the restore point. The test instance was deleted afterward; production stayed `available` throughout.
 
 ## Prepare the staff session table
 
