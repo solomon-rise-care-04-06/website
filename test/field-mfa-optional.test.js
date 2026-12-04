@@ -235,7 +235,10 @@ describeDb('MFA optional for field agents', () => {
     expect(row(EMAILS.fieldMfa)).toContain('>On</td>');
     expect(row(EMAILS.fieldNoMfa)).toContain('>Not set up (optional)</td>');
     expect(row(EMAILS.editor)).toContain('>Not set up</td>');
-    expect(row(EMAILS.fieldMfa)).toContain('Reset MFA');
+    const dialogId = `staff-access-${ids.fieldMfa}`;
+    expect(row(EMAILS.fieldMfa)).toContain(`aria-controls="${dialogId}"`);
+    const dialogStart = page.text.indexOf(`id="${dialogId}"`);
+    expect(page.text.slice(dialogStart, page.text.indexOf('</dialog>', dialogStart))).toContain('Reset MFA');
     await request(app).post(`/admin/staff/${ids.fieldMfa}/mfa-reset`).set('Cookie', admin.cookie).type('form')
       .send({ _csrf: csrf(page) }).expect(302).expect('Location', '/admin/staff?notice=mfaReset');
     expect((await query('SELECT mfa_enabled FROM app_user WHERE user_id = $1', [ids.fieldMfa])).rows[0].mfa_enabled).toBe(false);

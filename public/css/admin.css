@@ -90,28 +90,78 @@
 .admin-inline-form .srca-control { inline-size: auto; max-inline-size: 100%; min-block-size: var(--control-height); padding-block: var(--space-1); }
 .admin-inline-form .srca-button { margin: 0; font-size: var(--text-small); }
 .admin-inline-form .srca-button:disabled, .admin-inline-form .srca-control:disabled { opacity: .6; cursor: not-allowed; }
-.admin-staff-table { min-width: 42rem; }
+.admin-staff-table { min-width: 42rem; --admin-row-highlight: var(--success-bg); }
 .admin-staff-access-cell { inline-size: 14rem; }
-.admin-staff-access > summary::-webkit-details-marker { display: none; }
-.admin-staff-access > summary::after {
+.admin-staff-access-dialog {
+  box-sizing: border-box;
+  inline-size: min(28rem, calc(100% - 2rem));
+  max-inline-size: none;
+  max-block-size: calc(100% - 2rem);
+  padding: clamp(1rem, 5vw, var(--space-5));
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--white);
+  color: var(--navy);
+  overflow: auto;
+}
+.admin-staff-access-dialog::backdrop { background: color-mix(in srgb, var(--navy) 40%, transparent); }
+.admin-staff-access-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.srca-typography .admin-staff-access-heading h2 { margin: 0; font-size: var(--text-h3); }
+.admin-staff-access-close { font-size: 1.5rem; line-height: 1; }
+.srca-typography .admin-staff-identity { margin: var(--space-1) 0 var(--space-4); overflow-wrap: anywhere; }
+.admin-staff-access-dialog .srca-button { margin: 0; }
+.admin-role-field { min-inline-size: 0; margin-inline: 0; padding: 0; border: 0; }
+.admin-role-picker > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+}
+.admin-role-picker > summary::-webkit-details-marker { display: none; }
+.admin-role-picker > summary::after {
   content: '';
-  inline-size: .35rem;
-  block-size: .35rem;
-  margin-inline-start: var(--space-2);
+  inline-size: .45rem;
+  block-size: .45rem;
   border-inline-end: 1.5px solid currentColor;
   border-block-end: 1.5px solid currentColor;
   transform: translateY(-25%) rotate(45deg);
 }
-.admin-staff-access[open] > summary::after { transform: translateY(25%) rotate(225deg); }
-.admin-staff-access-panel { display: grid; gap: var(--space-3); max-inline-size: 19rem; margin-block-start: var(--space-3); }
-.admin-staff-access-panel .srca-field { margin-block-end: var(--space-2); }
-.admin-staff-access-panel :is(.admin-inline-form, .srca-button) { margin: 0; }
+.admin-role-options {
+  overflow: hidden;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius);
+  background: var(--white);
+  box-shadow: 0 .25rem .75rem color-mix(in srgb, var(--navy) 20%, transparent);
+}
+.admin-role-options label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: var(--control-height);
+  margin: 0;
+  padding-inline: var(--space-4);
+  color: var(--navy);
+  font-weight: var(--font-weight-body);
+  cursor: pointer;
+}
+.admin-role-options label:hover,
+.admin-role-options:not(:hover) label:has(:checked) { background: var(--jasmine); }
+.admin-role-options label:has(:focus-visible) { outline: var(--focus-ring); outline-offset: -2px; }
+.admin-role-options label:has(:checked)::after {
+  content: '';
+  inline-size: .35rem;
+  block-size: .7rem;
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  transform: translateY(-15%) rotate(45deg);
+}
 .admin-staff-account-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
   border-block-start: 1px solid var(--border-subtle);
-  padding-block-start: var(--space-3);
+  margin-block-start: var(--space-4);
+  padding-block-start: var(--space-4);
 }
 .admin-permissions-table { min-width: 27rem; }
 
@@ -174,5 +224,5 @@
 .admin-main .srca-table tbody tr:focus-within,
 .admin-main .srca-table tbody tr.is-selected,
 .admin-main .srca-table tbody tr[aria-selected="true"] {
-  background: color-mix(in srgb, var(--pale-blue) 50%, var(--white));
+  background: var(--admin-row-highlight, color-mix(in srgb, var(--pale-blue) 50%, var(--white)));
 }
