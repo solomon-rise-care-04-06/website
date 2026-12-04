@@ -1,0 +1,34 @@
+<%- include('shell-head') %>
+<%# /admin/playbook/:cardId: one card in full, with Approve (routes/admin-field.js).
+    qs is the list's filters, kept on Back to list and the approve form. Owner: Michael. %>
+<main id="main" class="admin-main">
+  <section class="admin-welcome" aria-labelledby="page-title">
+    <p class="admin-eyebrow">Playbook: Pijin text</p>
+    <h1 id="page-title" class="srca-heading--hunter"><%= card.card_code %>: <span lang="pis"><%= card.pis_title_clean %></span></h1>
+    <p><a class="srca-link" href="/admin/playbook?<%= qs %>">Back to list</a></p>
+  </section>
+
+  <% if (flash) { %>
+  <p class="srca-notice<%= flash.type === 'error' ? ' srca-notice--error' : '' %>" role="<%= flash.type === 'error' ? 'alert' : 'status' %>"><%= flash.text %></p>
+  <% } %>
+
+  <article class="admin-card review-card" aria-labelledby="page-title">
+    <p class="srca-small">Topic: <%= card.topic %> · Status: <%= card.is_draft ? 'Waiting for approval' : 'Approved' %></p>
+    <p>English: <%= card.en ? card.en.title : '—' %></p>
+    <dl class="review-facts">
+      <dt>Problem signs</dt><dd lang="pis"><%= card.pis.problem_signs %></dd>
+      <dt>What to say</dt><dd lang="pis"><%= card.pis.what_to_say %></dd>
+      <dt>Exercise</dt><dd lang="pis"><%= card.pis.exercise %></dd>
+    </dl>
+    <% if (card.is_draft) { %>
+    <% if (hasPlaceholder) { %>
+    <p class="srca-notice srca-notice--error" role="note">This card still has placeholder text, like “[add one from a real SRCA visit]”. You can still approve it, but check the text first.</p>
+    <% } %>
+    <form method="post" action="/admin/playbook/<%= card.card_id %>/approve-pis?<%= qs %>">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button class="srca-button" type="submit">Approve Pijin text<span class="srca-visually-hidden"> of <%= card.card_code %></span></button>
+    </form>
+    <% } %>
+  </article>
+</main>
+<%- include('shell-foot') %>

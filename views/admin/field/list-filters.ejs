@@ -1,0 +1,45 @@
+<%# Search and filters for a long admin list (lib/list-filters.js). Owner: Michael.
+    Same markup and classes as the inquiry filters (crm-filters in admin-field.css),
+    so it looks like the filters staff already know. A GET form: filters live in
+    the URL, and submitting leaves out `page`, so a new filter starts at page 1.
+
+    locals:
+      action     form action, e.g. '/admin/review'
+      name       what the list holds, for the form's label ('field entries')
+      fields     [{ key, label, type: 'search' | 'select' | 'date', options: [[value, label]], all: 'All types' }]
+      filters    parseFilters() result: { values, errors, active }
+      hidden     extra values to keep, e.g. { status: 'pending' }
+      clearHref  the list with no filters (keeps the hidden values)
+      countText  e.g. '12 entries match' %>
+<form class="crm-filters admin-section-divider" method="get" action="<%= action %>" role="search" aria-label="Filter <%= name %>">
+  <% for (const [k, v] of Object.entries(hidden || {})) { %><input type="hidden" name="<%= k %>" value="<%= v %>"><% } %>
+  <div class="crm-filter-grid">
+    <% for (const f of fields) { const id = `f-${f.key}`; const v = filters.values[f.key]; %>
+    <div class="srca-field">
+      <label class="srca-label" for="<%= id %>"><%= f.label %></label>
+      <% if (f.type === 'select') { %>
+      <div class="crm-select">
+        <select class="srca-control" id="<%= id %>" name="<%= f.key %>">
+          <option value=""><%= f.all %></option>
+          <% for (const [value, text] of f.options) { %><option value="<%= value %>"<%= String(v) === String(value) ? ' selected' : '' %>><%= text %></option><% } %>
+        </select>
+      </div>
+      <% } else { %>
+      <input class="srca-control" id="<%= id %>" name="<%= f.key %>" type="<%= f.type %>"<% if (f.type === 'search') { %> maxlength="100"<% } %> value="<%= v || '' %>">
+      <% } %>
+    </div>
+    <% } %>
+  </div>
+  <div class="crm-filter-actions">
+    <div class="crm-filter-buttons">
+      <button class="srca-button" type="submit">Apply filters</button>
+      <% if (filters.active || filters.errors.length) { %><a class="srca-button srca-button--secondary" href="<%= clearHref %>">Clear filters</a><% } %>
+    </div>
+  </div>
+  <% if (filters.errors.length) { %>
+  <p class="srca-notice srca-notice--error" role="alert">
+    Ignored: <%= filters.errors.map((e) => `${e.label}: ${e.message}`).join(' ') %>
+  </p>
+  <% } %>
+</form>
+<p class="srca-small" role="status" aria-live="polite" id="<%= action.replace(/\W+/g, '-') %>-count"><%= countText %></p>

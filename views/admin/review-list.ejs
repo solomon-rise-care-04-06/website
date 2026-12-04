@@ -3,6 +3,9 @@
   const timeZone = 'Pacific/Guadalcanal';
   const dateFormat = new Intl.DateTimeFormat('en-AU', { timeZone, day: 'numeric', month: 'short', year: 'numeric' });
   const clockFormat = new Intl.DateTimeFormat('en-AU', { timeZone, hour: 'numeric', minute: '2-digit' });
+  // Search and filters (lib/list-filters.js) carried on every link here.
+  const fv = filters.values;
+  const listHref = (extra) => `/admin/review?${toQuery(fv, extra)}`;
 %>
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
@@ -17,12 +20,29 @@
 
   <nav class="review-tabs admin-section-divider" aria-label="Review status">
     <% for (const [key, label] of [['pending', 'Pending'], ['approved', 'Approved'], ['rejected', 'Rejected']]) { %>
-    <a class="srca-button<%= status === key ? '' : ' srca-button--secondary' %>" href="/admin/review?status=<%= key %>"<% if (status === key) { %> aria-current="page"<% } %>><%= label %> (<%= counts[key] %>)</a>
+    <a class="srca-button<%= status === key ? '' : ' srca-button--secondary' %>" href="<%= listHref({ status: key }) %>"<% if (status === key) { %> aria-current="page"<% } %>><%= label %> (<%= counts[key] %>)</a>
     <% } %>
   </nav>
 
+  <%- include('field/list-filters', {
+    action: '/admin/review',
+    name: 'field entries',
+    hidden: { status },
+    clearHref: `/admin/review?status=${status}`,
+    filters,
+    countText: `${total} ${status} ${total === 1 ? 'entry' : 'entries'}${filters.active ? (total === 1 ? ' matches' : ' match') : ''}`,
+    fields: [
+      { key: 'q', label: 'Search place or note', type: 'search' },
+      { key: 'project', label: 'Project', type: 'select', all: 'All projects', options: options.projects.map((p) => [p.project_id, p.name]) },
+      { key: 'pillar', label: 'Pillar', type: 'select', all: 'All pillars', options: options.pillars.map((p) => [p.slug, p.name]) },
+      { key: 'type', label: 'Entry type', type: 'select', all: 'All types', options: Object.entries(entryTypes) },
+      { key: 'from', label: 'Entry date from', type: 'date' },
+      { key: 'to', label: 'Entry date to', type: 'date' },
+    ],
+  }) %>
+
   <% if (!rows.length) { %>
-  <p>No <%= status %> entries.</p>
+  <p><%= filters.active ? `No ${status} entries match these filters. Try fewer filters, or clear them.` : `No ${status} entries.` %></p>
   <% } else { %>
   <p class="review-timezone" id="review-timezone">Honiara time</p>
   <div class="srca-table-wrap">
@@ -75,8 +95,8 @@
 
   <% if (page > 1 || hasNext) { %>
   <nav class="review-pager" aria-label="Pages">
-    <% if (page > 1) { %><a class="srca-link" href="/admin/review?status=<%= status %>&amp;page=<%= page - 1 %>">Previous 50</a><% } %>
-    <% if (hasNext) { %><a class="srca-link" href="/admin/review?status=<%= status %>&amp;page=<%= page + 1 %>">Next 50</a><% } %>
+    <% if (page > 1) { %><a class="srca-link" href="<%= listHref({ status, page: page - 1 }) %>">Previous 50</a><% } %>
+    <% if (hasNext) { %><a class="srca-link" href="<%= listHref({ status, page: page + 1 }) %>">Next 50</a><% } %>
   </nav>
   <% } %>
 </main>
