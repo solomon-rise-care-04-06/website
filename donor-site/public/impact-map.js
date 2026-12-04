@@ -80,6 +80,44 @@ if (section) {
       icon.querySelector('.impact-map-pin-number').textContent = number;
       icon.setAttribute('aria-label', `${number}. ${marker.options.title}`);
     }
+    spreadOverlappingPins();
+  }
+
+  // Pins closer than PIN_GAP on screen overlap, so one can't be clicked or
+  // tapped (WCAG 2.5.8, Lighthouse target-size). Fan each such group out
+  // sideways around its centre. Runs again after every zoom, because which
+  // pins overlap depends on the zoom level.
+  const PIN_GAP = 34; // 30px pin + 4px gap
+  function spreadOverlappingPins() {
+    if (!map || !layer) return;
+    const pins = [];
+    for (const [item, marker] of markers) {
+      if (item.hidden || !layer.hasLayer(marker)) continue;
+      pins.push({ el: marker.getElement(), x: map.latLngToLayerPoint(marker.getLatLng()).x,
+        y: map.latLngToLayerPoint(marker.getLatLng()).y });
+    }
+    pins.sort((a, b) => a.x - b.x);
+    const seen = new Set();
+    for (const pin of pins) {
+      if (seen.has(pin)) continue;
+      const group = [pin];
+      seen.add(pin);
+      for (let i = 0; i < group.length; i += 1) {
+        for (const other of pins) {
+          if (seen.has(other)) continue;
+          if (Math.abs(other.x - group[i].x) < PIN_GAP && Math.abs(other.y - group[i].y) < 40) {
+            group.push(other);
+            seen.add(other);
+          }
+        }
+      }
+      group.sort((a, b) => a.x - b.x);
+      const centre = group.reduce((sum, g) => sum + g.x, 0) / group.length;
+      group.forEach((g, i) => {
+        const target = centre + (i - (group.length - 1) / 2) * PIN_GAP;
+        g.el.style.marginLeft = `${-15 + (group.length > 1 ? target - g.x : 0)}px`;
+      });
+    }
   }
 
   function filterLocations() {
@@ -179,6 +217,7 @@ if (section) {
       }).addTo(map);
       addMapViewControl(leaflet, satellite, streetMap);
       layer = leaflet.featureGroup().addTo(map);
+      map.on('zoomend', spreadOverlappingPins);
 
       for (const item of locations) {
         const number = item.dataset.mapPin;
