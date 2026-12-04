@@ -98,7 +98,9 @@ test('offline: Find the right card -> card -> Record the commitment -> save the 
   // ---------- the visit, pre-filled ----------
   await expect(page.getByRole('heading', { name: 'New entry', level: 1 })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Visit' })).toBeChecked();
-  await expect(page.getByLabel('Project or business')).toHaveValue(/^b:\d+$/);
+  await expect(page.locator('#f-place-value')).toHaveValue(/^b:\d+$/);
+  // The combobox shows the business by name, not a blank box.
+  await expect(page.getByRole('combobox', { name: 'Project or business' })).toHaveValue('Test Bakery (Test Market Vendors)');
   await expect(page.locator('#f-place-summary')).toContainText('Test Bakery');
   await expect(page.locator('#f-note')).toHaveValue(NOTE);
   await page.locator('#f-note').scrollIntoViewIfNeeded();

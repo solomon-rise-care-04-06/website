@@ -5,6 +5,7 @@
 const path = require('path');
 const { Client } = require('pg');
 const { test, expect } = require('@playwright/test');
+const { choosePlace } = require('../helpers/field-place');
 
 const EMAIL = `wifi-${Date.now()}@example.org`;
 let db;
@@ -30,7 +31,7 @@ test('photos wait for Wi-Fi; entries still sync', async ({ page }) => {
   await page.getByRole('link', { name: 'Home', exact: true }).click();
 
   await page.getByRole('link', { name: 'New entry' }).click();
-  await page.getByLabel('Project or business').selectOption({ label: 'Test School Literacy' });
+  await choosePlace(page, 'Test School Literacy');
   await page.getByLabel('Note', { exact: true }).fill('Wi-Fi test');
   await page.locator('input[type=file][capture]').setInputFiles(path.join(__dirname, '..', 'fixtures', 'photo-portrait-exif.jpg'));
   await page.getByLabel('Photo 1 caption').fill('Classroom');

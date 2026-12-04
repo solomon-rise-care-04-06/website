@@ -1,5 +1,6 @@
 // The entry form after field-entry-form-clarity, on the target phone
-// (360x740): the type comes first, then "Which project or business?";
+// (360x740): the type comes first, then "Which project or business?" (one
+// combobox since field-combobox-consent);
 // the card headings read in that order (TalkBack's heading list); nothing
 // scrolls sideways; every control is at least 48px tall; axe finds nothing,
 // for a Visit and for Business numbers (businesses only, with the hint).
@@ -22,11 +23,11 @@ const headings = (page) => page.locator('form .form-card:visible > h2').allTextC
 async function fitsAndTaps(page, label) {
   const { scrollWidth, innerWidth } = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));
   expect(scrollWidth, `${label}: sideways scroll`).toBeLessThanOrEqual(innerWidth);
-  // Everything a thumb presses: the type tiles, buttons, the search box,
-  // the list, and the other text inputs. (The radios themselves are 1px and
-  // hidden; their tile label is the target.)
+  // Everything a thumb presses: the type tiles, buttons, the place box and
+  // its options, and the other text inputs. (The radios themselves are 1px
+  // and hidden; their tile label is the target.)
   const small = await page.evaluate(() => [...document.querySelectorAll(
-    'form .types label, form button, form select, form input:not([type=radio]):not([type=file]), form textarea')]
+    'form .types label, form button, form select, form input:not([type=radio]):not([type=file]):not([type=hidden]), form textarea, form [role=option]')]
     .filter((el) => el.offsetParent !== null)
     .map((el) => ({ what: el.id || el.textContent.trim().slice(0, 30) || el.tagName, h: Math.round(el.getBoundingClientRect().height) }))
     .filter((x) => x.h < 48));
@@ -76,21 +77,25 @@ test('entry form: order, one place control, business numbers list businesses onl
   expect(await headings(page)).toEqual(['What happened', 'Which project or business?', 'Photos and consent', 'Note']);
   await expect(page.locator('#fc-place + .srca-help')).toHaveText('Every entry is about one SRCA project or business.');
   await expect(page.locator('#f-place-hint')).toBeHidden();
-  const search = page.getByLabel('Search projects and businesses');
-  await search.fill('test');
-  await expect(page.locator('#f-filter-status')).toHaveText(/^\d+ matches — choose one below$/);
+  const box = page.getByRole('combobox', { name: 'Project or business' });
+  const list = page.getByRole('listbox', { name: 'Projects and businesses' });
+  await box.fill('test');
+  await expect(page.locator('#f-filter-status')).toHaveText(/^\d+ matches$/);
+  await expect(list).toBeVisible();
   await fitsAndTaps(page, 'visit');
   const violations = await axe(page, 'visit');
   await shot(page, 'field-entry-form-visit-360.png');
-  await search.fill('');
+  await box.fill('');
+  await box.press('Escape');
 
   // ---------- Business numbers ----------
   await page.locator('#f-type label', { hasText: 'Business numbers' }).click();
   expect(await headings(page)).toEqual(['What happened', 'Which project or business?', 'Numbers', 'Photos and consent', 'Note']);
   await expect(page.locator('#f-place-hint')).toHaveText('Choose the business these numbers are for.');
-  const place = page.getByLabel('Project or business');
-  await expect(place.locator('optgroup[label="Projects"]')).toHaveAttribute('hidden', '');
-  await place.selectOption({ label: 'Test Bakery (Test Market Vendors)' });
+  await box.click();
+  await expect(list.getByRole('group', { name: 'Projects' })).toBeHidden();
+  await list.getByRole('option', { name: 'Test Bakery (Test Market Vendors)' }).click();
+  await expect(box).toHaveValue('Test Bakery (Test Market Vendors)');
   await fitsAndTaps(page, 'business numbers');
   violations.push(...await axe(page, 'business numbers'));
   await shot(page, 'field-entry-form-business-numbers-360.png');

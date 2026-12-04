@@ -3,6 +3,7 @@
 // "Keep editing" keeps everything typed; "Leave without saving" leaves. A
 // form with no changes leaves without asking.
 const { test, expect } = require('@playwright/test');
+const { choosePlace } = require('../helpers/field-place');
 
 test('tapping a tab with unsaved changes asks before anything is lost', async ({ page, context }) => {
   const problems = [];
@@ -28,14 +29,14 @@ test('tapping a tab with unsaved changes asks before anything is lost', async ({
   // ---------- no changes: leaves without asking ----------
   await tab('new').click();
   await expect(page.getByRole('heading', { name: 'New entry' })).toBeVisible();
-  await page.getByLabel('Search projects and businesses').fill('test'); // searching isn't a change
+  await page.getByRole('combobox', { name: 'Project or business' }).fill('test'); // typing to narrow isn't a change
   await tab('coach').click();
   await expect(page.getByRole('heading', { name: 'Coach', level: 1 })).toBeVisible();
   await expect(dialog).toHaveCount(0);
 
   // ---------- changes, then a tab: asks; "Keep editing" keeps them ----------
   await tab('new').click();
-  await page.getByLabel('Project or business').selectOption({ label: 'Test School Literacy' });
+  await choosePlace(page, 'Test School Literacy');
   await page.getByLabel('Note', { exact: true }).fill('Half-typed visit note');
   await tab('home').click();
   await expect(dialog).toBeVisible();
@@ -45,7 +46,7 @@ test('tapping a tab with unsaved changes asks before anything is lost', async ({
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'New entry' })).toBeVisible();
   await expect(page.getByLabel('Note', { exact: true })).toHaveValue('Half-typed visit note');
-  await expect(page.getByLabel('Project or business')).toHaveValue(/^p:\d+$/);
+  await expect(page.locator('#f-place-value')).toHaveValue(/^p:\d+$/);
 
   // ---------- Back button too ----------
   await page.goBack();
@@ -64,7 +65,7 @@ test('tapping a tab with unsaved changes asks before anything is lost', async ({
   // ---------- a fresh form starts empty, and saving clears the guard ----------
   await tab('new').click();
   await expect(page.getByLabel('Note', { exact: true })).toHaveValue('');
-  await page.getByLabel('Project or business').selectOption({ label: 'Test School Literacy' });
+  await choosePlace(page, 'Test School Literacy');
   await page.getByLabel('Note', { exact: true }).fill('Saved this time');
   await page.getByRole('button', { name: 'Save on this phone' }).click();
   await expect(page.getByRole('heading', { name: 'Saved on this phone' })).toBeVisible();

@@ -10,6 +10,7 @@
 // 5. unlock with the PIN and check all 4 entries and both photos are there
 const path = require('path');
 const { test, expect } = require('@playwright/test');
+const { choosePlace } = require('../helpers/field-place');
 
 const FIX = path.join(__dirname, '..', 'fixtures');
 
@@ -68,7 +69,7 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   await expect(page.getByRole('heading', { name: 'New entry' })).toBeVisible();
   // No project/pillar line until a place is chosen.
   await expect(page.locator('#f-place-summary')).toBeHidden();
-  await page.getByLabel('Project or business').selectOption({ label: 'Test School Literacy' });
+  await choosePlace(page, 'Test School Literacy');
   await expect(page.locator('#f-place-summary')).toHaveText('Education · Test School Literacy');
   await expect(page.locator('#f-pillar')).toHaveText('Education');
   await expect(page.locator('#f-project')).toHaveText('Test School Literacy');
@@ -82,7 +83,7 @@ test('records all 4 entry types offline and keeps them after the app is closed',
 
   // ---------- 3b. "Add another here": people served ----------
   await page.getByRole('button', { name: 'Add another here' }).click();
-  await expect(page.getByLabel('Project or business')).toHaveValue(/^p:\d+$/); // place kept
+  await expect(page.locator('#f-place-value')).toHaveValue(/^p:\d+$/); // place kept
   await page.locator('#f-type').getByText('People served', { exact: true }).click();
   await page.getByLabel('Total people served (required)').fill('34');
   await page.getByRole('button', { name: 'Save on this phone' }).click();
@@ -92,9 +93,9 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   // ---------- 3c. business numbers + photo WITH a person (consent) ----------
   await page.getByRole('link', { name: 'New entry' }).click();
   await page.locator('#f-type').getByText('Business numbers', { exact: true }).click();
-  // The search box narrows the one list; picking the business fills in its project.
-  await page.getByLabel('Search projects and businesses').fill('bak');
-  await page.getByLabel('Project or business').selectOption({ label: 'Test Bakery (Test Market Vendors)' });
+  // Typing narrows the one list; picking the business fills in its project.
+  await page.getByRole('combobox', { name: 'Project or business' }).fill('bak');
+  await page.locator('#f-place-list').getByRole('option', { name: 'Test Bakery (Test Market Vendors)' }).click();
   await expect(page.locator('#f-project')).toHaveText('Test Bakery · Test Market Vendors');
   await expect(page.locator('#f-pillar')).toHaveText('Job Creation');
   await page.getByLabel('Month these numbers cover').fill('2026-11');
@@ -105,10 +106,11 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   await page.getByRole('group', { name: 'Are there people in this photo?' }).getByLabel('Yes').check();
   const dialog = page.getByRole('dialog', { name: 'Who is in this photo?' });
   await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Add a person' }).click();
   await dialog.getByLabel('Their name').fill('Mere Tagini');
   await dialog.getByLabel('Said yes out loud').check();
   await dialog.getByLabel('OK to show on the SRCA website?').check();
-  await dialog.getByRole('button', { name: 'Add this person' }).click();
+  await dialog.getByRole('button', { name: 'Save person' }).click();
   await dialog.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByText('With consent: Mere Tagini')).toBeVisible();
   await page.getByRole('button', { name: 'Save on this phone' }).click();
@@ -118,7 +120,7 @@ test('records all 4 entry types offline and keeps them after the app is closed',
   // ---------- 3d. story ----------
   await page.getByRole('link', { name: 'New entry' }).click();
   await page.locator('#f-type').getByText('Story', { exact: true }).click();
-  await page.getByLabel('Project or business').selectOption({ label: 'Test School Literacy' });
+  await choosePlace(page, 'Test School Literacy');
   await page.getByLabel('Story title').fill('A new reading corner');
   await page.getByLabel('The story', { exact: true }).fill('The school built shelves from old pallets.');
   await page.getByRole('button', { name: 'Save on this phone' }).click();
