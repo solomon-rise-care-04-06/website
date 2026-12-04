@@ -1,5 +1,5 @@
-<%# /admin/newsletters: every issue, and the "New draft" form (admin and
-    editor). Inside Heidi's shell, like the review pages. %>
+<%# Keep past and current issues together, with a separate draft for each new
+    update so staff can prepare and review it before it is published. %>
 <%- include('field/shell-head') %>
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
@@ -15,6 +15,8 @@
   <p class="srca-notice srca-notice--error" role="alert"><%= error %></p>
   <% } %>
 
+  <%# Start with a separate draft for each date range, keeping new work apart
+      from previously approved issues. %>
   <% if (canWrite) { %>
   <section class="admin-section" aria-labelledby="new-title">
     <div class="admin-section-heading"><h2 id="new-title">New draft</h2></div>
@@ -36,6 +38,8 @@
   </section>
   <% } %>
 
+  <%# Keep older issues visible for reference while making the newest period
+      easiest to find. %>
   <section class="admin-section" aria-labelledby="issues-title">
     <div class="admin-section-heading"><h2 id="issues-title">Issues</h2></div>
     <% if (!issues.length) { %>

@@ -1,3 +1,5 @@
+<%# Keep the person's message and contact details together, with reply and
+    follow-up tools nearby so staff can understand the request before acting. %>
 <%- include('field/shell-head') %>
 <%
   const i = inquiry;
@@ -44,6 +46,7 @@
 
   <div class="crm-record">
     <div class="crm-main">
+      <%# The original message stays easy to find while staff review its details. %>
       <section class="admin-card" aria-labelledby="message-title">
         <h2 id="message-title" class="crm-card-title">Message</h2>
         <div class="crm-message"><%= i.message %></div>
@@ -97,6 +100,8 @@
       </section>
       <% } %>
 
+      <%# Replies are saved as drafts first; staff review the wording and choose
+          Send themselves, so an automated draft is never emailed on its own. %>
       <% if (canEdit) { %>
       <section class="admin-card admin-section" aria-labelledby="write-reply-title">
         <h2 id="write-reply-title" class="crm-card-title">Write a reply</h2>
@@ -126,6 +131,8 @@
       </section>
       <% } %>
 
+      <%# Put messages, decisions, notes, and replies in one timeline so staff
+          can understand the history without opening separate records. %>
       <section class="admin-section" aria-labelledby="timeline-title">
         <h2 id="timeline-title" class="crm-card-title">Timeline</h2>
         <p class="srca-help">Everything for <%= i.email %>, newest first<%= inquiryCount > 1 ? `: ${inquiryCount} inquiries from this address` : '' %>.</p>
@@ -192,6 +199,8 @@
         <% } %>
       </section>
 
+      <%# AI suggestions stay separate from the current decisions. Staff must
+          accept or change each suggestion, so nothing is applied automatically. %>
       <section class="admin-card" aria-labelledby="triage-title">
         <h2 id="triage-title" class="crm-card-title">AI triage</h2>
         <% if (!triage) { %>
@@ -263,6 +272,8 @@
         <% } %>
       </section>
 
+      <%# Internal notes preserve context for coworkers and are kept apart from
+          messages sent to the person who contacted us. %>
       <section class="admin-card" aria-labelledby="notes-title">
         <h2 id="notes-title" class="crm-card-title">Notes</h2>
         <% if (canEdit) { %>

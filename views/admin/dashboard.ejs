@@ -1,8 +1,5 @@
-<%# IS 403 (meaningful metric): the staff Overview, the first page after sign-in.
-    It puts the numbers staff act on first: open work (actions), field queue
-    counts, and progress toward team goals. Each section is a separate partial
-    so one failed query hides one section, not the whole page.
-    Sections depend on the role, which lib/overview.js decides. %>
+<%# Put work needing attention first, then staff tools and field activity, with
+    goals for context. Role checks control access, and each panel handles missing data. %>
 <%- include('workspace-head', { extraStylesheets: ['/css/admin-goals.css?v=20'] }) %>
 
 <div class="admin-shell srca-typography">

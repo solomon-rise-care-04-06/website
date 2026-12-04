@@ -1,3 +1,5 @@
+<%# Keep account creation, roles, sign-in security, and access controls together
+    for routine staff changes. Deletion is reserved for unused test accounts. %>
 <%- include('workspace-head') %>
 <div class="admin-shell srca-typography">
   <%- include('staff-header', { activePage: 'staff', showFieldLinks: true, canManageStaff: true, canReadAudit: true, showLogout: true }) %>

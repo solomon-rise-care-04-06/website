@@ -1,7 +1,5 @@
-<%# The project fields, for "Add a project" (/admin/projects) and "Edit"
-    (/admin/projects/:id). Takes: action, button, values (what to show,
-    including errors{}), pillars. The server checks everything again
-    (lib/university.js saveProject); these limits only help while typing. %>
+<%# Use the same fields for new and existing projects so details stay
+    consistent. Helpful limits and messages guide staff while they fill it in. %>
 <% const e = values.errors || {}; const val = (k) => (values[k] == null ? '' : values[k]); %>
 <% const fieldError = (k) => (e[k] ? ` aria-invalid="true" aria-describedby="${idp}${k}-error"` : ''); %>
 <form method="post" action="<%= action %>" class="admin-card" novalidate>

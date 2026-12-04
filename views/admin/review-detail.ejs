@@ -1,3 +1,5 @@
+<%# Put the submitted entry and its supporting evidence before decision
+    controls, so reviewers can check details before approving or sending it back. %>
 <%- include('field/shell-head') %>
 <%
   const e = entry;
@@ -54,6 +56,8 @@
     </dl>
   </section>
 
+  <%# Keep reported business measures together by month so reviewers can
+      compare the figures as a set. %>
   <% if (metrics) { %>
   <section class="admin-section" aria-labelledby="h-metrics">
     <div class="admin-section-heading"><h2 id="h-metrics">Business numbers for <%= metrics.reporting_month %></h2></div>
@@ -75,6 +79,8 @@
   </section>
   <% } %>
 
+  <%# Show the story with its consent record so reviewers can confirm it is
+      suitable to share before approving the entry. %>
   <% if (story) { %>
   <section class="admin-section" aria-labelledby="h-story">
     <div class="admin-section-heading"><h2 id="h-story">Story</h2></div>
@@ -84,6 +90,8 @@
   </section>
   <% } %>
 
+  <%# Photos and consent details are shown together because permission to
+      appear publicly depends on the people pictured. %>
   <section class="admin-section" aria-labelledby="h-photos">
     <div class="admin-section-heading"><h2 id="h-photos">Photos (<%= photos.length %>)</h2></div>
     <% if (!photos.length) { %><p>No photos.</p><% } else { %>
@@ -126,6 +134,8 @@
   </section>
 
   <% if (people.length) { %>
+  <%# Keep each person's consent and related photos or stories together, so
+      a withdrawal can be applied consistently. %>
   <section class="admin-section" aria-labelledby="h-people">
     <div class="admin-section-heading"><h2 id="h-people">People and consent</h2></div>
     <p class="srca-help">If someone no longer agrees to appear, withdraw their consent: every photo of them is removed and its files deleted, and stories naming them are withdrawn. You’ll be asked to confirm.</p>
@@ -145,6 +155,8 @@
   </section>
   <% } %>
 
+  <%# Put approve/send-back choices before corrections, and prevent approval
+      while a sync conflict is unresolved. %>
   <% if (!canWrite) { %>
   <p class="srca-notice">You have read-only access, so there are no review actions here.</p>
   <% } else if (e.review_status === 'pending') { %>
@@ -180,6 +192,8 @@
     </div>
   </section>
 
+  <%# Corrections create a new version instead of replacing the field agent's
+      copy, which keeps later phone edits reviewable. %>
   <section class="admin-section" aria-labelledby="h-edit">
     <div class="admin-section-heading"><h2 id="h-edit">Correct this entry</h2></div>
     <p class="srca-help">Saving makes a new version (now <%= e.version %>). If the agent edits the old version on their phone, it shows up in Conflicts instead of overwriting your fix.</p>

@@ -50,6 +50,8 @@
 
   <p class="conflict-summary"><%= summary %></p>
 
+  <%# Treat the app's observations as clues for staff to review, not an
+      automatic decision about which report is correct. %>
   <% if (isOpen && hints.length) { %>
   <section class="admin-section" aria-labelledby="hints-title">
     <div class="admin-section-heading"><h2 id="hints-title" class="srca-heading--sage-large">What the app noticed</h2></div>
@@ -103,12 +105,16 @@
   <% } %>
 
   <% if (editable) { %>
+  <%# Save an explicit choice only after staff review both copies; version
+      numbers also help prevent a decision based on reports that changed later. %>
   <form method="post" action="/admin/conflicts/<%= c.conflict_id %>/resolve">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <input type="hidden" name="left_version" value="<%= left.version %>">
     <% if (isPair) { %><input type="hidden" name="right_version" value="<%= right.version %>"><% } %>
   <% } %>
 
+  <%# Keep both saved copies visible together so neither is silently replaced
+      before staff decide what information to keep. %>
   <section class="admin-section" aria-labelledby="compare-title">
     <div class="admin-section-heading"><h2 id="compare-title" class="srca-heading--sage-large">Compare reports</h2></div>
     <% const SideTag = isPair && editable ? 'fieldset' : 'div'; %>

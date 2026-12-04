@@ -1,9 +1,11 @@
+<%# Keep the same staff links on desktop and phones, with a compact menu on
+    small screens. Sign-out stays visible wherever staff navigation appears. %>
 <header class="admin-header admin-header--staff">
   <%- include('brand', { brandHref: '/admin', brandDestination: 'staff dashboard' }) %>
 
   <%- include('navigation', { navClass: 'admin-staff-nav--desktop', navName: 'admin-desktop-navigation' }) %>
   <details class="admin-staff-menu">
-    <summary class="admin-nav-control">Menu</summary>
+    <summary class="admin-nav-control" aria-label="Open staff navigation menu">Menu</summary>
     <%- include('navigation', { navClass: 'admin-staff-nav--mobile', navName: 'admin-mobile-navigation' }) %>
   </details>
 

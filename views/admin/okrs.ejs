@@ -1,4 +1,5 @@
-<%# The Goals page shows key results, recent field reports and the supporter pipeline. %>
+<%# Put goal results, recent field reporting, and supporter follow-up together
+    so staff can judge progress and workload in context. %>
 <%- include('field/shell-head', { extraStylesheets: ['/css/admin-goals.css?v=20'] }) %>
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
@@ -22,6 +23,8 @@
   </section>
 
   <section class="admin-section" aria-labelledby="fresh-title">
+    <%# Show whether active places have recent approved field reports, so staff
+        can spot missing updates instead of treating them as zero activity. %>
     <div class="srca-card okr-card">
       <h2 id="fresh-title" class="srca-heading--sage-large">Recent field reports</h2>
       <% if (!goals.freshness.ok) { %>
@@ -45,6 +48,8 @@
   </section>
 
   <section class="admin-section" aria-labelledby="pipeline-title">
+    <%# Keep supporter follow-up alongside field goals because both affect team
+        progress and the staff response workload. %>
     <div class="srca-card okr-card okr-chart">
       <h2 id="pipeline-title" class="srca-heading--sage-large">Supporter pipeline</h2>
       <% if (!goals.pipeline.ok) { %>

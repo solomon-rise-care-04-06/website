@@ -1,4 +1,6 @@
 <%- include('field/shell-head') %>
+<%# Keep incoming messages in one searchable queue, with overdue replies easy
+    to spot and open. %>
 <% const first = (list.page - 1) * list.pageSize + 1; %>
 <main id="main" class="admin-main">
   <header class="admin-welcome crm-list-header">
@@ -14,6 +16,7 @@
   <a class="srca-button srca-button--secondary crm-overdue" href="/admin/inquiries?needs_reply=1">View <%= needsReplyCount %> overdue <%= needsReplyCount === 1 ? 'inquiry' : 'inquiries' %></a>
   <% } %>
 
+  <%# Group filters above the results so staff can narrow the queue in one place. %>
   <form class="crm-filters" method="get" action="/admin/inquiries" role="search" aria-label="Filter inquiries">
     <div class="crm-filter-grid">
       <div class="srca-field">
@@ -130,6 +133,8 @@
   <% } %>
 
   <% if (canSetFocus && focus) { %>
+  <%# Keep owner-suggestion settings collapsed until needed, so the inquiry
+      queue stays focused while managers can still set staff coverage. %>
   <details class="crm-focus-settings" id="focus-title"<%= flash?.staffFocusSaved ? ' open' : '' %>>
     <summary>AI owner suggestion settings</summary>
     <% if (flash?.staffFocusSaved) { %>

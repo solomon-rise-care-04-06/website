@@ -1,30 +1,23 @@
-<%#
-  Staff navigation: ONE nav (#75 merged with #67). Ash's markup, classes and
-  <details name> groups, styled by admin-chrome.css; drawn by staff-header.ejs
-  twice (desktop row, phone Menu), with navName keeping one group open per nav.
-  WHAT it lists comes from lib/admin-nav.js buildNav(): each link only for
-  roles with the permission its route checks, empty groups dropped, plus the
-  Goals link and Communications -> Newsletter subscribers. The older locals
-  (navFieldDevices, navPlaybook, canManageStaff, ...) can still hide a link.
-%>
+<%# One shared menu keeps staff links consistent on desktop and phones.
+    Sections group related tasks, and each person only sees links they can
+    use. The active page is marked so it is easier to know where you are. %>
 <% const items = adminNav.buildNav({ role: locals.navRole, activePage, flags: locals, showFieldLinks: locals.showFieldLinks }); %>
 <nav class="admin-staff-nav <%= navClass %>" aria-label="Staff navigation">
   <% for (const item of items) { %>
     <% if (item.type === 'group') { %>
       <details class="admin-nav-group" name="<%= navName %>">
-        <summary class="admin-nav-control<%= item.current ? ' admin-nav-current' : '' %>"><%= item.label %></summary>
+        <summary class="admin-nav-control<%= item.current ? ' admin-nav-current' : '' %>" aria-label="<%= item.label %>"><%= item.label %></summary>
         <ul class="admin-nav-dropdown">
           <% for (const link of item.links) { %>
-            <li><a class="admin-nav-control" href="<%= link.href %>"<% if (link.current) { %> aria-current="page"<% } %>><%= link.label %></a></li>
+            <li><a class="admin-nav-control" href="<%= link.href %>" aria-label="<%= link.label %>"<% if (link.current) { %> aria-current="page"<% } %>><%= link.label %></a></li>
           <% } %>
         </ul>
       </details>
     <% } else { %>
-      <a class="admin-nav-control" href="<%= item.href %>"<% if (item.current) { %> aria-current="page"<% } %>><%= item.label %></a>
+      <a class="admin-nav-control" href="<%= item.href %>" aria-label="<%= item.label %>"<% if (item.current) { %> aria-current="page"<% } %>><%= item.label %></a>
     <% } %>
   <% } %>
 </nav>
-<%# Escape closes an open group and a click outside closes it
-    (public/js/admin-nav.js); <details name> already keeps one open. Loaded
-    once, with the desktop copy. %>
+<%# Escape and clicking elsewhere close the menu, so keyboard and touch users
+    can leave it easily. Load this behavior once even though the menu appears twice. %>
 <% if (navName === 'admin-desktop-navigation') { %><script src="/js/admin-nav.js" defer></script><% } %>

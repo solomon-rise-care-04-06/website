@@ -1,3 +1,5 @@
+<%# Reuse the shared staff page frame so field tools have familiar navigation
+    and styling, while allowing each page to set its title and extra styles. %>
 <%- include('../workspace-head', {
   title: `${title} · SRCA staff`,
   extraStylesheets: ['/css/admin-field.css?v=15', ...(locals.extraStylesheets || [])],
