@@ -19,6 +19,7 @@ const { hasPermission, requirePermission, ROLE_LABELS } = require('../middleware
 const { csrfToken, requireCsrf } = require('../middleware/csrf');
 const { requireSameOrigin } = require('../lib/same-origin');
 const review = require('../lib/review');
+const { parseFilters, toQuery } = require('../lib/list-filters');
 const conflicts = require('../lib/conflicts');
 const staffActions = require('../lib/staff-actions');
 const { createStorage } = require('../lib/storage');
@@ -115,13 +116,20 @@ function takeFlash(req) {
 
 // ---------------------------------------------------------------------------
 // GET /admin/review?status=pending|approved|rejected&page=N
+//   plus search and filters (lib/list-filters.js, review.LIST_FILTERS):
+//   q, project, pillar, type, from, to
 // ---------------------------------------------------------------------------
 router.get('/review', canRead, async (req, res, next) => {
   try {
     const page = Number.parseInt(req.query.page, 10);
-    const data = await review.listEntries({ status: String(req.query.status || 'pending'), page });
+    const filters = parseFilters(review.LIST_FILTERS, req.query);
+    const [data, options] = await Promise.all([
+      review.listEntries({ status: String(req.query.status || 'pending'), page, filters: filters.values }),
+      review.listFilterOptions(),
+    ]);
     res.render('admin/review-list', {
       title: 'Review field entries', ...data, ...adminNavigation(req.session.user), flash: takeFlash(req),
+      filters, options, toQuery,
     });
   } catch (err) {
     next(err);
