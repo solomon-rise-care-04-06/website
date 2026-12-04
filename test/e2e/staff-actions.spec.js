@@ -135,8 +135,10 @@ test('an editor withdraws consent, removes a photo, signs out a phone and approv
   await page.getByRole('navigation', { name: 'Staff navigation' }).getByRole('link', { name: 'Playbook', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Playbook: Pijin text' })).toBeVisible();
   const code = (await db.query(`SELECT card_code FROM playbook_card WHERE card_id = $1`, [cardId])).rows[0].card_code;
+  await page.getByRole('link', { name: code, exact: true }).click();
   await page.getByRole('button', { name: `Approve Pijin text of ${code}` }).click();
-  await expect(page.getByRole('status')).toContainText(`Approved the Pijin text of ${code}`);
+  // Lands on the next waiting card, or the list (which also has a live count).
+  await expect(page.getByRole('status').filter({ hasText: 'Approved the Pijin text of' })).toContainText(`Approved the Pijin text of ${code}`);
   expect((await db.query(`SELECT title FROM playbook_card_text WHERE card_id = $1 AND lang = 'pis'`, [cardId])).rows[0].title)
     .toBe('Seleni blong bisnis seleva');
 

@@ -18,6 +18,7 @@ const requireLogin = require('../middleware/requireLogin');
 const { hasPermission, requirePermission, ROLE_LABELS } = require('../middleware/permissions');
 const { csrfToken, requireCsrf } = require('../middleware/csrf');
 const { requireSameOrigin } = require('../lib/same-origin');
+const { z } = require('zod');
 const review = require('../lib/review');
 const conflicts = require('../lib/conflicts');
 const staffActions = require('../lib/staff-actions');
@@ -448,15 +449,51 @@ router.post('/field-devices/:sessionId/sign-out', canWrite, ...guardPost, wrap(a
 // ---------------------------------------------------------------------------
 const canEditPlaybook = [requireLogin(...READ_ROLES), requirePermission('playbook:edit')];
 
+// ?q=&status=&topic= (zod). A bad value is dropped, never guessed at;
+// status defaults to waiting. Carried as a query string on every link.
+const PLAYBOOK_FILTER = {
+  q: z.string().trim().max(100),
+  status: z.enum(['waiting', 'approved', 'all']),
+  topic: z.string().regex(/^[a-z][a-z0-9_]{0,19}$/),
+};
+function playbookFilters(query) {
+  const f = { status: 'waiting' };
+  for (const [key, schema] of Object.entries(PLAYBOOK_FILTER)) {
+    const out = typeof query[key] === 'string' ? schema.safeParse(query[key]) : null;
+    if (out?.success && out.data !== '') f[key] = out.data;
+  }
+  const qs = new URLSearchParams(Object.entries(f)).toString();
+  return { f, qs };
+}
+// Any "[...]" left in the card text, e.g. "[add one from a real SRCA visit]".
+const PLACEHOLDER_RE = /\[[^\]\n]{1,200}\]/;
+
 router.get('/playbook', ...canEditPlaybook, wrap(async (req, res) => {
-  const cards = await staffActions.listPisCards();
+  const { f, qs } = playbookFilters(req.query);
+  const list = await staffActions.listPisCardsFiltered(f);
   res.render('admin/field/playbook', {
-    title: 'Playbook: Pijin text', navCurrent: 'playbook',
-    drafts: cards.filter((c) => c.is_draft), approved: cards.filter((c) => !c.is_draft),
+    title: 'Playbook: Pijin text', navCurrent: 'playbook', ...list, filters: f, qs,
     flash: takeFlash(req), ...adminNavigation(req.session.user),
   });
 }));
 
+router.get('/playbook/:cardId', ...canEditPlaybook, wrap(async (req, res) => {
+  const cardId = Number(req.params.cardId);
+  if (!Number.isInteger(cardId) || cardId < 1) return notFound(res);
+  const card = await staffActions.getPisCard(cardId);
+  if (!card) return notFound(res);
+  const { qs } = playbookFilters(req.query);
+  const texts = [card.en, card.pis].filter(Boolean)
+    .flatMap((t) => [t.title, t.problem_signs, t.what_to_say, t.exercise]);
+  res.render('admin/field/playbook-card', {
+    title: `Playbook: ${card.card_code}`, navCurrent: 'playbook', card, qs,
+    hasPlaceholder: texts.some((t) => PLACEHOLDER_RE.test(t || '')),
+    flash: takeFlash(req), ...adminNavigation(req.session.user),
+  });
+}));
+
+// Approval itself is unchanged (staffActions.approvePisCard). Afterwards:
+// the next waiting card that matches the same filters, or the list.
 router.post('/playbook/:cardId/approve-pis', ...canEditPlaybook, ...guardPost, wrap(async (req, res) => {
   const cardId = Number(req.params.cardId);
   if (!Number.isInteger(cardId) || cardId < 1) return notFound(res);
@@ -465,7 +502,10 @@ router.post('/playbook/:cardId/approve-pis', ...canEditPlaybook, ...guardPost, w
   req.session.reviewFlash = out.result === 'ok'
     ? { type: 'success', text: `Approved the Pijin text of ${out.cardCode}. Phones show it without the DRAFT label after their next sync.` }
     : { type: 'info', text: `${out.cardCode} was already approved. Nothing was changed.` };
-  res.redirect(303, '/admin/playbook');
+  const { f, qs } = playbookFilters(req.query);
+  const { cards } = await staffActions.listPisCardsFiltered({ ...f, status: 'waiting' });
+  const next = cards.find((c) => c.card_id !== cardId);
+  res.redirect(303, next ? `/admin/playbook/${next.card_id}?${qs}` : `/admin/playbook?${qs}`);
 }));
 
 module.exports = router;
