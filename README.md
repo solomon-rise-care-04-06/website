@@ -31,12 +31,12 @@ An inquiry submitted on the public site becomes a CRM record in PostgreSQL. Staf
 | Reader task | Where to start |
 |---|---|
 | Understand the data model and recreate the network | [Database schema](db/srca-website-schema.sql) · [CloudFormation VPC template](infra/) · [IS 404 deliverables](docs/is404/) |
-| Publish a content update, approve a field entry, or export the CRM | [Content publishing guide](docs/admin-guide-content.md) · [Staff guide](docs/admin-guide-field.md) |
+| Publish a content update, approve a field entry, or export the CRM | [Content publishing guide](docs/admin-guide-content.md) · [Staff guide](docs/admin-guide-field.md) · [Staff sign-off checklist](docs/staff-sign-off.md) |
 | Assess costs, account ownership, security, and build-versus-buy decisions | [Customer handoff](docs/handoff.md) |
 | Deploy, check health, restore a backup, or troubleshoot field sync | [Operations runbook](docs/runbook.md) |
 | Review known limitations, AI usage, and triage accuracy | [Quality and known issues](docs/field-app-handoff.md) · [AI disclosure](docs/ai-disclosure.md) · [Accuracy evaluation](docs/ai-accuracy.md) |
 
-The [INTEX project brief](https://intex.schuetzler.net/projects/intex-f26) calls for a staff member to publish an update, approve a field entry, and export the CRM without developer help. Use the staff guides above to walk through those acceptance checks with an authorized test account.
+The [INTEX project brief](https://intex.schuetzler.net/projects/intex-f26) calls for a staff member to publish an update, approve a field entry, and export the CRM without developer help. The [staff sign-off checklist](docs/staff-sign-off.md) walks an SRCA staff member through all three, with a place to record that each passed. The handoff set is the staff guides above (the admin guide), this README (the technical guide) and the [runbook](docs/runbook.md).
 
 ## Branding
 
@@ -118,6 +118,7 @@ An offline-first phone app for SRCA field agents in the Solomon Islands: record 
 
 Docs:
 - [Handoff: the whole site](docs/handoff.md): why SRCA can trust it, threat model, build vs buy, running costs and the accounts SRCA must own
+- [Staff sign-off checklist](docs/staff-sign-off.md): publish an update, approve a field entry and export the CRM with no developer help, and record the result
 - [IS 404 infrastructure handoff](docs/is404/): the AWS network, Beanstalk configuration, architecture diagram and CloudFormation template
 - [AI disclosure statement](docs/ai-disclosure.md): how the team used AI tools to build this (teammates' sections are drafts for them to confirm)
 - [Staff guide: reviewing field entries](docs/admin-guide-field.md) (for SRCA staff)
