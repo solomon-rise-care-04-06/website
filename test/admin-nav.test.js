@@ -20,12 +20,12 @@ const NAV_VIEW = path.join(__dirname, '..', 'views', 'admin', 'navigation.ejs');
 // What each role may see, written out by hand (not derived from the code
 // under test), from the routes' own checks.
 const EXPECTED = {
-  admin: ['/admin', '/admin/okrs', '/admin/review', '/admin/conflicts', '/admin/field-devices', '/admin/playbook',
+  admin: ['/admin', '/admin/okrs', '/admin/review', '/admin/conflicts', '/admin/places', '/admin/field-devices', '/admin/playbook',
     '/admin/inquiries', '/admin/projects', '/admin/newsletters', '/admin/newsletters/subscribers', '/admin/content', '/admin/staff', '/admin/audit'],
-  editor: ['/admin', '/admin/okrs', '/admin/review', '/admin/conflicts', '/admin/field-devices', '/admin/playbook',
+  editor: ['/admin', '/admin/okrs', '/admin/review', '/admin/conflicts', '/admin/places', '/admin/field-devices', '/admin/playbook',
     '/admin/inquiries', '/admin/projects', '/admin/newsletters', '/admin/newsletters/subscribers', '/admin/content'],
   // Read pages only.
-  viewer: ['/admin', '/admin/okrs', '/admin/review', '/admin/conflicts',
+  viewer: ['/admin', '/admin/okrs', '/admin/review', '/admin/conflicts', '/admin/places',
     '/admin/inquiries', '/admin/projects', '/admin/newsletters', '/admin/newsletters/subscribers', '/admin/content'],
 };
 const groupsOf = (opts) => buildNav(opts).filter((i) => i.type === 'group').map((i) => i.label);
@@ -60,8 +60,10 @@ describe('buildNav: who sees what', () => {
     expect(groupsOf({ role: 'viewer' })).not.toContain('Administration');
     // A page that turns off both Administration links loses the whole group.
     expect(groupsOf({ role: 'admin', flags: { canManageStaff: false, canReadAudit: false } })).not.toContain('Administration');
+    // Field agents have content-only access (#74); they see no staff tools.
+    expect(visibleHrefs({ role: 'field' })).toEqual(['/admin/content']);
     // An unknown or missing role sees nothing at all, not empty menus.
-    expect(buildNav({ role: 'field' })).toEqual([]);
+    expect(buildNav({ role: 'unknown' })).toEqual([]);
     expect(buildNav({})).toEqual([]);
   });
 

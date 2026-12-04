@@ -35,7 +35,6 @@
           <a href="/our-work/impact-map">Businesses &amp; Projects</a>
           <a href="/news">News</a>
           <a href="/accountability">Accountability</a>
-          {{staffLogin}}
         </nav>
         <a class="srca-button site-contact" href="/contact">Contact</a>
       </div>
@@ -55,23 +54,14 @@
           <p class="site-footer-slogan">Rising Together, Caring Forever</p>
         </div>
 
-        <form class="site-footer-signup" method="post" action="/news/subscribe" aria-labelledby="footerSignupTitle">
-          <p class="site-footer-signup-title" id="footerSignupTitle">Get updates by email</p>
-          <div class="site-footer-signup-row">
-            <label class="srca-visually-hidden" for="footerSignupEmail">Email</label>
-            <input class="srca-control" type="email" id="footerSignupEmail" name="email" autocomplete="email" maxlength="254" placeholder="you@example.com" required>
-            <button type="submit" class="srca-button">Sign up</button>
-          </div>
-          <div hidden><label for="footerSignupWebsite">Leave this blank</label><input id="footerSignupWebsite" name="website" tabindex="-1" autocomplete="off"></div>
-          <label class="site-footer-signup-consent"><input type="checkbox" name="consent" value="yes" required> I agree to receive SR&amp;C updates by email.</label>
-        </form>
-
         <nav class="site-footer-actions" aria-label="Footer navigation">
           <a href="/give">Donate</a>
           <a href="/contact">Contact</a>
           <a href="https://www.facebook.com/people/Solomon-RISE-and-CARE/61594738306090/"
              aria-label="Solomon Rise and Care on Facebook">Facebook</a>
+          <a href="/news?subscribe=1#newsletter-signup">Subscribe to Newsletter</a>
           <a href="/accountability#data-privacy">Privacy</a>
+          {{staffLogin}}
         </nav>
       </div>
     </footer>

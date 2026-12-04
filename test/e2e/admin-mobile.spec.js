@@ -258,7 +258,7 @@ test.describe('our admin pages at 768 and 1280', () => {
     // Grouped nav (Dec 2026): top-level links and the five group buttons are
     // all visible; each group's links show when it opens.
     for (const name of ['Overview', 'Goals', 'Open projects', 'Site content']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
-    const groups = { 'Field work': ['Field review', 'Sync conflicts', 'Field phones', 'Playbook'], Communications: ['Contact inquiries', 'Newsletter', 'Newsletter subscribers'], Administration: ['Staff', 'Audit log'] };
+    const groups = { 'Field work': ['Field review', 'Sync conflicts', 'Projects & businesses', 'Field phones', 'Playbook'], Communications: ['Contact inquiries', 'Newsletter', 'Newsletter subscribers'], Administration: ['Staff', 'Audit log'] };
     for (const [group, links] of Object.entries(groups)) {
       await nav.locator('summary', { hasText: group }).click();
       for (const name of links) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();

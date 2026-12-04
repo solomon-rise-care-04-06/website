@@ -7,7 +7,7 @@
 //
 // Nothing here needs a connection. Save writes to IndexedDB and that's it;
 // the sync engine sends it later.
-import { filterPlaces, filterStatusText, placeKindsFor } from './place-filter.js';
+import { filterPlaces, filterStatusText, placeKindsFor, pickablePlaces } from './place-filter.js';
 import { setLeaveGuard } from './router.js';
 import { h, render, field, showErrors, announce, formatDate, confirmDialog } from './ui.js';
 import * as store from './db.js';
@@ -73,10 +73,14 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   // (project_id: null) and just SHOWS its project, read from
   // business.project_id; picking a project saves project_id only (plan §4).
   const projectById = new Map(projects.map((p) => [p.project_id, p]));
+  // Archived (closed) places can't be picked for new entries; this entry's
+  // own place stays (place-filter.js pickablePlaces).
+  const pickProjects = pickablePlaces(projects, 'project_id', v.project_id || keep?.project_id);
+  const pickBusinesses = pickablePlaces(businesses, 'business_id', v.business_id || keep?.business_id);
   const placeSelect = h('select', { required: true },
     h('option', { value: '' }, 'Choose a project or business…'),
-    h('optgroup', { label: 'Projects' }, projects.map((p) => h('option', { value: `p:${p.project_id}` }, p.name))),
-    h('optgroup', { label: 'Businesses' }, businesses.map((b) => {
+    h('optgroup', { label: 'Projects' }, pickProjects.map((p) => h('option', { value: `p:${p.project_id}` }, p.name))),
+    h('optgroup', { label: 'Businesses' }, pickBusinesses.map((b) => {
       const parent = projectById.get(b.project_id);
       return h('option', { value: `b:${b.business_id}` }, parent ? `${b.name} (${parent.name})` : b.name);
     })));
@@ -90,7 +94,7 @@ export async function entryForm({ user, entryId = null, keep = null }) {
   // place-filter.js: every typed word, anywhere in the name, any order.
   // Hidden options are also disabled, so a phone that ignores `hidden` on
   // <option> still can't pick one that doesn't match.
-  const noPlaces = projects.length === 0 && businesses.length === 0;
+  const noPlaces = pickProjects.length === 0 && pickBusinesses.length === 0;
   const filterStatus = h('div', { class: 'filter-status', id: 'f-filter-status', role: 'status' });
   const filterInput = h('input', {
     type: 'search', placeholder: 'Type part of a name', autocomplete: 'off',

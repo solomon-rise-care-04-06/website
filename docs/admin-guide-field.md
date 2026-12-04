@@ -14,7 +14,7 @@ The staff menu at the top of every page has seven items. Three of them are small
 
 - **Overview**: the first page after you sign in. See below.
 - **Goals**: how the field team is doing against its targets. See "Goals page" below.
-- **Field work**: Field review, Sync conflicts, Field phones and Playbook.
+- **Field work**: Field review, Sync conflicts, Projects & businesses, Field phones and Playbook.
 - **Communications**: Contact inquiries, Newsletter (drafts and published updates) and Newsletter subscribers (who gets them by email).
 - **Uni projects**: the university project board.
 - **Site content**: business profiles and page text.
@@ -164,6 +164,16 @@ If the agent gets stuck (for example, they deleted the authenticator entry), an 
 
 **The old workaround.** Before field agent accounts existed, Editors sometimes signed in to the field app with their own staff account, and that still works. It isn't recommended: an Editor can also approve entries, so the same person could record an entry and approve it, and their Coach questions and entries mix with their review work. Give everyone who collects data in the field a Field agent account.
 
+## 7a. Adding or changing a project or business
+
+Open **Field work → Projects & businesses** (`/admin/places`). Everyone can look; Editors and Admins can change things.
+
+- **Add a project** or **Add a business** opens a short form. The location is optional, but if you give one it has to be inside Solomon Islands; field phones use it for entries saved without GPS. A business also needs the project that started it, and can have a monthly target (the revenue that covers all its costs, in SBD, 0 or more).
+- Phones get a new place, or any change, the next time they sync.
+- **Archive** sets the status to Closed. Field staff can't pick it for new entries after their next sync, but it stays on old entries and in reports. Nothing is deleted, and you can change the status back on the same page.
+- **Show on the public site** decides whether it appears on the map and public pages.
+- A business's "What it does" line is typed once when you add it. After that, change it in **Site content**, so its drafts and history stay in one place; the business page links there.
+
 ## 8. Making, checking and publishing a newsletter
 
 A newsletter issue is a short update for supporters, built from approved field entries. It goes on the public **News** page (`/news`) once an Admin or Editor approves it, and at the same moment it's emailed to everyone on the subscriber list.
@@ -214,10 +224,10 @@ On a published issue, write a short **Reason** (required, only staff see it) and
 
 **Subscribers**
 
-**Communications → Newsletter subscribers** (`/admin/newsletters/subscribers`) lists everyone on the list, how they joined, and who has unsubscribed. People join by ticking the newsletter box on the contact form, or with the sign-up box on the News page and at the bottom of every page.
+**Communications → Newsletter subscribers** (`/admin/newsletters/subscribers`) lists everyone on the list, how they joined, and who has unsubscribed. Visitors can use **Subscribe to Newsletter** on News or follow the footer link to the same form.
 
 - **Add subscriber** (Admins and Editors): only add a person who asked you for the newsletter, and tick the box saying they asked. The addition is recorded with your name.
-- **Unsubscribe** removes someone at their request. It's recorded. You can't add back someone who unsubscribed: they have to sign up again themselves.
+- **Unsubscribe** records a request and removes the person from future sends. Staff additions respect existing opt-outs.
 - **Export subscribers (CSV)** (Admins only) exports the list. The download is recorded. Keep the file private and delete it when you're done.
 - Viewers can see the list but not change it.
 

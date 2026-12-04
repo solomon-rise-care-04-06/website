@@ -96,7 +96,7 @@ export function validateInquiry(body) {
   if (values.support.some(value => !Object.hasOwn(supportTypes, value))) errors.push('Choose a listed support type.');
   values.consent = body.consent === 'on';
   if (!values.consent) errors.push('Agree to be contacted so the team can respond to your inquiry.');
-  values.newsletter_opt_in = body.newsletter_opt_in === 'on';
+  values.newsletter_opt_in = false;
   const path = textValue(body.source_page, 201);
   values.source_page = /^\/(?!\/)[a-z0-9/_-]{0,199}$/i.test(path) ? path : '/contact';
   return { errors, values };
@@ -132,7 +132,7 @@ export function renderContact(content, { values = {}, errors = [], sent = false,
       errors.map(error => `<li>${escapeHtml(error)}</li>`).join('')
     }</ul></div>`;
   } else if (!available) {
-    inquiryStatus = '<p>Online inquiries are temporarily unavailable. Please contact the Honiara office using the details below.</p>';
+    inquiryStatus = '<p>Online inquiries are temporarily unavailable. Please <a href="#office">contact the Honiara office</a>.</p>';
   }
   const markup = {
     inquiryStatus,
@@ -143,7 +143,6 @@ export function renderContact(content, { values = {}, errors = [], sent = false,
     pillars: renderCheckboxes(pillars, 'pillar', values.pillar),
     supportTypes: renderCheckboxes(supportTypes, 'support', values.support),
     consentChecked: values.consent ? 'checked' : '',
-    newsletterChecked: values.newsletter_opt_in ? 'checked' : '',
     formDisabled: available ? '' : 'disabled',
     formHidden: sent ? 'hidden' : '',
     source_page: escapeHtml(values.source_page || '/contact'),

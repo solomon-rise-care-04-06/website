@@ -1,0 +1,56 @@
+<%# /admin/places: SRCA's projects and businesses (routes/admin-places.js).
+    Everyone who reads field work sees the lists; editors and admins also get
+    "Add a project" / "Add a business". Closed (archived) places sort last. %>
+<%- include('field/shell-head') %>
+<main id="main" class="admin-main">
+  <section class="admin-welcome" aria-labelledby="page-title">
+    <p class="admin-eyebrow">Field work</p>
+    <h1 id="page-title" class="srca-heading--hunter">Projects &amp; businesses</h1>
+    <p class="admin-intro">The places field staff report on. Phones get changes at their next sync. Closed places stay on old entries and in reports, but can’t be picked for new entries.</p>
+    <% if (canEditPlaces) { %>
+    <p class="crm-filter-actions">
+      <a class="srca-button" href="/admin/places/new?kind=project">Add a project</a>
+      <a class="srca-button srca-button--secondary" href="/admin/places/new?kind=business">Add a business</a>
+    </p>
+    <% } %>
+  </section>
+
+  <% if (message) { %>
+  <p class="srca-notice<%= message.type === 'error' ? ' srca-notice--error' : '' %>" role="<%= message.type === 'error' ? 'alert' : 'status' %>"><%= message.text %></p>
+  <% } %>
+
+  <% const table = (rows, kind, caption) => { %>
+    <% if (!rows.length) { %><p>None yet.</p><% return; } %>
+    <div class="srca-table-wrap">
+      <table class="srca-table crm-table admin-cards">
+        <caption class="srca-visually-hidden"><%= caption %></caption>
+        <thead>
+          <tr><th scope="col">Name</th><% if (kind === 'business') { %><th scope="col">Project</th><% } %><th scope="col">Province</th><th scope="col">Status</th><th scope="col">Public site</th><th scope="col" class="srca-numeric">Entries</th></tr>
+        </thead>
+        <tbody>
+          <% for (const p of rows) { %>
+          <tr>
+            <th scope="row"><a class="srca-link" href="/admin/places/<%= kind %>/<%= p.id %>"><%= p.name %></a><br><span class="srca-small"><%= p.pillar %></span></th>
+            <% if (kind === 'business') { %><td data-label="Project"><%= p.project %></td><% } %>
+            <td data-label="Province"><%= p.province || 'Not set' %></td>
+            <td data-label="Status"><% if (p.status === 'closed') { %><span class="review-chip review-chip--red"><%= STATUS_LABELS.closed %></span><% } else { %><%= STATUS_LABELS[p.status] || p.status || 'Not set' %><% } %></td>
+            <td data-label="Public site"><%= p.is_public ? 'Shown' : 'Hidden' %></td>
+            <td data-label="Entries" class="srca-numeric"><%= p.entries %></td>
+          </tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+
+  <section class="admin-section" aria-labelledby="projects-title">
+    <div class="admin-section-heading"><h2 id="projects-title">Projects (<%= projects.length %>)</h2></div>
+    <% table(projects, 'project', 'Projects: open first, closed last') %>
+  </section>
+
+  <section class="admin-section" aria-labelledby="businesses-title">
+    <div class="admin-section-heading"><h2 id="businesses-title">Businesses (<%= businesses.length %>)</h2></div>
+    <% table(businesses, 'business', 'Businesses: open first, closed last') %>
+  </section>
+</main>
+<%- include('field/shell-foot') %>

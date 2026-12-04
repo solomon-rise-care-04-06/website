@@ -11,7 +11,7 @@
 
 .admin-auth-content h1 {
   margin: 0 0 var(--space-4);
-  font-size: var(--text-h2);
+  font-size: var(--text-h1);
 }
 
 .admin-auth-intro {
@@ -71,7 +71,7 @@
 
 .admin-enroll-confirm {
   padding-block-start: var(--space-3);
-  border-block-start: 1px solid var(--jasmine);
+  border-block-start: 1px solid var(--border-subtle);
 }
 
 .admin-mfa-qr,
@@ -178,7 +178,7 @@ a.admin-enroll-action { display: inline-block; }
   .admin-enroll-confirm {
     padding-block-start: 0;
     border-block-start: 0;
-    border-inline-start: 1px solid var(--jasmine);
+    border-inline-start: 1px solid var(--border-subtle);
   }
 
   .admin-auth-actions {

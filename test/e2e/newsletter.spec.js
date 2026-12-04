@@ -149,17 +149,18 @@ test('choose a cover, edit a draft, add a source, publish to /news, then hide it
   const visitor = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const pub = await visitor.newPage();
   pub.on('console', (msg) => { if (msg.type() === 'error') problems.push(`public console: ${msg.text()}`); });
-  await pub.goto('/news#business-pilots');
-  const pilots = pub.getByRole('article', { name: 'Business pilots in planning' });
-  await expect(pilots).toContainText('As of November 2026');
-  await expect(pilots).toHaveCSS('border-block-start-width', '0px');
-  const card = pub.locator('article.news-issue').filter({ has: pub.getByRole('link', { name: 'April at the school library' }) });
-  const listCover = card.getByRole('img', { name: 'Shelves of new library books' });
+  await pub.goto('/news');
+  const inline = pub.getByRole('article', { name: 'April at the school library' });
+  await expect(inline.getByRole('heading', { name: 'April at the school library' })).toBeVisible();
+  await expect(inline.locator('.news-issue-summary')).toHaveText('Reading every afternoon, and new books on the shelves.');
+  await expect(inline).toContainText('Thank you to everyone who makes this possible.');
+  await expect(inline).toContainText('Lily Teaiwa opens the library each afternoon.');
+  await expect(inline).not.toContainText('{fig:');
+  const listCover = inline.locator('.news-issue-cover').getByRole('img', { name: 'Shelves of new library books' });
   await expect(listCover).toHaveAttribute('src', `/admin/newsletters/public-cover/${SLUG}/${ids.photo}`);
   await listCover.scrollIntoViewIfNeeded();
   await expect.poll(() => listCover.evaluate((el) => el.complete && el.naturalWidth)).toBeGreaterThan(0);
-  await pub.getByRole('link', { name: 'April at the school library' }).click();
-  await expect(pub).toHaveURL(new RegExp(`/news/${SLUG}$`));
+  await pub.goto(`/news/${SLUG}`);
   await expect(pub.getByRole('heading', { level: 1, name: 'April at the school library' })).toBeVisible();
   await expect(pub.locator('.news-issue-summary')).toHaveText('Reading every afternoon, and new books on the shelves.');
   await expect(pub.locator('main')).toContainText('12');
@@ -167,7 +168,7 @@ test('choose a cover, edit a draft, add a source, publish to /news, then hide it
   await expect(pub.locator('main')).not.toContainText('{fig:');
   await expect(pub.locator('a[href^="/admin/review"]')).toHaveCount(0);
   const img = pub.getByRole('img', { name: 'Shelves of new library books' });
-  await expect(pub.locator('.news-issue-body > :first-child').getByRole('img')).toHaveAttribute('src', `/admin/newsletters/public-cover/${SLUG}/${ids.photo}`);
+  await expect(pub.locator('.news-issue-layout > .news-issue-cover').getByRole('img')).toHaveAttribute('src', `/admin/newsletters/public-cover/${SLUG}/${ids.photo}`);
   await expect(img).toHaveAttribute('loading', 'lazy');
   await img.scrollIntoViewIfNeeded();
   await expect.poll(() => img.evaluate((el) => el.complete && el.naturalWidth)).toBeGreaterThan(0);
@@ -213,6 +214,7 @@ test('choose a cover, edit a draft, add a source, publish to /news, then hide it
   expect(audit.map((a) => a.action)).toEqual(['newsletter_create', 'newsletter_src_add', 'newsletter_publish', 'newsletter_hide']);
 
   await pub.goto('/news');
+  await expect(pub.getByRole('heading', { name: 'April at the school library' })).toHaveCount(0);
   await expect(pub.getByRole('link', { name: 'April at the school library' })).toHaveCount(0);
   expect((await pub.goto(`/news/${SLUG}`)).status()).toBe(404);
   await visitor.close();

@@ -1,0 +1,23 @@
+<%# The donor funding chart's row layout, used on the Goals page. %>
+<div class="okr-chart-rows">
+  <% for (const kr of results) { %>
+  <div class="okr-chart-row okr-chart-row--<%= kr.key %>">
+    <span class="okr-chart-label"><%= kr.displayLabel || kr.title %></span>
+    <%- include('../partials/okr-bar', { kr, label: describeKr(kr) }) %>
+    <div class="okr-chart-value">
+      <strong><%= kr.pct == null ? 'Not enough data yet' : `${kr.pct}%` %></strong>
+      <% if (kr.target != null) { %><span>Target <%= kr.target %>%</span><% } %>
+    </div>
+    <div class="okr-chart-details">
+      <p class="okr-chart-meta">
+        <span><%= kr.numerator %> of <%= kr.denominator %> <%= kr.unit %></span>
+        <% if (kr.asOf) { %><span>As of <%= showDay(kr.asOf) %></span><% } %>
+      </p>
+      <p class="okr-what"><%= kr.text %></p>
+    </div>
+  </div>
+  <% } %>
+  <div class="okr-chart-row" aria-hidden="true">
+    <div class="okr-chart-scale"><span>0%</span><span>100%</span></div>
+  </div>
+</div>

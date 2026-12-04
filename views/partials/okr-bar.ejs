@@ -1,25 +1,13 @@
-<%# One horizontal bar for one KR: actual vs a target tick. Used by the Goals
-    page (views/admin/okrs.ejs) and the Goals strip on the Overview
-    (views/admin/overview-goals.ejs). Owner: Michael.
-    Locals: kr ({ key, title, pct, target, numerator, denominator, unit }),
-            label (describeKr(kr): the same words for the SVG's aria-label).
-    - Server-rendered inline SVG, no chart library: the field team is on
-      slow, paid mobile data and the page budget is tight (a few hundred
-      bytes here vs ~60 KB+ for a chart library).
-    - The SVG is role="img" with an aria-label that states the numbers; a
-      visually-hidden table next to it has the same numbers as data, for
-      screen-reader users who move through tables.
-    - Colours come from tokens.css: the bar is --hunter (8:1 on white), the
-      track edge is --border-control (5.5:1, above the 3:1 WCAG 1.4.11 needs
-      for graphics), and the target tick is --navy and taller than the bar,
-      so it stands out against the white around it, not only against the
-      green. The x scale is 0-100% over 300 units. %>
-<% const x = (p) => Math.max(0, Math.min(100, Number(p) || 0)) * 3; %>
+<%# Percentage bar with an accessible data table. SVG percentages let the
+    chart use the same 0–100 scale at any width without inline styles. %>
+<% const percent = (value) => Math.max(0, Math.min(100, Number(value) || 0)); %>
 <div class="okr-bar">
-  <svg class="okr-bar-svg" viewBox="0 0 300 32" preserveAspectRatio="none" role="img" aria-label="<%= label %>" focusable="false">
-    <rect class="okr-bar-track" x="0.5" y="8.5" width="299" height="15" rx="3"></rect>
-    <% if (kr.pct != null && kr.pct > 0) { %><rect class="okr-bar-fill" x="0.5" y="8.5" width="<%= Math.max(1, x(kr.pct) - 1) %>" height="15" rx="3"></rect><% } %>
-    <% if (kr.target != null) { %><rect class="okr-bar-target" x="<%= Math.min(297, x(kr.target) - 1.5) %>" y="1" width="3" height="30"></rect><% } %>
+  <svg class="okr-bar-svg" role="img" aria-label="<%= label %>" focusable="false">
+    <rect class="okr-bar-track" width="100%" height="100%" rx="4"></rect>
+    <% if (kr.pct > 0) { %><rect class="okr-bar-fill" width="<%= percent(kr.pct) %>%" height="100%" rx="4"></rect><% } %>
+    <% if (kr.target != null) { const target = percent(kr.target); %>
+    <rect class="okr-bar-target" x="<%= target %>%" width="3" height="100%" transform="translate(-1.5 0)"></rect>
+    <% } %>
   </svg>
   <table class="srca-visually-hidden">
     <caption><%= kr.title %> in numbers</caption>

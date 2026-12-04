@@ -13,6 +13,9 @@
     <p class="admin-eyebrow">Public site</p>
     <h1 id="page-title" class="srca-heading--hunter">Site content</h1>
     <p class="admin-intro">Review current and draft wording for the public site. Field agents, editors and admins can save drafts; editors and admins can publish. Every published version is kept in history.</p>
+    <% if (canListSite) { %>
+    <p class="admin-intro">Also on the public site: <a class="srca-link" href="/admin/site/team">Team</a> · <a class="srca-link" href="/admin/site/partners">Partners</a> · <a class="srca-link" href="/admin/site/documents">Documents</a></p>
+    <% } %>
   </section>
 
   <% if (message) { %>

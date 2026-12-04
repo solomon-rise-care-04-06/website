@@ -17,8 +17,10 @@ import staffSession from './helpers/staff-session.js';
 
 const { OKR_TARGETS, describeKr } = okr;
 const ROOT = path.join(__dirname, '..');
-const migration = fs.readFileSync(path.join(ROOT, 'db/migrations/007_okr_views.sql'), 'utf8');
-const schema = fs.readFileSync(path.join(ROOT, 'db/srca-website-schema.sql'), 'utf8');
+// Git may check these SQL files out with CRLF on Windows; compare SQL content
+// independent of the checkout's line-ending setting.
+const migration = fs.readFileSync(path.join(ROOT, 'db/migrations/007_okr_views.sql'), 'utf8').replace(/\r\n/g, '\n');
+const schema = fs.readFileSync(path.join(ROOT, 'db/srca-website-schema.sql'), 'utf8').replace(/\r\n/g, '\n');
 
 // The text of one CREATE VIEW statement, up to its closing semicolon.
 const viewSql = (sql, name) => {
@@ -68,7 +70,8 @@ describe('okr-bar partial', () => {
     const html = await render({ ...base, pct: 62.5, numerator: 5, denominator: 8 });
     expect(html).toContain('role="img" aria-label="Activation: 62.5%, 5 of 8 field staff. Target 80%."');
     expect(html).toMatch(/<table class="srca-visually-hidden">[\s\S]*62.5%[\s\S]*5 of 8 field staff[\s\S]*80%/);
-    expect(html).toContain('class="okr-bar-fill"');
+    expect(html).toContain('class="okr-bar-fill" width="62.5%"');
+    expect(html).toContain('class="okr-bar-target" x="80%"');
   });
 
   it('an empty base reads "not enough data yet", never 0%', async () => {

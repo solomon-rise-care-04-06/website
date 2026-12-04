@@ -33,3 +33,18 @@ How to change what the public website says about each business, and short pieces
 - **Page text with nothing published:** the public page shows its built-in wording until you publish.
 - **Every save, publish and restore is in the Audit log**, with who did it and when (`draft_save`, `publish`, `version_restore`).
 - **Nothing is ever deleted.** Older versions stay in History.
+
+## Which page text you can edit
+
+Under **Page text**: the Home heading and mission statement, About's history and "who we serve" (also shown on Home), the intro on each Our work pillar page, Accountability's "how funds are used", the two Get involved intros on Contact, the Contact intro and the Donate intro. Plain text only: line breaks become spaces on the page.
+
+## Team, partners and documents
+
+Open **Site content**, then **Team**, **Partners** or **Documents** (the links under the page heading). Viewers can look; editors and admins can change things.
+
+- **New items start hidden.** Nothing shows on the public site until you tick **Show on the public site** (for partners: **Show as a partner on the About page**) and save. Untick it to take an item off the site straight away. Photos and PDFs stop being served at the same moment.
+- **Team** shows on About under **Board** (tick "Board member") or **Leadership**. A **named contact** also shows on Contact, with what people contact them about and, if you add one, a public email. Photos are cropped to a square and shrunk to under 200 KB.
+- **Partners** are organizations from the contact list. Add a website and a logo (it's fitted into a 320 by 160 box). Partners can be hidden but not deleted, because inquiries point at them.
+- **Documents** are PDFs up to 10 MB, listed under "Reports and documents" on Accountability. Anything that isn't really a PDF is refused, and so is a PDF with scripts, attachments or actions. If that happens, print the document to a new PDF and upload that.
+- **Delete** appears only for a hidden item nothing else uses (a document the funding chart cites can only be hidden). The Audit log keeps a copy of what was deleted.
+- These changes go live when you save; they don't have drafts. Every add, change, show, hide and delete is in the Audit log (`team_create`, `team_edit`, `team_delete`, `partner_create`, `partner_edit`, `document_create`, `document_edit`, `document_delete`).

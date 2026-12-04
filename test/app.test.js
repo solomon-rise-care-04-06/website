@@ -4,6 +4,7 @@ import { describe, it, expect } from 'vitest';
 import request from 'supertest';
 import app from '../app.js';
 import { renderImpactMap } from '../donor-site/impact-map.js';
+import { validateInquiry } from '../donor-site/inquiry-form.js';
 
 describe('smoke', () => {
   it('health check returns ok', async () => {
@@ -20,17 +21,19 @@ describe('smoke', () => {
   it('serves the current donor pages and assets from the combined app', async () => {
     const home = await request(app).get('/home').expect(200);
     expect(home.text).toContain('Our Three Pillars');
-    expect(home.text).toContain('<a href="/admin/login">Staff login</a>');
+    expect(home.text).toMatch(/<footer\b[\s\S]*href="\/admin\/login">Staff login<\/a>/);
+    expect(home.text.split('</header>')[0]).not.toContain('href="/admin/login"');
     expect(home.text).toMatch(/<footer\b[\s\S]*href="\/give">Donate<\/a>/);
     expect(home.text).toMatch(/<footer\b[\s\S]*href="\/accountability#data-privacy">Privacy<\/a>/);
     expect(home.text).toContain('href="/our-work/impact-map">Businesses &amp; Projects</a>');
     const directory = await request(app).get('/our-work/impact-map').expect(200);
     expect(directory.text).toContain('>Businesses &amp; Projects</h1>');
+    expect(directory.text).toContain('id="business-pilots-title">Business pilots in planning</h2>');
+    expect(directory.text).toContain('Café and shave ice shop.');
     const giving = await request(app).get('/give').expect(200);
     expect(giving.text).toContain('href="/contact?type=donor#inquiry"');
     const givingInquiry = await request(app).get('/contact?type=donor').expect(200);
     expect(givingInquiry.text).toContain('value="donor" selected');
-    await request(app).get('/news').expect(200);
     const accountability = await request(app).get('/accountability').expect(200);
     expect(accountability.text).toContain('Funding by category');
     expect(accountability.text).toContain('id="data-privacy"');
@@ -46,6 +49,27 @@ describe('smoke', () => {
     await request(app).get('/our-work/businesses').expect(302).expect('Location', '/our-work/impact-map#impact-map-search');
     await request(app).get('/donor-assets/css/tokens.css').expect(200).expect('Content-Type', /text\/css/);
     await request(app).get('/assets/leaflet/leaflet.js').expect(200).expect('Content-Type', /javascript/);
+  });
+
+  it('opens one newsletter signup on News from a footer link', async () => {
+    for (const path of ['/home', '/about', '/contact?type=business']) {
+      const response = await request(app).get(path).expect(200);
+      expect(response.text).toMatch(/<footer\b[\s\S]*href="\/news\?subscribe=1#newsletter-signup">Subscribe to Newsletter<\/a>/);
+      expect(response.text).not.toMatch(/action="\/news\/subscribe|name="newsletter_opt_in"/);
+    }
+    const closed = await request(app).get('/news').expect(200);
+    expect(closed.text).not.toContain('id="business-pilots-title"');
+    expect(closed.text).toContain('<details class="newsletter-subscribe" id="newsletter-signup">');
+    expect(closed.text.split('action="/news/subscribe#newsletter-signup"')).toHaveLength(2);
+    const opened = await request(app).get('/news?subscribe=1').expect(200);
+    expect(opened.text).toContain('id="newsletter-signup" open');
+
+    const retry = await request(app).post('/news/subscribe').type('form').send({ email: 'test@example.org' }).expect(422);
+    expect(retry.text).toContain('id="newsletter-signup" open');
+    expect(retry.text).toContain('Tick the box');
+    expect(retry.text).toContain('value="test@example.org"');
+    await request(app).post('/news/subscribe').set('Sec-Fetch-Site', 'cross-site').expect(403);
+    expect(validateInquiry({ newsletter_opt_in: 'on' }).values.newsletter_opt_in).toBe(false);
   });
 
   it('renders the bundled Impact Map project photos on the public cards', async () => {

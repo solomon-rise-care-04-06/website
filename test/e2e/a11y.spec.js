@@ -484,4 +484,35 @@ Open every morning.', 'draft', $2, now(), NULL, NULL)`, [biz.business_id, editor
     await db.query(`DELETE FROM content_block WHERE block_id = $1`, [block.block_id]);
     expect(ours).toEqual([]);
   });
+  test('/admin/places (list, add form with errors, project and business pages as editor and viewer)', async ({ page, context }) => {
+    const ours = [];
+    const check = async (name) => ours.push(...(await scan(page, `admin: ${name}`)).filter((v) => v.owner === 'ours'));
+    const { rows: [editor] } = await db.query(`SELECT user_id FROM app_user WHERE email = 'editor@example.org'`);
+    const { rows: [biz] } = await db.query(`SELECT business_id FROM business WHERE slug = 'test-bakery'`);
+    const { rows: [proj] } = await db.query(`SELECT project_id FROM project WHERE slug = 'test-school-literacy'`);
+    const staff = await createStaffSession(db, { id: editor.user_id, role: 'editor' }, 'e2e-only-secret');
+    await context.addCookies([{ name: staff.name, value: encodeURIComponent(staff.value), domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax' }]);
+
+    await page.goto('/admin/places');
+    await expect(page.getByRole('heading', { level: 1, name: 'Projects & businesses' })).toBeVisible();
+    await check('places list');
+    await page.goto('/admin/places/new?kind=business');
+    await page.getByRole('button', { name: 'Add business' }).click(); // empty: refused, errors shown
+    await expect(page.getByText('Enter a name.')).toBeVisible();
+    await check('add business with errors');
+    await page.goto(`/admin/places/project/${proj.project_id}`);
+    await check('project page (editor)');
+    await page.goto(`/admin/places/business/${biz.business_id}`);
+    await check('business page (editor)');
+
+    const { rows: [viewerUser] } = await db.query(
+      `INSERT INTO app_user (email, full_name, role) VALUES ('viewer@example.org', 'Test Viewer', 'viewer')
+       ON CONFLICT (email) DO UPDATE SET role = 'viewer' RETURNING user_id`);
+    const viewer = await createStaffSession(db, { id: viewerUser.user_id, role: 'viewer' }, 'e2e-only-secret');
+    await context.clearCookies();
+    await context.addCookies([{ name: viewer.name, value: encodeURIComponent(viewer.value), domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax' }]);
+    await page.goto(`/admin/places/business/${biz.business_id}`);
+    await check('business page (viewer, read only)');
+    expect(ours).toEqual([]);
+  });
 });

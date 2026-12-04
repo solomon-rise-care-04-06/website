@@ -88,6 +88,11 @@ describeDb('Overview page', () => {
     expect(res.status).toBe(200);
     expect(res.text).toContain('Field activity');
     expect(res.text).toContain('href="/admin/okrs">See all goals</a>');
+    expect(res.text.match(/class="okr-summary-stat"/g)).toHaveLength(2);
+    expect(res.text).toContain('<dt>Activation</dt>');
+    expect(res.text).toContain('<dt>Retention</dt>');
+    expect(res.text).toContain('Target 80%');
+    expect(res.text).toContain('Target 75%');
     expect(res.text.match(/class="okr-bar-svg"[^>]*role="img"/g)).toHaveLength(2);
     expect(res.text.match(/class="admin-metric"/g)).toHaveLength(3);
     expect(res.text).toContain('class="srca-button" href="/admin/review?status=pending">Review queue');
