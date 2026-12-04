@@ -1,9 +1,6 @@
-<%# The university application panel on /admin/inquiries/:id (only when
-    this inquiry came with an application). Data: lib/university.js getPanel;
-    forms post to routes/admin-projects.js. Viewers see it read-only.
-    The rules (score limits, reject needs a reason, milestone money can't
-    exceed the project's funding, release only after an approved report
-    except milestone 1) are enforced on the server; the page only explains. %>
+<%# Show application review alongside the original inquiry so decisions have
+    context. Scores, reasons, and funding steps are presented together to make
+    the process clear; staff without editing access can still review the details. %>
 <%
   const a = application.application;
   const pv = panelValues || {};
@@ -15,6 +12,8 @@
   const isSubmitted = a.status === 'submitted';
   const canWrite = canEditProjects;
 %>
+<%# Keep application answers and reviewer scores together so decisions can
+    be compared using the same information. %>
 <section class="admin-card admin-section" aria-labelledby="application-title">
   <h2 id="application-title" class="crm-card-title">University application</h2>
   <dl class="review-facts">
@@ -54,6 +53,8 @@
   <% } %>
 
   <% if (canWrite && isSubmitted) { %>
+  <%# Each reviewer saves their own scores so teammates can compare views
+      before making the shared application decision. %>
   <form method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/application/scores" aria-labelledby="my-scores-title">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <h3 class="crm-subtitle" id="my-scores-title">Your scores</h3>
@@ -73,6 +74,8 @@
     <button class="srca-button srca-button--secondary" type="submit">Save my scores</button>
   </form>
 
+  <%# Keep the approval decision separate from scoring; a rejection needs a
+      reason that can guide staff follow-up. %>
   <form method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/application/decide" aria-labelledby="decide-title">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <h3 class="crm-subtitle" id="decide-title">Approve or reject</h3>
@@ -88,6 +91,8 @@
   </form>
   <% } %>
 
+  <%# Break approved funding into milestones so progress can be checked before
+      each payment is released. %>
   <% if (a.status === 'approved') { const f = application.funding; %>
   <h3 class="crm-subtitle" id="milestones-title">Milestones</h3>
   <p>Project funding <%= money(f.project) %> · promised in milestones <%= money(f.promised) %> · released <%= money(f.released) %>.

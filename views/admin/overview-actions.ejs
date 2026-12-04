@@ -1,4 +1,5 @@
-<%# These are the action queues this staff member can use. %>
+<%# Show only tasks that need attention and that the signed-in person can
+    handle. Keeping one count, label, and link per task makes the next step clear. %>
 <section class="admin-section" aria-labelledby="actions-title">
   <div class="admin-section-heading"><h2 id="actions-title" class="srca-heading--sage-large">Needs action today</h2></div>
   <% if (!locals.actions || actions.items.length || actions.nothingToDo) { %>

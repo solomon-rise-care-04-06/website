@@ -1,6 +1,6 @@
-<%# /admin/newsletters/:id: edit a draft, preview it exactly as /news will
-    show it, check every figure against its source entries, then approve and
-    publish, hide, or delete. Buttons only for admin and editor. %>
+<%# Keep editing, a public-style preview, and source figures together so the
+    issue can be checked before publishing. Publishing and removal controls
+    are limited to staff with the right responsibility. %>
 <%- include('field/shell-head') %>
 <% const n = newsletter; const isDraft = n.status === 'draft'; const onWeb = n.web_published_at && !n.web_hidden_at; %>
 <main id="main" class="admin-main">
@@ -118,6 +118,8 @@
   </section>
   <% } %>
 
+  <%# Link the approved field entries used to prepare this issue, so staff can
+      trace its stories and figures back to their source. %>
   <section class="admin-section" aria-labelledby="sources-title">
     <div class="admin-section-heading"><h2 id="sources-title">Sources</h2></div>
     <% if (sources.length) { %>
@@ -158,6 +160,8 @@
     <% } %>
   </section>
 
+  <%# Publishing is a separate decision after the saved draft and checklist
+      are ready; sending the issue cannot be undone. %>
   <% if (canWrite && isDraft) { %>
   <section class="admin-section" aria-labelledby="decide-title">
     <div class="admin-section-heading"><h2 id="decide-title">Approve or delete</h2></div>
@@ -198,6 +202,8 @@
   </section>
   <% } %>
 
+  <%# Show the same layout readers will see, so staff can review the finished
+      issue before or after it goes public. %>
   <section class="admin-section" aria-labelledby="preview-title">
     <div class="admin-section-heading"><h2 id="preview-title">Preview, as /news shows it</h2></div>
     <div class="admin-card newsletter-preview">

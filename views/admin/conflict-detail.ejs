@@ -52,6 +52,8 @@
   <p class="conflict-summary"><%= summary %></p>
 
   <% if (isOpen && hints.length) { %>
+  <%# Keep the app's observations separate from the staff decision; they are
+      clues for review, not an automatic resolution. %>
   <section class="admin-section" aria-labelledby="hints-title">
     <h2 id="hints-title" class="admin-section-heading">What the app noticed</h2>
     <ul class="srca-list conflict-hints">
@@ -104,6 +106,8 @@
   <% } %>
 
   <% if (editable) { %>
+  <%# Record an explicit resolution after reviewing both copies; keeping the
+      outcome in the form makes the choice clear and reviewable later. %>
   <form method="post" action="/admin/conflicts/<%= c.conflict_id %>/resolve">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <input type="hidden" name="left_version" value="<%= left.version %>">
@@ -111,6 +115,8 @@
   <% } %>
 
   <% const SideTag = isPair && editable ? 'fieldset' : 'div'; %>
+  <%# Show the two saved copies together so staff can choose which information
+      to keep without either version being silently overwritten. %>
   <<%= SideTag %> class="conflict-sides admin-section">
     <% if (isPair && editable) { %><legend class="srca-label">Which report do you keep?</legend><% } %>
     <% for (const side of ['left', 'right']) { const s = sides[side]; %>

@@ -47,6 +47,8 @@
   </section>
   <% } %>
 
+  <%# Keep the fields for each kind of public-site item in one form, while
+      showing only details that apply to that kind. %>
   <% if (canEditSite) { %>
   <section class="admin-section" aria-labelledby="form-title">
     <div class="admin-section-heading"><h2 id="form-title"><%= isNew ? 'Details' : 'Edit details' %></h2></div>
@@ -144,6 +146,8 @@
       </div>
       <% } %>
 
+      <%# Only replace an existing image or document when a new file is chosen,
+          and explain the accepted formats before upload. %>
       <div class="srca-field">
         <label class="srca-label" for="<%= K.file %>"><%= K.fileLabel %><%= kind === 'documents' && isNew ? '' : ' (optional)' %><%= fileKey ? ': choose a file only to replace the current one' : '' %></label>
         <input class="srca-control" type="file" id="<%= K.file %>" name="<%= K.file %>"
@@ -164,6 +168,8 @@
     </form>
   </section>
 
+  <%# Permanent deletion is offered only when the item is hidden and unused;
+      otherwise it could break a public page or remove something still needed. %>
   <% if (canDelete) { %>
   <section class="admin-section" aria-labelledby="delete-title">
     <div class="admin-section-heading"><h2 id="delete-title">Delete</h2></div>

@@ -1,3 +1,5 @@
+<%# This work queue helps staff find and prioritize messages from the public.
+    Filters narrow the list without hiding the overdue-reply reminder. %>
 <%- include('field/shell-head') %>
 <% const first = (list.page - 1) * list.pageSize + 1; %>
 <main id="main" class="admin-main">
@@ -16,6 +18,8 @@
   </p>
   <% } %>
 
+  <%# Keep filters together above the results so staff can narrow the queue
+      without losing the overdue-reply reminder. %>
   <form class="crm-filters" method="get" action="/admin/inquiries" role="search" aria-label="Filter inquiries">
     <div class="crm-filter-grid">
       <div class="srca-field">
@@ -78,6 +82,8 @@
     </div>
   </form>
 
+  <%# Export the same filtered set shown on screen, so the downloaded list
+      matches the staff member's current search. %>
   <div class="admin-section-heading admin-section-divider">
     <h2 id="results-title"><%= list.total %> <%= list.total === 1 ? 'inquiry' : 'inquiries' %><%= filtered ? ' match' : '' %></h2>
     <% if (canExport) { %>
@@ -135,6 +141,8 @@
   <% } %>
 
   <% if (canSetFocus && focus) { %>
+  <%# Staff focus helps the team coordinate who is following up on the most
+      urgent inquiries. %>
   <section class="admin-section" aria-labelledby="focus-title">
     <div class="admin-section-heading"><h2 id="focus-title">Pillar focus for AI triage</h2></div>
     <p class="srca-help">Which pillars each person looks after. The AI sees each person's role and these pillars (never their name or email) when it suggests an owner.</p>

@@ -1,4 +1,6 @@
-<%# Hide the Overview goals if the key results could not be loaded. %>
+<%# A short goals preview gives staff context without leaving the overview.
+    Hide it when goal information is unavailable rather than showing misleading
+    progress or preventing the rest of the page from loading. %>
 <% if (locals.goals && goals.length) { %>
 <section class="admin-section okr-summary" aria-labelledby="goals-title">
   <h2 id="goals-title" class="srca-heading--sage-large">Goals</h2>

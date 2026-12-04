@@ -1,3 +1,5 @@
+<%# Account and permission controls are limited to staff who manage access;
+    keeping the list and creation form together supports routine maintenance. %>
 <%- include('../partials/head', { adminChrome: true }) %>
 <div class="admin-shell srca-typography">
   <%- include('staff-header', { activePage: 'staff', showFieldLinks: true, canManageStaff: true, canReadAudit: true, showLogout: true }) %>

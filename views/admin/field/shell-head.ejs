@@ -1,11 +1,6 @@
-<%# Our admin pages (/admin/review, /admin/conflicts, /admin/field-devices,
-    /admin/playbook and the confirm pages) inside Heidi's shell: her
-    partials/head + foot, her stylesheet set (admin.css), and the same
-    admin-shell / admin-header markup as views/admin/dashboard.ejs. Pages
-    then open <main id="main" class="admin-main"> and end with shell-foot.
-    admin-field.css only adds what her CSS has no class for (status chips,
-    the fact list, photo grid, confirm actions), from tokens.
-    Staff navigation uses the shared header partial. %>
+<%# Field review pages use the same staff header and visual style as the rest
+    of the admin area. Shared page framing keeps navigation and controls
+    familiar; field-specific styles handle photos, warnings, and confirmation steps. %>
 <%- include('../../partials/head', {
   title: `${title} · SRCA staff`,
   // #68's admin frame (admin-chrome.css via adminChrome, which also styles

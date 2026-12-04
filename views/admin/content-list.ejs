@@ -1,6 +1,6 @@
-<%# /admin/content: every business profile and page text block, with what the
-    public site shows now and whether a draft is waiting. Each opens its own
-    page, where editors and admins save drafts and publish. %>
+<%# Show the public version beside its draft status, so staff can quickly
+    spot content that may need review. Each item opens separately to reduce
+    the chance of changing the wrong page or profile. %>
 <%- include('field/shell-head') %>
 <%
   const short = (t) => { const s = String(t || ''); return s.length > 140 ? `${s.slice(0, 139)}…` : s; };

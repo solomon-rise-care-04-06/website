@@ -1,4 +1,6 @@
-<%# The Goals page shows key results, results freshness and the supporter pipeline. %>
+<%# Show each goal's current result beside its target and measurement period,
+    then show when the supporting information was last updated. When there is
+    not enough information, say so instead of implying progress is zero. %>
 <%- include('field/shell-head') %>
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
@@ -22,6 +24,8 @@
     </div>
   </section>
 
+  <%# Show when field results were last refreshed so staff can judge whether
+      the goal figures are current. %>
   <section class="admin-section" aria-labelledby="fresh-title">
     <div class="srca-card okr-chart">
       <div class="okr-chart-heading"><h2 id="fresh-title" class="srca-h3 srca-heading--sage-large">Results freshness</h2></div>
@@ -38,6 +42,8 @@
     </div>
   </section>
 
+  <%# Keep supporter follow-up alongside field goals, since both affect the
+      team's progress and response workload. %>
   <section class="admin-section" aria-labelledby="pipeline-title">
     <div class="srca-card okr-chart">
       <div class="okr-chart-heading"><h2 id="pipeline-title" class="srca-h3 srca-heading--sage-large">Supporter pipeline</h2></div>

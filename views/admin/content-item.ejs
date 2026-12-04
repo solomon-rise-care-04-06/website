@@ -1,8 +1,6 @@
-<%# /admin/businesses/:id and /admin/pages/:id: one item's live text, its
-    draft (with a preview and Publish), and every older version (Restore puts
-    it back as a draft, it never publishes). Forms only for editors and
-    admins; viewers see the same page read-only. The text is plain: the
-    preview shows it in paragraphs, escaped, as the public site will. %>
+<%# Keep current wording, proposed edits, and past versions together so staff
+    can compare changes before publishing. Restoring an old version creates
+    a draft first, giving someone a chance to review it before it goes live. %>
 <%- include('field/shell-head') %>
 <% const base = `/admin/${segment}/${item.id}`; %>
 <main id="main" class="admin-main">
@@ -16,6 +14,8 @@
   <p class="srca-notice<%= message.type === 'error' ? ' srca-notice--error' : '' %>" role="<%= message.type === 'error' ? 'alert' : 'status' %>"><%= message.text %></p>
   <% } %>
 
+  <%# Show the published wording first so staff can compare any proposed edit
+      with what visitors currently see. %>
   <section class="admin-section" aria-labelledby="live-title">
     <div class="admin-section-heading"><h2 id="live-title">Live now</h2></div>
     <div class="admin-card">
@@ -28,6 +28,8 @@
     </div>
   </section>
 
+  <%# Keep saving a draft separate from publishing, giving someone time to
+      check the preview before it replaces the live wording. %>
   <section class="admin-section" aria-labelledby="draft-title">
     <div class="admin-section-heading"><h2 id="draft-title">Draft</h2></div>
     <% if (item.draft) { %>
@@ -59,6 +61,8 @@
     <% } %>
   </section>
 
+  <%# Keep older versions available for reference and recovery; restoring one
+      returns it to draft for review instead of publishing it immediately. %>
   <section class="admin-section" aria-labelledby="history-title">
     <div class="admin-section-heading"><h2 id="history-title">History</h2></div>
     <% if (!item.history.length) { %>
