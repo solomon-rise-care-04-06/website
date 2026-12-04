@@ -28,34 +28,10 @@
                   <% if (isSelf) { %>
                     <span class="srca-small">Your account</span>
                   <% } else { %>
-                    <details class="admin-staff-access" name="staff-access">
-                      <summary class="srca-button srca-button--secondary">Manage access<span class="srca-visually-hidden"> for <%= member.email %></span></summary>
-                      <div class="admin-staff-access-panel">
-                        <form method="post" action="/admin/staff/<%= member.user_id %>/role">
-                          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                          <div class="srca-field">
-                            <label class="srca-label" for="role-<%= member.user_id %>">Role<span class="srca-visually-hidden"> for <%= member.email %></span></label>
-                            <select class="srca-control" id="role-<%= member.user_id %>" name="role">
-                              <% Object.entries(roleLabels).forEach(([role, label]) => { %><option value="<%= role %>" <%= member.role === role ? 'selected' : '' %>><%= label %></option><% }); %>
-                            </select>
-                          </div>
-                          <button class="srca-button srca-button--secondary" type="submit">Save role</button>
-                        </form>
-                        <div class="admin-staff-account-actions">
-                          <form method="post" action="/admin/staff/<%= member.user_id %>/status" class="admin-inline-form">
-                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                            <input type="hidden" name="is_active" value="<%= member.is_active ? 'false' : 'true' %>">
-                            <button class="srca-button srca-button--secondary" type="submit"><%= member.is_active ? 'Disable' : 'Reactivate' %></button>
-                          </form>
-                          <% if (member.mfa_enabled) { %>
-                            <form method="post" action="/admin/staff/<%= member.user_id %>/mfa-reset" class="admin-inline-form">
-                              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                              <button class="srca-button srca-button--secondary" type="submit">Reset MFA</button>
-                            </form>
-                          <% } %>
-                        </div>
-                      </div>
-                    </details>
+                    <button class="srca-button srca-button--secondary admin-staff-access-trigger" type="button"
+                      aria-haspopup="dialog" aria-controls="staff-access-<%= member.user_id %>">
+                      Manage access<span class="srca-visually-hidden"> for <%= member.email %></span>
+                    </button>
                   <% } %>
                 </td>
                 <td data-label="Delete">
@@ -68,6 +44,52 @@
           </tbody>
         </table>
       </div>
+      <% staff.forEach((member) => { if (member.user_id !== currentUser.user_id) { %>
+        <dialog class="admin-staff-access-dialog" id="staff-access-<%= member.user_id %>"
+          aria-labelledby="staff-access-title-<%= member.user_id %>" aria-describedby="staff-access-member-<%= member.user_id %>">
+          <div class="admin-staff-access-heading">
+            <h2 class="srca-heading--hunter" id="staff-access-title-<%= member.user_id %>">Manage access</h2>
+            <form method="dialog">
+              <button class="srca-icon-button admin-staff-access-close" type="submit" aria-label="Close"><span aria-hidden="true">×</span></button>
+            </form>
+          </div>
+          <p class="admin-staff-identity" id="staff-access-member-<%= member.user_id %>"><strong><%= member.full_name %></strong><br><%= member.email %></p>
+          <form method="post" action="/admin/staff/<%= member.user_id %>/role">
+            <fieldset class="srca-field admin-role-field">
+              <legend class="srca-label">Role</legend>
+              <% const selectedRole = Object.hasOwn(roleLabels, member.role) ? member.role : Object.keys(roleLabels)[0]; %>
+              <details class="admin-role-picker">
+                <summary class="srca-control" autofocus>
+                  <span class="srca-visually-hidden">Role: </span><span class="admin-role-value"><%= roleLabels[selectedRole] %></span>
+                </summary>
+                <div class="admin-role-options">
+                  <% Object.entries(roleLabels).forEach(([role, label]) => { %>
+                    <label>
+                      <input class="srca-visually-hidden" type="radio" name="role" value="<%= role %>" <%= selectedRole === role ? 'checked' : '' %>>
+                      <%= label %>
+                    </label>
+                  <% }); %>
+                </div>
+              </details>
+            </fieldset>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="srca-button" type="submit">Save role</button>
+          </form>
+          <div class="admin-staff-account-actions">
+            <form method="post" action="/admin/staff/<%= member.user_id %>/status">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="is_active" value="<%= member.is_active ? 'false' : 'true' %>">
+              <button class="srca-button srca-button--secondary" type="submit"><%= member.is_active ? 'Disable' : 'Reactivate' %></button>
+            </form>
+            <% if (member.mfa_enabled) { %>
+              <form method="post" action="/admin/staff/<%= member.user_id %>/mfa-reset">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="srca-button srca-button--secondary" type="submit">Reset MFA</button>
+              </form>
+            <% } %>
+          </div>
+        </dialog>
+      <% } }); %>
       <%# Ticked boxes in the Delete column belong to this form (form="staff-delete").
           It opens a confirm page; nothing is deleted until that page is submitted. %>
       <form id="staff-delete" method="get" action="/admin/staff/delete" class="admin-inline-form">
@@ -103,4 +125,5 @@
     </section>
   </main>
 </div>
+<script src="/js/admin-staff-access.js?v=4" defer></script>
 <%- include('../partials/foot', { adminChrome: true }) %>
