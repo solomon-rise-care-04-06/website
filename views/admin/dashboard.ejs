@@ -1,6 +1,6 @@
 <%# Put work needing attention first, then staff tools and field activity, with
     goals for context. Role checks control access, and each panel handles missing data. %>
-<%- include('../partials/head', { adminChrome: true }) %>
+<%- include('workspace-head', { extraStylesheets: ['/css/admin-goals.css?v=20'] }) %>
 
 <div class="admin-shell srca-typography">
   <%- include('staff-header', { activePage: 'overview', showFieldLinks: !user.localPreview, canManageStaff, canReadAudit, showLogout: true }) %>

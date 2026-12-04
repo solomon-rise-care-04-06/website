@@ -168,23 +168,29 @@ it('renders the full latest issue inline and links to past issues', () => {
     cover: { url: '/photo.webp', alt: 'Students in a library', width: 640, height: 480 },
     html: '<h2>Education</h2><p>A new shelf of books.</p>',
   };
-  const older = { ...latest, slug: SLUG, subject: 'Past issue', html: '<p>Archived text.</p>' };
+  const older = { ...latest, slug: SLUG, subject: 'Past issue', web_published_at: '2025-02-28T01:00:00Z', html: '<p>Archived text.</p>' };
   const signup = '<details id="newsletter-signup"></details>';
   const html = newsletter.renderNewsList([latest, older], { afterLatest: signup });
   expect(html).toContain('>Latest &amp; greatest</h3>');
+  expect(html).toContain('<p class="news-issue-date">Published <time datetime="2025-03-28T01:00:00.000Z">28 March 2025</time></p>');
+  expect(html).not.toContain(latest.periodLabel);
   expect(html).toContain('<h4>Education</h4><p>A new shelf of books.</p>');
   expect(html).toContain('src="/photo.webp" alt="Students in a library"');
+  expect(html).not.toContain('/donor-assets/photos/impact-map-water-tank.webp');
   expect(html).toMatch(/<figure class="news-photo news-issue-cover">[\s\S]*?<\/figure>\s*<div class="news-issue-copy">/);
   expect(html).not.toContain(`href="/news/${latest.slug}"`);
   expect(html).toContain(`href="/news/${SLUG}">Past issue</a>`);
+  expect(html).toContain('<span class="srca-small">Published <time datetime="2025-02-28T01:00:00.000Z">28 February 2025</time></span>');
+  expect(html).toMatch(/<details class="news-issues">\s*<summary>Past issues<\/summary>\s*<ul>/);
   expect(html.indexOf('A new shelf of books.')).toBeLessThan(html.indexOf(signup));
-  expect(html).toMatch(/A new shelf of books\.<\/p>\s*<\/section>\s*<details id="newsletter-signup">/);
+  expect(html).toMatch(/A new shelf of books\.<\/p>\s*<\/section>\s*<\/div>\s*<\/div>\s*<details id="newsletter-signup">/);
   expect(html.indexOf(signup)).toBeLessThan(html.indexOf('Past issues'));
   expect(html).not.toContain('Archived text.');
+  expect(newsletter.renderNewsList([latest])).toMatch(/<details class="news-issues">\s*<summary>Past issues<\/summary>\s*<p class="srca-small">No past issues yet\.<\/p>/);
   expect(newsletter.renderNewsList([])).toContain('Newsletter issues will appear here');
   const withoutCover = newsletter.renderNewsIssue({ ...latest, cover: null });
   expect(withoutCover).toContain('>Latest &amp; greatest</h1>');
-  expect(withoutCover).not.toContain('news-issue-cover');
+  expect(withoutCover).toContain('class="news-photo news-issue-cover"><img src="/donor-assets/photos/impact-map-water-tank.webp" alt=""');
 });
 
 // ---------------------------------------------------------------------------
@@ -384,7 +390,7 @@ describeDb('newsletter', () => {
   it.each([
     ['no photo', '<p>Read on.</p>'],
     ['only ineligible photos', `<p>Read on.</p><p>{photo:${P.notForNewsletter}}</p><p>{photo:${P.pendingEntry}}</p>`],
-  ])('publishes with %s and displays the issue without a cover', async (_, body) => {
+  ])('publishes with %s and displays the fallback cover', async (_, body) => {
     const { id } = await newsletter.createDraft({ start: START, end: END, userId: ids.editor, makeAi: recorder().makeAi });
     const url = `/admin/newsletters/${id}`;
     expect((await post(url, { subject: 'Library update', summary: 'New books arrived.', body_html: body })).status).toBe(303);
@@ -396,6 +402,7 @@ describeDb('newsletter', () => {
     const publicPage = await pub(`/news/${SLUG}`);
     expect(publicPage.status).toBe(200);
     expect(publicPage.text).toContain('Read on.');
+    expect(publicPage.text).toContain('src="/donor-assets/photos/impact-map-water-tank.webp" alt=""');
     expect(publicPage.text).not.toContain('/admin/newsletters/public-cover/');
     expect(publicPage.text).not.toContain('{photo:');
   });

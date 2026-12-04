@@ -147,7 +147,7 @@ describeDb('university board', () => {
       expect(projectRow(expired)).toMatch(/data-label="Status"><span class="review-chip review-chip--yellow">Deadline passed<\/span>\s*<\/td>/);
       expect(directory.indexOf(`href="/admin/projects/${ids.open}"`)).toBeLessThan(directory.indexOf(`href="/admin/projects/${expired}"`));
       const expiredProject = await get(`/admin/projects/${expired}`, 'viewer');
-      expect(expiredProject.text).toMatch(/class="admin-intro">\s*<span class="review-chip review-chip--yellow">Deadline passed<\/span>/);
+      expect(expiredProject.text).toMatch(/class="srca-help">\s*<span class="review-chip review-chip--yellow">Deadline passed<\/span>/);
       expect((await get('/admin/projects/university')).text).toContain('Add a university project');
       expect((await post(`/admin/inquiries/${ids.inquiry}/work/approve`)).status).toBe(409);
     });

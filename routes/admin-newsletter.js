@@ -76,10 +76,12 @@ function takeFlash(req) {
   return f;
 }
 
+// key: the status the list table shows (lib/status-labels.js: hidden,
+// on_news -> Published, or the stored status). text/chip: the detail page.
 const STATUS = (n) => {
-  if (n.web_hidden_at) return { text: 'Hidden from /news', chip: 'review-chip--red' };
-  if (n.web_published_at) return { text: 'On /news', chip: 'review-chip--yellow' };
-  return { text: n.status === 'draft' ? 'Draft' : n.status, chip: '' };
+  if (n.web_hidden_at) return { key: 'hidden', text: 'Hidden from /news', chip: 'review-chip--red' };
+  if (n.web_published_at) return { key: 'on_news', text: 'On /news', chip: 'review-chip--yellow' };
+  return { key: n.status, text: n.status === 'draft' ? 'Draft' : n.status, chip: '' };
 };
 
 // ---------------------------------------------------------------------------

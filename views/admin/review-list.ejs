@@ -11,9 +11,8 @@
 %>
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
-    <p class="admin-eyebrow">Field data</p>
     <h1 id="page-title" class="srca-heading--hunter">Review field entries</h1>
-    <p class="admin-intro">Check what field agents send in from their phones before it appears on the public site.</p>
+    <p class="admin-intro">Review reports from field agents before their results appear on the public site.</p>
   </section>
 
   <% if (flash) { %>
@@ -46,9 +45,11 @@
   <% if (!rows.length) { %>
   <p><%= filters.active ? `No ${status} entries match these filters. Try fewer filters, or clear them.` : `No ${status} entries.` %></p>
   <% } else { %>
-  <p class="review-timezone" id="review-timezone">Honiara time</p>
+  <% if (status === 'pending' && canWrite) { %>
+  <p class="srca-help review-queue-hint">Open a pending entry to approve it or send it back to the field agent.</p>
+  <% } %>
   <div class="srca-table-wrap">
-    <table class="srca-table admin-cards review-list-table" aria-describedby="review-timezone">
+    <table class="srca-table admin-cards review-list-table">
       <caption class="srca-visually-hidden">
         <%= status[0].toUpperCase() + status.slice(1) %> entries<%= status === 'pending' ? ', oldest first' : ', most recently reviewed first' %>.
         <% if (page > 1 || hasNext) { %>Page <%= page %>.<% } %>
@@ -62,6 +63,7 @@
           <th scope="col" class="srca-numeric">Photos</th>
           <th scope="col">Flags</th>
           <th scope="col" class="srca-numeric">GPS distance</th>
+          <th scope="col"><span class="srca-visually-hidden">Action</span></th>
         </tr>
       </thead>
       <tbody>
@@ -87,7 +89,7 @@
           </td>
           <td data-label="Flags"><%- include('field/flag-chip', { flags: r.flags }) %></td>
           <td class="srca-numeric" data-label="GPS distance"><%= r.gps.label %></td>
-          <td class="admin-cards-action"><a class="srca-link" href="/admin/review/<%= r.entry_id %>">Review entry<span class="srca-visually-hidden">: <%= r.place %></span></a></td>
+          <td class="review-list-action"><a class="srca-button srca-button--secondary" href="/admin/review/<%= r.entry_id %>"><%= status === 'pending' && canWrite ? 'Review entry' : 'View entry' %><span class="srca-visually-hidden">: <%= r.place %></span></a></td>
         </tr>
         <% } %>
       </tbody>

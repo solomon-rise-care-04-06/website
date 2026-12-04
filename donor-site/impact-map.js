@@ -42,9 +42,9 @@ function renderProjectProfile({ name, province, description, startDate }, report
     ['Latest approved field report', report?.latestReport && renderDate(report.latestReport)],
   ].filter(([, value]) => value);
   return `
-    <article class="srca-card impact-project-profile">
+    <article class="srca-card impact-project-profile impact-location-profile">
       ${photo ? `<img class="impact-project-photo" src="/donor-assets/photos/${photo.file}" alt="${escapeHtml(photo.alt)}" loading="lazy" width="800" height="600">` : ''}
-      <div>
+      <div class="impact-location-profile-copy">
         <h3 class="srca-heading--hunter">${escapeHtml(name)}</h3>
         ${description ? `<p>${escapeHtml(description)}</p>` : ''}
         ${facts.length ? `<dl>${facts.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>` : ''}

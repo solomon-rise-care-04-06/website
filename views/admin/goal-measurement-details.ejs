@@ -1,0 +1,21 @@
+<%
+  const datedResults = results.filter((kr) => kr.asOf).map((kr) => ({ title: kr.title, day: showDay(kr.asOf) }));
+  const asOf = datedResults[0]?.day;
+  const sharedDate = datedResults.every(({ day }) => day === asOf);
+%>
+<div class="okr-chart-footer">
+  <details class="okr-chart-calculation">
+    <summary class="srca-link">How we measure this</summary>
+    <dl>
+      <% for (const kr of results) { %>
+      <div>
+        <dt class="okr-chart-label"><%= kr.title %></dt>
+        <dd><% if (kr.denominator) { %><%= kr.numerator %> of <%= kr.denominator %> <%= kr.unit %>. <% } %><%= kr.text %></dd>
+      </div>
+      <% } %>
+    </dl>
+  </details>
+  <% if (asOf) { %>
+  <p class="okr-chart-date"><%= sharedDate ? `As of ${asOf}` : datedResults.map(({ title, day }) => `${title} as of ${day}`).join(' · ') %></p>
+  <% } %>
+</div>

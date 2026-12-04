@@ -26,6 +26,8 @@ const requireHttps = require('./middleware/requireHttps');
 
 const app = express();
 app.locals.showDonorStaffLogin = true;
+// One-word status labels for every admin table (lib/status-labels.js).
+app.locals.statusLabel = require('./lib/status-labels').statusLabel;
 
 // Beanstalk puts an Application Load Balancer in front of the app. Trusting the
 // first proxy lets req.secure and req.ip reflect the real client, which the HTTPS

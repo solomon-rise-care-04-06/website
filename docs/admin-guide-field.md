@@ -1,6 +1,6 @@
 # Staff guide: field entries and contact inquiries
 
-For SRCA staff who check what field agents send in from their phones. You need a staff account with the **Editor** or **Admin** role to make changes. **Viewers** can read everything here but see no buttons.
+For SRCA staff who check what field agents send in from their phones. **Editors** and **Admins** can make changes. **Viewers** can open records to read them.
 
 Sign in at `/admin` with your email, password and the code from your authenticator app. Your email and role show at the top right of every page, with a **Log out** button. Log out when you finish, especially on a shared computer.
 
@@ -16,21 +16,21 @@ The staff menu at the top of every page has seven items. Three of them are small
 - **Goals**: how the field team is doing against its targets. See "Goals page" below.
 - **Field work**: Field review, Sync conflicts, Projects & businesses, Field phones and Playbook.
 - **Communications**: Contact inquiries, Newsletter (drafts and published updates) and Newsletter subscribers (who gets them by email).
-- **Uni projects**: the university project board.
+- **Open projects**: active work, university applications and business inquiries.
 - **Site content**: business profiles and page text.
 - **Administration**: Staff and Audit log. Only admins see this.
 
 You only see the pages your role can use. A **Viewer** sees the read-only pages; Field phones, Playbook and Administration don't appear. The page you are on, and the name of the menu it's in, are underlined in green.
 
-The **Overview** shows the two goals at the top, then **Needs action today**: one line per job, with how many are waiting and a link straight to them. For example "4 Field entries waiting for review" or "3 Inquiries with no staff reply after 5 business days". A line only appears when there is something to do and you are allowed to do it, so a Viewer won't see "waiting for review". When everything is done it says **Nothing needs action right now.** If one of the counts can't be loaded, the others still show, with a short note saying which one is missing; refresh the page to try again.
+The **Overview** starts with **Needs action today**, followed by **Admin tools**, **Field activity** and **Goals** when available. Each action row shows how many items are waiting and links to that queue. When everything is done, the callout says **Nothing needs action right now.**
 
 ## Goals page
 
-Open **Goals** in the menu (`/admin/okrs`). Everyone on staff can see it; nothing on it can be changed. Each card shows the number, how many people it is out of, the target and the date it was worked out.
+Open **Goals** in the menu (`/admin/okrs`). The Key results charts show the current percentages and targets. Open **How we measure this** for the counts and definitions behind the numbers.
 
 - **Activation (target 80%)**: of field staff who joined at least a week ago, how many had their first entry approved within their first 7 days. Low activation means new agents are getting stuck at the start: check their training and their phone.
 - **Retention (target 75%)**: of field staff who started reporting at least 30 days ago, how many had an entry approved in the last 30 days. Low retention means agents who used to report have gone quiet.
-- **Results freshness**: of active projects and operating businesses, how many had an entry approved in the last 30 days. A place that drops off this list has numbers on the website that are getting old.
+- **Recent field reports** shows how many active projects and operating businesses are missing an approved field report recorded in the last 30 days. Open **How we measure this** to see the coverage count.
 - **Supporter pipeline**: how many contacts are at each stage (New, Contacted, In conversation, Partner/Donor, Closed), and what share of inquiries have waited more than 5 business days for a reply.
 
 Only **approved** entries count, so approving the review queue promptly moves these numbers. When there isn't enough to measure yet (for example, no field staff joined more than a week ago), a card says **Not enough data yet** instead of 0%. The targets and the 30-day window are set by the product owner; SRCA may change the window to 45 days if sites end up being visited monthly.
@@ -42,13 +42,13 @@ Open **Field work → Field review** in the menu (`/admin/review`).
 - The tabs across the top are **Pending**, **Approved** and **Rejected**. New entries arrive in Pending.
 - Each row shows the place, the agent, the kind of entry, when it was recorded and synced, how many photos it has, and how far the phone's location was from the place. A long distance is worth a second look: it can mean the agent picked the wrong place.
 - "still uploading" next to the photos means the phone hasn't sent them all yet. Photos wait for Wi-Fi if the agent chose that, so this can take a day or two.
-- Click the place name to open the entry.
+- Choose **Review entry** on a pending row. **View entry** opens a completed review or a read-only entry.
 
 On the entry page you'll see everything the agent recorded: the date, the place, people served, business numbers, the story, the photos, and who gave consent.
 
 ## 2. Approve, send back, or correct
 
-At the bottom of an entry there are three choices.
+On a pending entry, choose **Go to decision** to jump to the approval and rejection buttons. The correction form is below them.
 
 **Approve.** The entry is right. Tick **Feature in newsletter** if it's a good one for supporters, then press **Approve**. Approved entries count in the totals on the public website. If the button is greyed out, the entry has an open conflict: resolve that first (section 3).
 
@@ -65,7 +65,7 @@ Open **Field work → Sync conflicts** in the menu (`/admin/conflicts`). A confl
 - **Same entry, two versions.** The entry was changed in two places (for example, you corrected it here while the agent edited it on a phone with no signal). The left copy is the one already on the server; the right copy arrived later.
 - **Same business and month.** Two different entries both report one business's numbers for the same month. You choose which numbers are right, and which entry stays.
 
-Open a conflict from the list. The page calls the two copies **A** (already on the server) and **B** (arrived later).
+Choose **Review conflict** from the open list. The comparison calls the two copies **A** (already on the server) and **B** (arrived later).
 
 - **The line at the top** says what differs, for example "2 fields differ: People served (175 vs 180) and Note."
 - **The two cards** say who sent each copy, when it was recorded and synced, and which one is already on the server. **Open in the review queue** opens each entry.
@@ -80,7 +80,7 @@ Open a conflict from the list. The page calls the two copies **A** (already on t
 
 Resolving makes a new version and puts the entry back in Pending. It doesn't approve anything: review it as usual afterwards. For a "same business and month" conflict, the report you don't keep is sent back to its agent with a note saying why.
 
-A resolved conflict shows the same page, read only, with the copy you kept marked **Kept**.
+The history list shows a green pill for a kept copy or report and a blue pill when staff combined information. **Phone copy kept** means staff used the version the phone sent later. **Saved copy kept** means staff used the version already on the server. Choose **View conflict** to see the original reports and the resolution.
 
 ## 4. Checking consent, withdrawing consent, removing a photo
 
@@ -202,7 +202,7 @@ Change the **Subject**, **Summary**, and **Text**, then choose **Save draft**. T
 - `{fig:3}` shows figure 3 from the table. Don't type numbers yourself if a figure exists for it.
 - A paragraph holding only `<p>{story:…}</p>` or `<p>{photo:…}</p>` shows that story or photo. Delete the paragraph to leave it out; move it to move it.
 
-A cover photo is optional. Save any text edits before setting the cover or changing sources. Under **Cover photo**, pick a photo and choose **Set cover photo**. The picker only shows eligible photos from the linked sources. Setting the cover moves its photo placeholder to the top of the saved text. If its consent is withdrawn, News uses the next eligible photo in the issue. With no eligible photos left, the issue appears without a cover.
+A cover photo is optional. Save any text edits before setting the cover or changing sources. Under **Cover photo**, pick a photo and choose **Set cover photo**. The picker only shows eligible photos from the linked sources. Setting the cover moves its photo placeholder to the top of the saved text. If its consent is withdrawn, News uses the next eligible photo in the issue. With no eligible photos left, News displays the site's decorative cover.
 
 **Publishing**
 

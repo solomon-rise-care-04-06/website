@@ -10,11 +10,14 @@
 %>
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
-    <p class="admin-eyebrow">Public site</p>
     <h1 id="page-title" class="srca-heading--hunter">Site content</h1>
-    <p class="admin-intro">Change what the public site says. Your changes are a draft until someone chooses Publish, and every published version is kept, so you can always go back.</p>
+    <p class="admin-intro">Edit public pages and business profiles, publish drafts, and restore earlier versions.</p>
     <% if (canListSite) { %>
-    <p class="admin-intro">Also on the public site: <a class="srca-link" href="/admin/site/team">Team</a> · <a class="srca-link" href="/admin/site/partners">Partners</a> · <a class="srca-link" href="/admin/site/documents">Documents</a></p>
+    <nav class="admin-button-row" aria-label="Public site listings">
+      <a class="srca-button srca-button--secondary" href="/admin/site/team">Team</a>
+      <a class="srca-button srca-button--secondary" href="/admin/site/partners">Partners</a>
+      <a class="srca-button srca-button--secondary" href="/admin/site/documents">Documents</a>
+    </nav>
     <% } %>
   </section>
 

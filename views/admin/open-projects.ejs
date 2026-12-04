@@ -8,10 +8,11 @@
 <main id="main" class="admin-main">
   <header class="admin-welcome">
     <h1 class="srca-heading--hunter">Open projects</h1>
+    <p class="admin-intro">Browse active projects and businesses, review university applications, and follow up on business inquiries.</p>
   </header>
   <section class="admin-section" aria-labelledby="work-title">
     <div class="admin-section-heading">
-      <h2 id="work-title">Active work</h2>
+      <h2 id="work-title" class="srca-heading--sage-large">Active work</h2>
       <nav class="project-intake-links" aria-label="Applications and inquiries">
         <a class="srca-button srca-button--secondary" href="/admin/inquiries?type=business">Business inquiries</a>
         <a class="srca-button srca-button--secondary" href="/admin/projects/university">University applications</a>
@@ -50,7 +51,7 @@
             </th>
             <td data-label="Type"><%= kinds[item.kind] %></td>
             <td data-label="Pillar"><%= item.pillar || 'No pillar' %></td>
-            <td data-label="Status"><%= statuses[item.status] %><% if (item.is_public === false) { %><br><span class="srca-small">Internal</span><% } %></td>
+            <td data-label="Status"><%= statusLabel(item.status) %><% if (item.is_public === false) { %><br><span class="srca-small">Internal</span><% } %></td>
             <td data-label="Source"><% if (item.inquiry_id) { %><a class="srca-link" href="/admin/inquiries/<%= item.inquiry_id %>">Inquiry <%= item.inquiry_id %></a><% } else { %>—<% } %></td>
           </tr>
           <% } %>

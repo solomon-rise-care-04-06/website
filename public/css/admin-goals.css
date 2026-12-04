@@ -54,15 +54,17 @@
   height: var(--space-3);
 }
 
+.okr-card { padding: var(--space-4) clamp(var(--space-4), 2vw, var(--space-5)); }
+.okr-card > h2 { margin: 0 0 var(--space-1); }
+.okr-report-summary { margin: var(--space-2) 0 0; }
+.okr-report-summary strong { color: var(--hunter); }
+
 /* Goals charts use the donor Accountability chart’s label, track, and value layout. */
 .okr-chart {
   --okr-label-width: clamp(7rem, 12vw, 9rem);
   --okr-value-width: clamp(8rem, 13vw, 9rem);
   --okr-column-gap: var(--space-3);
-  padding: var(--space-4) clamp(var(--space-4), 2vw, var(--space-5));
 }
-
-.okr-chart > h2 { margin: 0 0 var(--space-1); }
 
 .okr-chart-rows {
   display: grid;
@@ -94,7 +96,12 @@
 .okr-bar-track { fill: color-mix(in srgb, var(--border-subtle) 60%, var(--white)); }
 
 .okr-bar-fill { fill: var(--hunter); }
+.okr-chart-row--activation .okr-bar-fill { fill: var(--sage); }
 .okr-summary-meter .okr-bar-fill { fill: var(--navy); }
+.okr-chart-row[data-status="new"] .okr-bar-fill { fill: var(--jasmine); }
+.okr-chart-row:is([data-status="contacted"], [data-status="in_conversation"]) .okr-bar-fill { fill: var(--sage); }
+.okr-chart-row[data-status="closed"] .okr-bar-fill { fill: var(--navy); }
+
 .okr-bar-target {
   fill: var(--hunter);
   stroke: var(--hunter);
@@ -109,22 +116,14 @@
 .okr-chart-value {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
   column-gap: var(--space-2);
-  text-align: end;
+  text-align: start;
   font-variant-numeric: tabular-nums;
 }
 
 .okr-chart-value span,
 .okr-chart-meta,
-.okr-chart-date,
-.okr-chart-scale { color: var(--placeholder-text); }
-
-.okr-chart-scale {
-  display: flex;
-  grid-column: 2;
-  justify-content: space-between;
-}
+.okr-chart-date { color: var(--placeholder-text); }
 
 .okr-chart-footer {
   display: flex;
@@ -212,5 +211,4 @@
   .okr-chart { --okr-column-gap: var(--space-2); --okr-value-width: 8rem; }
   .okr-chart-row { grid-template-columns: minmax(0, 1fr) var(--okr-value-width); }
   .okr-chart-label { grid-column: 1 / -1; }
-  .okr-chart-scale { grid-column: 1; }
 }

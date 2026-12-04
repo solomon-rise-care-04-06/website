@@ -1,14 +1,8 @@
-<%# Field review pages use the same staff header and visual style as the rest
-    of the admin area. Shared page framing keeps navigation and controls
-    familiar; field-specific styles handle photos, warnings, and confirmation steps. %>
-<%- include('../../partials/head', {
+<%# Reuse the shared staff page frame so field tools have familiar navigation
+    and styling, while allowing each page to set its title and extra styles. %>
+<%- include('../workspace-head', {
   title: `${title} · SRCA staff`,
-  // #68's admin frame (admin-chrome.css via adminChrome, which also styles
-  // the staff nav since #75), plus #67's extraStylesheets: a page's own
-  // sheet, e.g. /css/admin-goals.css on
-  // /admin/okrs, so this list doesn't grow for one page.
-  adminChrome: true,
-  stylesheets: ['/css/tokens.css', '/css/components.css?v=2', '/css/fonts.css', '/css/admin.css?v=7', '/css/admin-field.css?v=8', ...(locals.extraStylesheets || [])],
+  extraStylesheets: ['/css/admin-field.css?v=15', ...(locals.extraStylesheets || [])],
 }) %>
 <div class="admin-shell srca-typography">
   <%- include('../staff-header', {

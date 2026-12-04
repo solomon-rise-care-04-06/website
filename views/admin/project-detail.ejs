@@ -5,9 +5,9 @@
 <% const p = project; %>
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
-    <p class="admin-eyebrow">University project</p>
     <h1 id="page-title" class="srca-heading--hunter"><%= p.title %></h1>
-    <p class="admin-intro">
+    <p class="admin-intro">See this project’s details and open a university application to review its submission and scores.</p>
+    <p class="srca-help">
       <%- include('university-project-status', { project: p }) %>
       · <%= p.apply_by ? `deadline ${showDate(p.apply_by)}` : 'no deadline' %>
       · <%= p.funding_usd == null ? 'funding not set' : `${dollars(p.funding_usd)} funding` %>
@@ -26,7 +26,7 @@
     <% } else { %>
     <div class="srca-table-wrap">
       <table class="srca-table crm-table admin-cards">
-        <caption>Best average score first. The average is each reviewer’s total (out of <%= maxTotal %>), averaged over the reviewers who scored it.</caption>
+        <caption class="srca-visually-hidden">Applications, highest average score first.</caption>
         <thead>
           <tr><th scope="col">Team lead</th><th scope="col">Organization</th><th scope="col">Status</th><th scope="col" class="srca-numeric">Average score</th><th scope="col" class="srca-numeric">Reviewers</th><th scope="col" class="srca-numeric">Team size</th></tr>
         </thead>
@@ -35,7 +35,7 @@
           <tr>
             <th scope="row"><% if (a.inquiry_id) { %><a class="srca-link" href="/admin/inquiries/<%= a.inquiry_id %>#application-title"><%= name %></a><% } else { %><%= name %> <span class="srca-small">(no inquiry linked)</span><% } %></th>
             <td data-label="Organization"><%= a.org_name || '' %></td>
-            <td data-label="Status"><%= APP_STATUS_LABELS[a.status] %></td>
+            <td data-label="Status"><%= statusLabel(a.status) %></td>
             <td data-label="Average score" class="srca-numeric"><%= a.avg_total == null ? 'Not scored' : `${Number(a.avg_total)} of ${maxTotal}` %></td>
             <td data-label="Reviewers" class="srca-numeric"><%= a.reviewers %></td>
             <td data-label="Team size" class="srca-numeric"><%= a.team_size ?? '' %></td>

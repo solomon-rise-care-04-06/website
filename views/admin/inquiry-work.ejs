@@ -9,7 +9,8 @@
 <main id="main" class="admin-main">
   <header class="admin-welcome">
     <h1 class="srca-heading--hunter"><%= title %></h1>
-    <p class="admin-intro"><a class="srca-link" href="/admin/inquiries/<%= work.inquiry_id %>#inquiry-work-title">Back to inquiry from <%= contactName(work) %></a></p>
+    <p class="admin-intro">Create a <%= kind %> from this inquiry and keep it linked to the original message.</p>
+    <p><a class="srca-link" href="/admin/inquiries/<%= work.inquiry_id %>#inquiry-work-title">Back to inquiry from <%= contactName(work) %></a></p>
   </header>
   <% if (Object.keys(errors).length) { %>
   <p class="srca-notice srca-notice--error" role="alert">Check the highlighted fields.</p>

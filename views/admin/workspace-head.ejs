@@ -1,0 +1,7 @@
+<%- include('../partials/head', {
+  adminChrome: true,
+  stylesheets: [
+    '/css/tokens.css', '/css/components.css?v=3', '/css/fonts.css', '/css/admin.css?v=17',
+    ...(locals.extraStylesheets || []),
+  ],
+}) %>

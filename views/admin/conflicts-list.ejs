@@ -2,8 +2,10 @@
     resolutions below so staff can check what was decided before. %>
 <%- include('field/shell-head') %>
 <%
-  const TYPES = { same_entry: 'Same entry, two versions', same_business_month: 'Same business and month' };
-  const RESOLUTIONS = { kept_server: 'Kept left', kept_incoming: 'Kept right', merged: 'Merged' };
+  const sections = [
+    { items: open, label: 'Open conflicts', empty: 'No open conflicts.', key: 'open' },
+    { items: resolved, label: 'Recently resolved', empty: 'No resolved conflicts yet.', key: 'resolved' },
+  ];
 %>
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
@@ -15,73 +17,40 @@
   <p class="srca-notice<%= flash.type === 'error' ? ' srca-notice--error' : '' %>" role="status"><%= flash.text %></p>
   <% } %>
 
-  <section class="admin-section conflicts-queue" aria-labelledby="h-open">
-    <div class="admin-section-heading"><h2 id="h-open" class="srca-heading--sage-large">Open conflicts<% if (counts.open) { %> (<%= counts.open %>)<% } %></h2></div>
-    <% if (!open.length) { %>
-    <p class="srca-notice conflict-clear">No open conflicts.</p>
-    <% } else { %>
-    <p class="srca-small"><%= counts.open_same_entry %> same entry · <%= counts.open_same_business_month %> same business and month</p>
-    <div class="srca-table-wrap">
-      <table class="srca-table admin-cards" aria-describedby="h-open">
-        <caption>Open conflicts, oldest first. Times are Honiara time.</caption>
-        <thead>
-          <tr>
-            <th scope="col">Place</th>
-            <th scope="col">Type</th>
-            <th scope="col">Left copy from</th>
-            <th scope="col">Right copy from</th>
-            <th scope="col">Found</th>
-          </tr>
-        </thead>
-        <tbody>
-          <% for (const c of open) { %>
-          <tr>
-            <th scope="row"><a class="srca-link" href="/admin/conflicts/<%= c.conflict_id %>"><%= c.place %></a></th>
-            <td data-label="Type"><%= TYPES[c.conflict_type] %></td>
-            <td data-label="Left copy from"><%= c.left_agent %></td>
-            <td data-label="Right copy from"><%= c.right_agent %></td>
-            <td data-label="Found"><%= fmtTime(c.detected_at) %></td>
-            <td class="admin-cards-action"><a class="srca-link" href="/admin/conflicts/<%= c.conflict_id %>">Resolve conflict<span class="srca-visually-hidden">: <%= c.place %></span></a></td>
-          </tr>
-          <% } %>
-        </tbody>
-      </table>
+  <% for (const group of sections) { const isOpen = group.key === 'open'; %>
+  <section class="admin-section conflicts-queue" aria-labelledby="h-<%= group.key %>">
+    <div class="admin-section-heading">
+      <h2 id="h-<%= group.key %>"><%= group.label %><% if (counts[group.key]) { %> (<%= counts[group.key] %>)<% } %></h2>
     </div>
+    <% if (!group.items.length) { %>
+    <p class="<%= isOpen ? 'srca-notice conflict-clear' : 'srca-help' %>"><%= group.empty %></p>
+    <% } else { %>
+    <ul class="srca-card conflict-history" role="list" aria-labelledby="h-<%= group.key %>">
+      <% for (const c of group.items) {
+        const isPair = c.conflict_type === 'same_business_month';
+        const action = isOpen && canWrite ? 'Review conflict' : 'View conflict';
+      %>
+      <li>
+        <div>
+          <h3 class="srca-heading--hunter"><%= c.place %></h3>
+          <p class="srca-help"><%= isPair ? 'Two reports for the same business and month' : 'Two versions of the same entry' %></p>
+          <% if (!isOpen) { %><%- include('field/conflict-outcome', { conflict: c }) %><% } %>
+        </div>
+        <dl class="review-facts">
+            <dt>Found</dt><dd><%= fmtTime(c.detected_at) %></dd>
+            <% if (isOpen) { %>
+            <dt><%= isPair ? 'Report A' : 'Saved copy' %></dt><dd><%= c.left_agent %></dd>
+            <dt><%= isPair ? 'Report B' : 'Phone copy' %></dt><dd><%= c.right_agent %></dd>
+            <% } else { %>
+            <dt>Resolved</dt><dd><%= fmtTime(c.resolved_at) %><% if (c.resolved_by_name) { %><br>by <%= c.resolved_by_name %><% } %></dd>
+            <% } %>
+        </dl>
+        <a class="srca-button srca-button--secondary" href="/admin/conflicts/<%= c.conflict_id %>" aria-label="<%= action %>: <%= c.place %>"><%= action %></a>
+      </li>
+      <% } %>
+    </ul>
     <% } %>
   </section>
-
-  <section class="admin-section conflicts-queue" aria-labelledby="h-resolved">
-    <div class="admin-section-heading"><h2 id="h-resolved" class="srca-heading--sage-large">Recently resolved<% if (counts.resolved) { %> (<%= counts.resolved %>)<% } %></h2></div>
-    <% if (!resolved.length) { %>
-    <p class="srca-help">No resolved conflicts yet.</p>
-    <% } else { %>
-    <div class="srca-table-wrap">
-      <table class="srca-table admin-cards">
-        <caption>The 50 most recently resolved conflicts, newest first.</caption>
-        <thead>
-          <tr>
-            <th scope="col">Place</th>
-            <th scope="col">Type</th>
-            <th scope="col">Found</th>
-            <th scope="col">Resolved</th>
-            <th scope="col">Outcome</th>
-          </tr>
-        </thead>
-        <tbody>
-          <% for (const c of resolved) { %>
-          <tr>
-            <th scope="row"><a class="srca-link" href="/admin/conflicts/<%= c.conflict_id %>"><%= c.place %></a></th>
-            <td data-label="Type"><%= TYPES[c.conflict_type] %></td>
-            <td data-label="Found"><%= fmtTime(c.detected_at) %></td>
-            <td data-label="Resolved"><%= fmtTime(c.resolved_at) %> by <%= c.resolved_by_name || 'unknown' %></td>
-            <td data-label="Outcome"><%= RESOLUTIONS[c.resolution] %></td>
-            <td class="admin-cards-action"><a class="srca-link" href="/admin/conflicts/<%= c.conflict_id %>">View conflict<span class="srca-visually-hidden">: <%= c.place %></span></a></td>
-          </tr>
-          <% } %>
-        </tbody>
-      </table>
-    </div>
-    <% } %>
-  </section>
+  <% } %>
 </main>
 <%- include('field/shell-foot') %>

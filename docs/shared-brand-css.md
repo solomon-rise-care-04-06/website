@@ -13,6 +13,11 @@ Nunito Sans license. Apply the component classes where needed. Text fields,
 text areas, and dropdowns use a navy underline when focused. The underline
 stays inside the control, and the field keeps its resting background.
 
+Use brand navy (`--navy`, `#102A43`) for date and time fields, including the
+placeholder Safari displays when a field is empty. The shared stylesheet
+applies the rule to date, month, week, time, and local date-and-time fields.
+In forced-colors mode, honor the user's system colors.
+
 The requested names `--hunter`, `--navy`, `--cream`, `--white`, `--sage`,
 `--jasmine`, `--blue`, `--space-1` through `--space-6`, `--radius`, and
 `--focus-ring` are defined exactly. The earlier standalone stylesheet used

@@ -13,9 +13,9 @@
    const canDelete = item && kind !== 'partners' && !shown && !(kind === 'documents' && item.is_referenced); %>
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
-    <p class="admin-eyebrow">Public site · <%= K.title %></p>
     <h1 id="page-title" class="srca-heading--hunter"><%= title %></h1>
-    <p class="admin-intro"><a class="srca-link" href="/admin/site/<%= kind %>">All <%= K.title.toLowerCase() %></a></p>
+    <p class="admin-intro"><%= canEditSite ? 'Set the details visitors see and choose whether to show this item on the public site.' : 'See this item’s details and whether it appears on the public site.' %></p>
+    <p><a class="srca-link" href="/admin/site/<%= kind %>">All <%= K.title.toLowerCase() %></a></p>
   </section>
 
   <% if (message) { %>

@@ -108,12 +108,12 @@ const pageTitle = title => (title === 'Home' ? HOME_TITLE : `${escapeHtml(title)
 function renderSignup({ open = false, subscribed = false, error, email = '' } = {}) {
   const panel = subscribed
     ? '<p role="status">Thanks for signing up. We’ll send you the next update.</p>'
-    : `<p>We’d love to keep in touch. About twice a month, we’ll share stories and updates from our team in the Solomon Islands.</p>
+    : `<p id="newsletter-signup-description">We’d love to keep in touch. About twice a month, we’ll share stories and updates from our team in the Solomon Islands.</p>
       ${error ? `<p class="srca-notice srca-notice--error" role="alert">${escapeHtml(error)}</p>` : ''}
       <form class="newsletter-subscribe-form" method="post" action="/news/subscribe#newsletter-signup" aria-label="Newsletter signup">
         <div class="srca-field">
           <label class="srca-label" for="newsletter-email">Email</label>
-          <input class="srca-control" id="newsletter-email" type="email" name="email" autocomplete="email" maxlength="254" value="${escapeHtml(email)}" required>
+          <input class="srca-control" id="newsletter-email" type="email" name="email" autocomplete="email" maxlength="254" value="${escapeHtml(email)}" required autofocus>
         </div>
         <div hidden><label for="newsletter-website">Leave this blank</label><input id="newsletter-website" name="website" tabindex="-1" autocomplete="off"></div>
         <div class="newsletter-subscribe-consent">
@@ -123,10 +123,19 @@ function renderSignup({ open = false, subscribed = false, error, email = '' } = 
         <button class="srca-button" type="submit">Sign up</button>
       </form>`;
 
-  return `<details class="newsletter-subscribe" id="newsletter-signup"${open || subscribed || error ? ' open' : ''}>
-    <summary class="srca-button srca-button--secondary">Subscribe to Newsletter</summary>
-    <div class="newsletter-subscribe-panel srca-card">${panel}</div>
-  </details>`;
+  return `<div class="newsletter-subscribe" id="newsletter-signup">
+    <a class="srca-button srca-button--secondary" href="/news?subscribe=1#newsletter-signup" aria-haspopup="dialog" aria-controls="newsletter-signup-dialog">Subscribe to Newsletter</a>
+    <dialog class="newsletter-subscribe-panel srca-card" id="newsletter-signup-dialog"
+      aria-labelledby="newsletter-signup-title"${subscribed ? '' : ' aria-describedby="newsletter-signup-description"'}${open || subscribed || error ? ' open' : ''}>
+      <header class="newsletter-subscribe-header">
+        <h2 class="srca-heading--hunter" id="newsletter-signup-title">Subscribe to Newsletter</h2>
+        <form method="dialog">
+          <button class="srca-icon-button newsletter-subscribe-close" type="submit" aria-label="Close"><span aria-hidden="true">×</span></button>
+        </form>
+      </header>
+      ${panel}
+    </dialog>
+  </div>`;
 }
 
 function allowNewsletterPhotos(response) {

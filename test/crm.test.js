@@ -166,6 +166,7 @@ describeDb('/admin/inquiries', () => {
     expect(await only('pillar=basic-needs')).toEqual([ids.mayaNew, ids.mayaOld]);
     const overdue = await get('/admin/inquiries?needs_reply=1&q=Crmtest');
     expect(names(overdue.text)).toEqual([ids.mayaNew]);
+    expect(overdue.text).toContain('<a class="srca-button srca-button--secondary" href="/admin/inquiries">Clear filters</a>');
     expect(overdue.text).not.toContain('crm-overdue');
     expect(await only('status=new')).toEqual(expect.arrayContaining([ids.mayaNew, ids.samInq]));
     expect(await only('status=closed')).toEqual([]);

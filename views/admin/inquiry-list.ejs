@@ -5,6 +5,7 @@
 <main id="main" class="admin-main">
   <header class="admin-welcome crm-list-header">
     <h1 id="page-title" class="srca-heading--hunter">Contact inquiries</h1>
+    <p class="admin-intro">Find messages sent through the public site, assign a staff member, and track follow-up.</p>
   </header>
 
   <% if (flash && !flash.staffFocusSaved) { %>
@@ -73,7 +74,7 @@
       </div>
       <div class="crm-filter-buttons">
         <button class="srca-button" type="submit">Apply filters</button>
-        <% if (Object.keys(filters).length) { %><a class="srca-link" href="/admin/inquiries">Clear filters</a><% } %>
+        <% if (Object.keys(filters).length) { %><a class="srca-button srca-button--secondary" href="/admin/inquiries">Clear filters</a><% } %>
       </div>
     </div>
   </form>
@@ -109,7 +110,7 @@
           <td data-label="Organization"><%= r.organization || '' %></td>
           <td data-label="Type"><%= TYPES[r.inquiry_type] %></td>
           <td data-label="Pillars"><%= r.pillars.join(', ') %></td>
-          <td data-label="Status"><%= STATUSES[r.status] %></td>
+          <td data-label="Status"><%= statusLabel(r.status) %></td>
           <td data-label="Owner"><%= r.owner_name || 'No owner' %></td>
           <td data-label="Received"><%= displayDate(r.submitted_at) %></td>
           <td data-label="Waiting"><%= waiting(r) %></td>
