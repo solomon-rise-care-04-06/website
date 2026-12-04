@@ -23,7 +23,7 @@
                 <th scope="row"><span><%= member.full_name %></span><br><span class="admin-staff-email"><%= member.email %></span></th>
                 <td><%= roleLabels[member.role] || member.role %></td>
                 <td><%= member.mfa_enabled ? 'On' : member.role === 'field' ? 'Not set up (optional)' : 'Not set up' %></td>
-                <td><%= member.is_active ? 'Active' : 'Disabled' %></td>
+                <td><%= statusLabel(member.is_active ? 'active' : 'disabled') %></td>
                 <td class="admin-staff-actions">
                   <form method="post" action="/admin/staff/<%= member.user_id %>/role" class="admin-inline-form">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">

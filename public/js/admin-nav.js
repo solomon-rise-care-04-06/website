@@ -35,5 +35,11 @@
 
   document.addEventListener('click', function (event) {
     groups().forEach(function (g) { if (g.open && !g.contains(event.target)) g.open = false; });
+    // Admin tables: mark the row last clicked (styled in admin.css).
+    var row = event.target.closest && event.target.closest('.admin-main .srca-table tbody tr');
+    if (!row) return;
+    var old = row.closest('tbody').querySelectorAll('tr.is-selected');
+    for (var i = 0; i < old.length; i += 1) old[i].classList.remove('is-selected');
+    row.classList.add('is-selected');
   });
 }());

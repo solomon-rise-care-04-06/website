@@ -35,7 +35,7 @@
           <tr>
             <th scope="row"><% if (a.inquiry_id) { %><a class="srca-link" href="/admin/inquiries/<%= a.inquiry_id %>#application-title"><%= name %></a><% } else { %><%= name %> <span class="srca-small">(no inquiry linked)</span><% } %></th>
             <td data-label="Organization"><%= a.org_name || '' %></td>
-            <td data-label="Status"><%= APP_STATUS_LABELS[a.status] %></td>
+            <td data-label="Status"><%= statusLabel(a.status) %></td>
             <td data-label="Average score" class="srca-numeric"><%= a.avg_total == null ? 'Not scored' : `${Number(a.avg_total)} of ${maxTotal}` %></td>
             <td data-label="Reviewers" class="srca-numeric"><%= a.reviewers %></td>
             <td data-label="Team size" class="srca-numeric"><%= a.team_size ?? '' %></td>

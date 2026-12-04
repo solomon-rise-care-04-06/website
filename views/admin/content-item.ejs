@@ -71,7 +71,7 @@
         <tbody>
           <% item.history.forEach((v, i) => { %>
           <tr>
-            <th scope="row"><%= STATUS_LABELS[v.status] %></th>
+            <th scope="row"><%= statusLabel(v.status) %></th>
             <td data-label="Text"><%= v.text %></td>
             <td data-label="Who and when"><%= v.published_at ? `Published ${showWhen(v.published_at)}${v.published_by ? ` by ${v.published_by}` : ''}` : `Written ${showWhen(v.created_at)}${v.created_by ? ` by ${v.created_by}` : ''}` %></td>
             <% if (canEditContent) { %>

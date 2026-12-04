@@ -50,7 +50,7 @@
           <tr>
             <th scope="row"><a class="srca-link" href="/admin/newsletters/<%= n.newsletter_id %>"><%= n.periodLabel %></a></th>
             <td data-label="Subject"><%= n.subject || '(no subject yet)' %></td>
-            <td data-label="Status"><% if (n.state.chip) { %><span class="review-chip <%= n.state.chip %>"><%= n.state.text %></span><% } else { %><%= n.state.text %><% } %></td>
+            <td data-label="Status"><%= statusLabel(n.state.key) %></td>
             <td data-label="Written by"><%= n.ai_generated ? 'AI draft' : 'Template' %></td>
             <td class="admin-cards-action"><a class="srca-link" href="/admin/newsletters/<%= n.newsletter_id %>">Open issue<span class="srca-visually-hidden">: <%= n.periodLabel %></span></a></td>
           </tr>

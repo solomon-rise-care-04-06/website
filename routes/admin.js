@@ -38,7 +38,7 @@ const STAFF_ROLES = Object.keys(ROLE_LABELS);
 const AUTH_STYLESHEETS = ['/css/tokens.css', '/css/components.css?v=2', '/css/fonts.css', '/css/admin-auth.css?v=4'];
 // admin-goals.css (Overview strip and action list) is Michael's, Dec 2026,
 // kept out of admin.css. The nav is styled by admin-chrome.css (#75).
-const ADMIN_STYLESHEETS = ['/css/tokens.css', '/css/components.css?v=2', '/css/fonts.css', '/css/admin.css?v=7', '/css/admin-goals.css?v=13'];
+const ADMIN_STYLESHEETS = ['/css/tokens.css', '/css/components.css?v=2', '/css/fonts.css', '/css/admin.css?v=8', '/css/admin-goals.css?v=13'];
 // 10 failed tries per 15 minutes slows password and code guessing.
 // skipSuccessfulRequests: staff who type their password right aren't counted.
 // The Postgres store shares the count across every Beanstalk instance;

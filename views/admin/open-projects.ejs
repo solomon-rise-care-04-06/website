@@ -35,7 +35,7 @@
             </th>
             <td data-label="Type"><%= kinds[item.kind] %></td>
             <td data-label="Pillar"><%= item.pillar || 'No pillar' %></td>
-            <td data-label="Status"><%= statuses[item.status] %><% if (item.is_public === false) { %><br><span class="srca-small">Internal</span><% } %></td>
+            <td data-label="Status"><%= statusLabel(item.status) %><% if (item.is_public === false) { %><br><span class="srca-small">Internal</span><% } %></td>
             <td data-label="Source"><% if (item.inquiry_id) { %><a class="srca-link" href="/admin/inquiries/<%= item.inquiry_id %>">Inquiry <%= item.inquiry_id %></a><% } else { %>—<% } %></td>
           </tr>
           <% } %>

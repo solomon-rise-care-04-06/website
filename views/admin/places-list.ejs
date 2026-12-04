@@ -33,7 +33,7 @@
             <th scope="row"><a class="srca-link" href="/admin/places/<%= kind %>/<%= p.id %>"><%= p.name %></a><br><span class="srca-small"><%= p.pillar %></span></th>
             <% if (kind === 'business') { %><td data-label="Project"><%= p.project %></td><% } %>
             <td data-label="Province"><%= p.province || 'Not set' %></td>
-            <td data-label="Status"><% if (p.status === 'closed') { %><span class="review-chip review-chip--red"><%= STATUS_LABELS.closed %></span><% } else { %><%= STATUS_LABELS[p.status] || p.status || 'Not set' %><% } %></td>
+            <td data-label="Status"><%= p.status ? statusLabel(p.status) : 'Not set' %></td>
             <td data-label="Public site"><%= p.is_public ? 'Shown' : 'Hidden' %></td>
             <td data-label="Entries" class="srca-numeric"><%= p.entries %></td>
           </tr>

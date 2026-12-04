@@ -68,7 +68,7 @@
             <td data-label="Name"><%= [s.first_name, s.last_name].filter(Boolean).join(' ') || '—' %></td>
             <td data-label="Joined through"><%= joined[s.newsletter_source] || 'Earlier sign-up' %></td>
             <td data-label="Consent"><%= fmtTime(s.consent_at) %></td>
-            <td data-label="Status"><% if (s.unsubscribed_at) { %>Unsubscribed <%= fmtTime(s.unsubscribed_at) %><% } else { %><span class="review-chip review-chip--yellow">Subscribed</span><% } %></td>
+            <td data-label="Status"><% if (s.unsubscribed_at) { %><%= statusLabel('unsubscribed') %> <span class="srca-small"><%= fmtTime(s.unsubscribed_at) %></span><% } else { %><%= statusLabel('subscribed') %><% } %></td>
             <% if (canWrite && !s.unsubscribed_at) { %>
             <td class="admin-cards-action">
               <form method="post" action="/admin/newsletters/subscribers/<%= s.contact_id %>/unsubscribe">

@@ -107,3 +107,15 @@
   .admin-staff-create { grid-template-columns: 1fr; }
   .admin-password-field { grid-column: auto; }
 }
+
+/* Table rows (Dec 2026, Michael): a subtle highlight on hover, when
+   something in the row has focus, and on the row last clicked
+   (.is-selected / aria-selected, set by public/js/admin-nav.js). Pale blue
+   mixed with white; navy text stays about 13:1, hunter links about 7:1,
+   --disabled-text about 6.6:1. */
+.admin-main .srca-table tbody tr:hover,
+.admin-main .srca-table tbody tr:focus-within,
+.admin-main .srca-table tbody tr.is-selected,
+.admin-main .srca-table tbody tr[aria-selected="true"] {
+  background: color-mix(in srgb, var(--pale-blue) 50%, var(--white));
+}
