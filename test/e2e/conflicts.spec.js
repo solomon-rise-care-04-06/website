@@ -112,7 +112,7 @@ test('an editor asks for a merge suggestion, uses it, resolves, and the list emp
   await expect(page.getByRole('heading', { name: 'Decision' })).toBeFocused();
   await page.getByRole('button', { name: 'Approve' }).click();
   await expect(page).toHaveURL(/\/admin\/review$/);
-  await expect(page.getByRole('status')).toContainText('Approved');
+  await expect(page.getByRole('status').filter({ hasText: 'Approved. It now counts on the public site.' })).toBeVisible();
   const { rows: [approved] } = await db.query(`SELECT review_status FROM field_entry WHERE entry_id = $1`, [entryId]);
   expect(approved.review_status).toBe('approved');
 

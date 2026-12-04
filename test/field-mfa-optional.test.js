@@ -232,9 +232,9 @@ describeDb('MFA optional for field agents', () => {
     const admin = await staffSession.createStaffSession(pool, { id: ids.admin, role: 'admin' }, process.env.SESSION_SECRET);
     const page = await request(app).get('/admin/staff').set('Cookie', admin.cookie).expect(200);
     const row = (email) => page.text.slice(page.text.indexOf(email), page.text.indexOf('</tr>', page.text.indexOf(email)));
-    expect(row(EMAILS.fieldMfa)).toContain('<td>On</td>');
-    expect(row(EMAILS.fieldNoMfa)).toContain('<td>Not set up (optional)</td>');
-    expect(row(EMAILS.editor)).toContain('<td>Not set up</td>');
+    expect(row(EMAILS.fieldMfa)).toContain('>On</td>');
+    expect(row(EMAILS.fieldNoMfa)).toContain('>Not set up (optional)</td>');
+    expect(row(EMAILS.editor)).toContain('>Not set up</td>');
     expect(row(EMAILS.fieldMfa)).toContain('Reset MFA');
     await request(app).post(`/admin/staff/${ids.fieldMfa}/mfa-reset`).set('Cookie', admin.cookie).type('form')
       .send({ _csrf: csrf(page) }).expect(302).expect('Location', '/admin/staff?notice=mfaReset');
