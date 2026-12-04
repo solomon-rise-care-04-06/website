@@ -30,7 +30,7 @@ An inquiry submitted on the public site becomes a CRM record in PostgreSQL. Staf
 
 | Reader task | Where to start |
 |---|---|
-| Understand the data model and recreate the network | [Database schema](db/srca-website-schema.sql) · [Infrastructure templates](infra/) |
+| Understand the data model and recreate the network | [Database schema](db/srca-website-schema.sql) · [CloudFormation VPC template](infra/) · [IS 404 deliverables](docs/is404/) |
 | Publish a content update, approve a field entry, or export the CRM | [Content publishing guide](docs/admin-guide-content.md) · [Staff guide](docs/admin-guide-field.md) |
 | Assess costs, account ownership, security, and build-versus-buy decisions | [Customer handoff](docs/handoff.md) |
 | Deploy, check health, restore a backup, or troubleshoot field sync | [Operations runbook](docs/runbook.md) |
@@ -118,6 +118,7 @@ An offline-first phone app for SRCA field agents in the Solomon Islands: record 
 
 Docs:
 - [Handoff: the whole site](docs/handoff.md): why SRCA can trust it, threat model, build vs buy, running costs and the accounts SRCA must own
+- [IS 404 infrastructure handoff](docs/is404/): the AWS network, Beanstalk configuration, architecture diagram and CloudFormation template
 - [AI disclosure statement](docs/ai-disclosure.md): how the team used AI tools to build this (teammates' sections are drafts for them to confirm)
 - [Staff guide: reviewing field entries](docs/admin-guide-field.md) (for SRCA staff)
 - [Staff guide: university projects](docs/admin-guide-projects.md) (for SRCA staff): scoring, approving and paying university applications

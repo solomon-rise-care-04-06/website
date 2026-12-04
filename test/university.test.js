@@ -127,12 +127,27 @@ describeDb('university board', () => {
       const res = await get('/admin/projects', 'viewer');
       expect(res.status).toBe(200);
       expect(res.text).toContain('Open projects');
+      const businessLink = res.text.match(/href="([^"]+)">Business inquiries<\/a>/)?.[1];
+      expect(businessLink).toBe('/admin/inquiries?type=business');
+      const businessInquiries = await get(businessLink, 'viewer');
+      expect(businessInquiries.status).toBe(200);
+      expect(businessInquiries.text).toContain('<option value="business" selected>Business partnership</option>');
+      expect(res.text).toContain('href="/admin/projects/university">University applications</a>');
       expect(res.text).toContain('Test School Literacy');
       expect(res.text).toContain('Test Bakery');
       for (const id of [ids.open, funded]) expect(res.text).toContain(`href="/admin/projects/${id}"`);
       for (const id of [closed, expired]) expect(res.text).not.toContain(`href="/admin/projects/${id}"`);
       expect(res.text).not.toContain('Add a university project');
-      expect((await get('/admin/projects/university', 'viewer')).text).not.toContain('Add a university project');
+      const directory = (await get('/admin/projects/university', 'viewer')).text;
+      expect(directory).not.toContain('Add a university project');
+      const projectRow = (id) => directory.match(/<tr>[\s\S]*?<\/tr>/g)
+        .find((row) => row.includes(`href="/admin/projects/${id}"`));
+      expect(projectRow(ids.open)).toMatch(/data-label="Status">Open\s*<\/td>/);
+      expect(projectRow(funded)).toMatch(/data-label="Status">Funded\s*<\/td>/);
+      expect(projectRow(expired)).toMatch(/data-label="Status"><span class="review-chip review-chip--yellow">Deadline passed<\/span>\s*<\/td>/);
+      expect(directory.indexOf(`href="/admin/projects/${ids.open}"`)).toBeLessThan(directory.indexOf(`href="/admin/projects/${expired}"`));
+      const expiredProject = await get(`/admin/projects/${expired}`, 'viewer');
+      expect(expiredProject.text).toMatch(/class="admin-intro">\s*<span class="review-chip review-chip--yellow">Deadline passed<\/span>/);
       expect((await get('/admin/projects/university')).text).toContain('Add a university project');
       expect((await post(`/admin/inquiries/${ids.inquiry}/work/approve`)).status).toBe(409);
     });

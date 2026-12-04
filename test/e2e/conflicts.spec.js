@@ -61,7 +61,7 @@ test('an editor asks for a merge suggestion, uses it, resolves, and the list emp
 
   // ---------- 3. list -> detail ----------
   await page.goto('/admin/conflicts');
-  await expect(page.getByRole('heading', { level: 2, name: 'Open (1)' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Open conflicts (1)' })).toBeVisible();
   await page.getByRole('table').first().getByRole('link', { name: 'Test School Literacy' }).click();
   await expect(page.getByText('2 fields differ: People served (8 vs 9) and Note.')).toBeVisible();
   await expect(page.getByText('the server copy (A) stays in place')).toBeVisible();
@@ -92,7 +92,7 @@ test('an editor asks for a merge suggestion, uses it, resolves, and the list emp
   // ---------- back on the list, nothing open ----------
   await expect(page).toHaveURL(/\/admin\/conflicts$/);
   await expect(page.getByRole('status')).toContainText('Conflict resolved: merged A and B');
-  await expect(page.getByRole('heading', { level: 2, name: 'Open (0)' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Open conflicts' })).toBeVisible();
   await expect(page.getByText('No open conflicts.')).toBeVisible();
 
   const { rows: [row1] } = await db.query(`SELECT note, people_served, version, review_status FROM field_entry WHERE entry_id = $1`, [entryId]);

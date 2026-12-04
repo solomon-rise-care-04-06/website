@@ -54,7 +54,8 @@ test('an admin works an inquiry through the real forms and exports the filtered 
   // ---------- open the inquiry from the list ----------
   await page.goto(`/admin/inquiries?q=hana-${STAMP}`);
   const row = page.getByRole('row', { name: /Hana E2ecrm/ });
-  await expect(row).toContainText('Needs a reply');
+  await expect(row.locator('[data-label="Waiting"]')).toHaveText(/^\d+ business days$/);
+  await expect(page.getByRole('link', { name: /^View \d+ overdue inquir/ })).toHaveAttribute('href', '/admin/inquiries?needs_reply=1');
   await row.getByRole('link', { name: 'Hana E2ecrm' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Hana E2ecrm' })).toBeVisible();
   await expect(page.getByText('We could fund two tanks in Malaita.')).toBeVisible();

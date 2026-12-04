@@ -165,7 +165,7 @@ describeDb('/admin/conflicts', () => {
 
     const list = await get('/admin/conflicts');
     expect(list.status).toBe(200);
-    expect(list.text).toContain(`Open (${before + 2})`);
+    expect(list.text).toContain(`class="srca-heading--sage-large">Open conflicts (${before + 2})</h2>`);
     expect(list.text).toContain(`/admin/conflicts/${se.conflictId}`);
     expect(list.text).toContain(`/admin/conflicts/${pair.conflictId}`);
     expect(list.text).toContain('Same entry, two versions');

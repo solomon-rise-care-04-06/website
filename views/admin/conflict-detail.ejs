@@ -25,7 +25,6 @@
 <% } %>
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
-    <p class="admin-eyebrow">Sync conflict</p>
     <h1 id="page-title" class="srca-heading--hunter"><%= title %></h1>
     <p class="admin-intro"><a class="srca-link" href="/admin/conflicts">Back to conflicts</a></p>
   </section>
@@ -53,7 +52,7 @@
 
   <% if (isOpen && hints.length) { %>
   <section class="admin-section" aria-labelledby="hints-title">
-    <h2 id="hints-title" class="admin-section-heading">What the app noticed</h2>
+    <div class="admin-section-heading"><h2 id="hints-title" class="srca-heading--sage-large">What the app noticed</h2></div>
     <ul class="srca-list conflict-hints">
       <% for (const h of hints) { %><li><%= h %></li><% } %>
     </ul>
@@ -62,7 +61,7 @@
 
   <% if (editable) { %>
   <section class="admin-section admin-card conflict-suggestion" aria-labelledby="suggest-title">
-    <h2 id="suggest-title" class="admin-section-heading">Merge suggestion</h2>
+    <div class="admin-section-heading"><h2 id="suggest-title" class="srca-heading--sage-large">Merge suggestion</h2></div>
     <% if (sugg && sugg.status === 'ok') { %>
       <p><strong>Suggestion only. You decide.</strong></p>
       <p><%= sugg.summary %></p>
@@ -110,37 +109,40 @@
     <% if (isPair) { %><input type="hidden" name="right_version" value="<%= right.version %>"><% } %>
   <% } %>
 
-  <% const SideTag = isPair && editable ? 'fieldset' : 'div'; %>
-  <<%= SideTag %> class="conflict-sides admin-section">
-    <% if (isPair && editable) { %><legend class="srca-label">Which report do you keep?</legend><% } %>
-    <% for (const side of ['left', 'right']) { const s = sides[side]; %>
-    <section class="admin-card conflict-side" aria-labelledby="side-<%= side %>">
-      <h2 id="side-<%= side %>" class="conflict-side-title">
-        <%= s.title %><span class="conflict-side-role">: <%= s.role %></span>
-        <% if (kept && (kept.side === side)) { %> <span class="review-chip review-chip--kept">Kept</span><% } %>
-        <% if (kept && !kept.side && c.resolution === 'merged') { %> <span class="review-chip review-chip--yellow">Merged</span><% } %>
-      </h2>
-      <dl class="review-facts">
-        <dt><%= isPair || side === 'left' ? 'Recorded by' : 'Sent by' %></dt><dd><%= s.agent %></dd>
-        <dt>Recorded</dt><dd><%= s.recordedAt ? fmtTime(s.recordedAt) : 'Not recorded in this copy' %></dd>
-        <dt>Synced</dt><dd><%= s.syncedAt ? fmtTime(s.syncedAt) : 'Not recorded' %></dd>
-        <% if (s.version != null) { %><dt>Version</dt><dd><%= s.version %></dd><% } %>
-        <% if (s.baseVersion != null) { %><dt>Edited from</dt><dd>version <%= s.baseVersion %></dd><% } %>
-        <dt>Entry</dt>
-        <dd><a class="srca-link" href="/admin/review/<%= s.entry.entryId %>">Open in the review queue<span class="srca-visually-hidden"> (<%= s.title %>)</span></a><% if (s.entry.status) { %> (<%= ENTRY_STATUS[s.entry.status] || s.entry.status %><%= s.entry.version != null ? `, now version ${s.entry.version}` : '' %>)<% } %></dd>
-      </dl>
-      <% if (isPair && editable) { %>
-      <div class="review-inline-check conflict-keep">
-        <input class="srca-radio" type="radio" id="keep-<%= side %>" name="keep" value="<%= side %>"<%= keepFor === side ? ' checked' : '' %>>
-        <label class="srca-label" for="keep-<%= side %>">Keep this report<span class="srca-visually-hidden"> (<%= s.title %>)</span></label>
-      </div>
+  <section class="admin-section" aria-labelledby="compare-title">
+    <div class="admin-section-heading"><h2 id="compare-title" class="srca-heading--sage-large">Compare reports</h2></div>
+    <% const SideTag = isPair && editable ? 'fieldset' : 'div'; %>
+    <<%= SideTag %> class="conflict-sides">
+      <% if (isPair && editable) { %><legend class="srca-label">Which report do you keep?</legend><% } %>
+      <% for (const side of ['left', 'right']) { const s = sides[side]; %>
+      <section class="admin-card conflict-side" aria-labelledby="side-<%= side %>">
+        <h3 id="side-<%= side %>" class="conflict-side-title srca-heading--hunter">
+          <%= s.title %><span class="conflict-side-role">: <%= s.role %></span>
+          <% if (kept && (kept.side === side)) { %> <span class="review-chip review-chip--kept">Kept</span><% } %>
+          <% if (kept && !kept.side && c.resolution === 'merged') { %> <span class="review-chip review-chip--yellow">Merged</span><% } %>
+        </h3>
+        <dl class="review-facts">
+          <dt><%= isPair || side === 'left' ? 'Recorded by' : 'Sent by' %></dt><dd><%= s.agent %></dd>
+          <dt>Recorded</dt><dd><%= s.recordedAt ? fmtTime(s.recordedAt) : 'Not recorded in this copy' %></dd>
+          <dt>Synced</dt><dd><%= s.syncedAt ? fmtTime(s.syncedAt) : 'Not recorded' %></dd>
+          <% if (s.version != null) { %><dt>Version</dt><dd><%= s.version %></dd><% } %>
+          <% if (s.baseVersion != null) { %><dt>Edited from</dt><dd>version <%= s.baseVersion %></dd><% } %>
+          <dt>Entry</dt>
+          <dd><a class="srca-link" href="/admin/review/<%= s.entry.entryId %>">Open in the review queue<span class="srca-visually-hidden"> (<%= s.title %>)</span></a><% if (s.entry.status) { %> (<%= ENTRY_STATUS[s.entry.status] || s.entry.status %><%= s.entry.version != null ? `, now version ${s.entry.version}` : '' %>)<% } %></dd>
+        </dl>
+        <% if (isPair && editable) { %>
+        <div class="review-inline-check conflict-keep">
+          <input class="srca-radio" type="radio" id="keep-<%= side %>" name="keep" value="<%= side %>"<%= keepFor === side ? ' checked' : '' %>>
+          <label class="srca-label" for="keep-<%= side %>">Keep this report<span class="srca-visually-hidden"> (<%= s.title %>)</span></label>
+        </div>
+        <% } %>
+      </section>
       <% } %>
-    </section>
+    </<%= SideTag %>>
+    <% if (isPair && editable) { %>
+    <p class="srca-help">The other report is sent back to its agent with the note “<%= locals.loserNote || 'Replaced during conflict resolution.' %>”</p>
     <% } %>
-  </<%= SideTag %>>
-  <% if (isPair && editable) { %>
-  <p class="srca-help">The other report is sent back to its agent with the note “<%= locals.loserNote || 'Replaced during conflict resolution.' %>”</p>
-  <% } %>
+  </section>
 
   <% if (differing.length) { %>
   <div class="srca-table-wrap admin-section">

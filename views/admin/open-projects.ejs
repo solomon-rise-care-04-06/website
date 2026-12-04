@@ -10,7 +10,10 @@
   <section class="admin-section" aria-labelledby="work-title">
     <div class="admin-section-heading">
       <h2 id="work-title">Active work</h2>
-      <a class="srca-button srca-button--secondary" href="/admin/projects/university">University applications</a>
+      <nav class="project-intake-links" aria-label="Applications and inquiries">
+        <a class="srca-button srca-button--secondary" href="/admin/inquiries?type=business">Business inquiries</a>
+        <a class="srca-button srca-button--secondary" href="/admin/projects/university">University applications</a>
+      </nav>
     </div>
     <% if (!work.length) { %>
     <p>No active projects or businesses.</p>
