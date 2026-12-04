@@ -76,6 +76,14 @@
 textarea.srca-control { min-block-size: 8rem; resize: vertical; }
 .srca-control::placeholder { color: var(--placeholder-text); opacity: 1; }
 .srca-control[aria-invalid='true'] { border-color: var(--error); }
+/* Safari derives a lighter color for empty date segments. Keep those segments navy. */
+input:is([type="date"], [type="datetime-local"], [type="month"], [type="week"], [type="time"]) {
+  -webkit-text-fill-color: var(--navy);
+
+  @media (forced-colors: active) {
+    -webkit-text-fill-color: currentColor;
+  }
+}
 /* Click, touch, and keyboard focus share the same inside-the-field indicator. */
 :is(
   .srca-control,

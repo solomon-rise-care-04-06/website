@@ -81,6 +81,12 @@ test('review list: search + entry type, count, back, clear', async ({ page, cont
   await expect(count).toHaveText('1 pending entry matches');
   await expect(page.getByRole('rowheader', { name: new RegExp(`Filtertest Clinic ${TAG}`) })).toHaveCount(1);
   await expect(page.getByLabel('Entry type')).toHaveValue('story');
+  const [applyButton, clearButton] = await Promise.all([
+    page.getByRole('button', { name: 'Apply filters' }).boundingBox(),
+    page.getByRole('link', { name: 'Clear filters' }).boundingBox(),
+  ]);
+  expect(applyButton.y).toBeCloseTo(clearButton.y, 0);
+  expect(applyButton.height).toBeCloseTo(clearButton.height, 0);
   await tallEnough(page);
   expect(await axe(page)).toEqual([]);
   await shots(page, 'list-filters-review');

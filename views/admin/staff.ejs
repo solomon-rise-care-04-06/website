@@ -16,37 +16,50 @@
       <div class="srca-table-wrap">
         <table class="srca-table admin-staff-table admin-cards">
           <caption class="srca-visually-hidden">Staff accounts and current MFA status</caption>
-          <thead><tr><th scope="col">Staff member</th><th scope="col">Role</th><th scope="col">MFA</th><th scope="col">Account</th><th scope="col">Update access</th><th scope="col">Delete</th></tr></thead>
+          <thead><tr><th scope="col">Staff member</th><th scope="col">Role</th><th scope="col">MFA</th><th scope="col">Account</th><th scope="col" class="admin-staff-access-cell">Access</th><th scope="col">Delete</th></tr></thead>
           <tbody>
-            <% staff.forEach((member) => { %>
+            <% staff.forEach((member) => { const isSelf = member.user_id === currentUser.user_id; %>
               <tr>
                 <th scope="row"><span><%= member.full_name %></span><br><span class="admin-staff-email"><%= member.email %></span></th>
                 <td data-label="Role"><%= roleLabels[member.role] || member.role %></td>
                 <td data-label="MFA"><%= member.mfa_enabled ? 'On' : member.role === 'field' ? 'Not set up (optional)' : 'Not set up' %></td>
                 <td data-label="Account"><%= statusLabel(member.is_active ? 'active' : 'disabled') %></td>
-                <td class="admin-staff-actions">
-                  <form method="post" action="/admin/staff/<%= member.user_id %>/role" class="admin-inline-form">
-                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <label class="srca-visually-hidden" for="role-<%= member.user_id %>">Role for <%= member.email %></label>
-                    <select class="srca-control" id="role-<%= member.user_id %>" name="role" <%= member.user_id === currentUser.user_id ? 'disabled' : '' %>>
-                      <% Object.entries(roleLabels).forEach(([role, label]) => { %><option value="<%= role %>" <%= member.role === role ? 'selected' : '' %>><%= label %></option><% }); %>
-                    </select>
-                    <button class="srca-button srca-button--secondary" type="submit" <%= member.user_id === currentUser.user_id ? 'disabled' : '' %>>Save role</button>
-                  </form>
-                  <form method="post" action="/admin/staff/<%= member.user_id %>/status" class="admin-inline-form">
-                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <input type="hidden" name="is_active" value="<%= member.is_active ? 'false' : 'true' %>">
-                    <button class="srca-button srca-button--secondary" type="submit" <%= member.user_id === currentUser.user_id ? 'disabled' : '' %>><%= member.is_active ? 'Disable' : 'Reactivate' %></button>
-                  </form>
-                  <% if (member.mfa_enabled) { %>
-                    <form method="post" action="/admin/staff/<%= member.user_id %>/mfa-reset" class="admin-inline-form">
-                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                      <button class="srca-button srca-button--secondary" type="submit" <%= member.user_id === currentUser.user_id ? 'disabled' : '' %>>Reset MFA</button>
-                    </form>
+                <td>
+                  <% if (isSelf) { %>
+                    <span class="srca-small">Your account</span>
+                  <% } else { %>
+                    <details class="admin-staff-access" name="staff-access">
+                      <summary class="srca-button srca-button--secondary">Manage access<span class="srca-visually-hidden"> for <%= member.email %></span></summary>
+                      <div class="admin-staff-access-panel">
+                        <form method="post" action="/admin/staff/<%= member.user_id %>/role">
+                          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                          <div class="srca-field">
+                            <label class="srca-label" for="role-<%= member.user_id %>">Role<span class="srca-visually-hidden"> for <%= member.email %></span></label>
+                            <select class="srca-control" id="role-<%= member.user_id %>" name="role">
+                              <% Object.entries(roleLabels).forEach(([role, label]) => { %><option value="<%= role %>" <%= member.role === role ? 'selected' : '' %>><%= label %></option><% }); %>
+                            </select>
+                          </div>
+                          <button class="srca-button srca-button--secondary" type="submit">Save role</button>
+                        </form>
+                        <div class="admin-staff-account-actions">
+                          <form method="post" action="/admin/staff/<%= member.user_id %>/status" class="admin-inline-form">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <input type="hidden" name="is_active" value="<%= member.is_active ? 'false' : 'true' %>">
+                            <button class="srca-button srca-button--secondary" type="submit"><%= member.is_active ? 'Disable' : 'Reactivate' %></button>
+                          </form>
+                          <% if (member.mfa_enabled) { %>
+                            <form method="post" action="/admin/staff/<%= member.user_id %>/mfa-reset" class="admin-inline-form">
+                              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                              <button class="srca-button srca-button--secondary" type="submit">Reset MFA</button>
+                            </form>
+                          <% } %>
+                        </div>
+                      </div>
+                    </details>
                   <% } %>
                 </td>
                 <td data-label="Delete">
-                  <% if (member.user_id !== currentUser.user_id) { %>
+                  <% if (!isSelf) { %>
                   <input class="srca-checkbox" type="checkbox" form="staff-delete" name="ids" value="<%= member.user_id %>" aria-label="Select <%= member.email %> to delete">
                   <% } %>
                 </td>

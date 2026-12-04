@@ -20,8 +20,8 @@ test.beforeAll(async () => {
   db = new Client({ connectionString: process.env.DATABASE_URL_TEST });
   await db.connect();
   for (const [key, role] of [['admin', 'admin'], ['unused', 'field'], ['worker', 'field']]) {
-    ids[key] = (await db.query(`INSERT INTO app_user (email, full_name, role) VALUES ($1, $2, $3) RETURNING user_id`,
-      [`e2e-del-${key}-${TAG}@example.org`, `E2E ${key} ${TAG}`, role])).rows[0].user_id;
+    ids[key] = (await db.query(`INSERT INTO app_user (email, full_name, role, mfa_enabled) VALUES ($1, $2, $3, $4) RETURNING user_id`,
+      [`e2e-del-${key}-${TAG}@example.org`, `E2E ${key} ${TAG}`, role, key === 'worker'])).rows[0].user_id;
   }
   const project = (await db.query(`SELECT project_id FROM project ORDER BY project_id LIMIT 1`)).rows[0].project_id;
   ids.entry = crypto.randomUUID();
@@ -57,6 +57,19 @@ test('tick accounts, confirm, delete only the unused one', async ({ page, contex
   await context.addCookies([{ name: s.name, value: encodeURIComponent(s.value), domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax' }]);
 
   await page.goto('/admin/staff');
+  const yourRow = page.getByRole('row', { name: new RegExp(`E2E admin ${TAG}`) });
+  const workerRow = page.getByRole('row', { name: new RegExp(`E2E worker ${TAG}`) });
+  await expect(yourRow.getByText('Your account')).toBeVisible();
+  await expect(yourRow.locator('summary')).toHaveCount(0);
+  await expect(workerRow.getByRole('button', { name: 'Save role' })).toBeHidden();
+  const access = workerRow.locator('summary', { hasText: 'Manage access' });
+  await access.press('Enter');
+  await expect(workerRow.getByRole('combobox', { name: /Role for/ })).toHaveValue('field');
+  await expect(workerRow.getByRole('button', { name: 'Disable' })).toBeVisible();
+  await expect(workerRow.getByRole('button', { name: 'Reset MFA' })).toBeVisible();
+  expect(await axe(page)).toEqual([]);
+  await access.click();
+  await expect(workerRow.getByRole('button', { name: 'Save role' })).toBeHidden();
   await expect(page.getByRole('checkbox', { name: `Select e2e-del-admin-${TAG}@example.org to delete` })).toHaveCount(0);
   await page.getByRole('checkbox', { name: `Select e2e-del-unused-${TAG}@example.org to delete` }).check();
   await page.getByRole('checkbox', { name: `Select e2e-del-worker-${TAG}@example.org to delete` }).check();
