@@ -103,7 +103,7 @@ router.post('/inquiries/staff-focus', requireLogin('admin'), requirePermission('
     }
     await query(`INSERT INTO audit_log (user_id, action, table_name, details, ip_address) VALUES ($1, 'crm_focus', 'staff_pillar_focus', $2, $3)`,
       [req.session.user.id, { rows: rows.length }, req.ip || null]);
-    req.session.crmFlash = { type: 'success', text: 'Pillar focus saved. The AI uses it from the next triage.' };
+    req.session.crmFlash = { type: 'success', staffFocusSaved: true, text: 'Pillar focus saved. The AI will use it for future owner suggestions.' };
     await saveSession(req);
     res.redirect(303, '/admin/inquiries#focus-title');
   } catch (error) { next(error); }

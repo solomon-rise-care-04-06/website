@@ -1,4 +1,9 @@
 <%- include('field/shell-head') %>
+<%
+  const timeZone = 'Pacific/Guadalcanal';
+  const dateFormat = new Intl.DateTimeFormat('en-AU', { timeZone, day: 'numeric', month: 'short', year: 'numeric' });
+  const clockFormat = new Intl.DateTimeFormat('en-AU', { timeZone, hour: 'numeric', minute: '2-digit' });
+%>
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
     <p class="admin-eyebrow">Field data</p>
@@ -10,26 +15,25 @@
   <p class="srca-notice<%= flash.type === 'error' ? ' srca-notice--error' : '' %>" role="status"><%= flash.text %></p>
   <% } %>
 
-  <%# Plain links, not ARIA tabs: each one is its own page (and URL). %>
-  <nav class="srca-nav review-tabs admin-section-divider" aria-label="Review status">
+  <nav class="review-tabs admin-section-divider" aria-label="Review status">
     <% for (const [key, label] of [['pending', 'Pending'], ['approved', 'Approved'], ['rejected', 'Rejected']]) { %>
-    <a href="/admin/review?status=<%= key %>"<% if (status === key) { %> aria-current="page"<% } %>><%= label %> (<%= counts[key] %>)</a>
+    <a class="srca-button<%= status === key ? '' : ' srca-button--secondary' %>" href="/admin/review?status=<%= key %>"<% if (status === key) { %> aria-current="page"<% } %>><%= label %> (<%= counts[key] %>)</a>
     <% } %>
   </nav>
 
   <% if (!rows.length) { %>
   <p>No <%= status %> entries.</p>
   <% } else { %>
+  <p class="review-timezone" id="review-timezone">Honiara time</p>
   <div class="srca-table-wrap">
-    <table class="srca-table admin-cards">
-      <caption>
+    <table class="srca-table admin-cards review-list-table" aria-describedby="review-timezone">
+      <caption class="srca-visually-hidden">
         <%= status[0].toUpperCase() + status.slice(1) %> entries<%= status === 'pending' ? ', oldest first' : ', most recently reviewed first' %>.
-        Page <%= page %>. Times are Honiara time.
+        <% if (page > 1 || hasNext) { %>Page <%= page %>.<% } %>
       </caption>
       <thead>
         <tr>
           <th scope="col">Place</th>
-          <th scope="col">Type</th>
           <th scope="col">Agent</th>
           <th scope="col">Recorded</th>
           <th scope="col">Synced</th>
@@ -41,11 +45,21 @@
       <tbody>
         <% for (const r of rows) { %>
         <tr>
-          <th scope="row"><a class="srca-link" href="/admin/review/<%= r.entry_id %>"><%= r.place %></a></th>
-          <td data-label="Type"><%= entryTypes[r.entry_type] || r.entry_type %></td>
+          <th scope="row">
+            <a class="srca-link" href="/admin/review/<%= r.entry_id %>"><%= r.place %></a>
+            <span class="review-list-meta"><%= entryTypes[r.entry_type] || r.entry_type %></span>
+          </th>
           <td data-label="Agent"><%= r.agent %></td>
-          <td data-label="Recorded"><%= fmtTime(r.recorded_at) %></td>
-          <td data-label="Synced"><%= fmtTime(r.synced_at) %></td>
+          <% for (const [label, value] of [['Recorded', r.recorded_at], ['Synced', r.synced_at]]) { %>
+          <td class="review-timestamp-cell" data-label="<%= label %>">
+            <% if (value) { const timestamp = new Date(value); %>
+            <time class="review-timestamp" datetime="<%= timestamp.toISOString() %>">
+              <span><%= dateFormat.format(timestamp) %></span>
+              <span class="review-list-meta"><%= clockFormat.format(timestamp) %></span>
+            </time>
+            <% } else { %>—<% } %>
+          </td>
+          <% } %>
           <td class="srca-numeric" data-label="Photos">
             <%= r.photo_count %><% if (r.photos_uploading) { %><br><span class="srca-small"><%= r.photos_uploading %> still uploading</span><% } %>
           </td>

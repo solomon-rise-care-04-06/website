@@ -1,0 +1,1 @@
+<% if (project.status === 'open' && !project.accepting) { %><span class="review-chip review-chip--yellow">Deadline passed</span><% } else { %><%= STATUS_LABELS[project.status] %><% } %>

@@ -8,8 +8,8 @@
     <p class="admin-eyebrow">University project</p>
     <h1 id="page-title" class="srca-heading--hunter"><%= p.title %></h1>
     <p class="admin-intro">
-      <%= STATUS_LABELS[p.status] %><% if (p.status === 'open' && !p.accepting) { %> <span class="review-chip review-chip--yellow">Deadline passed</span><% } %>
-      · <%= p.apply_by ? `apply by ${showDate(p.apply_by)}` : 'no deadline' %>
+      <%- include('university-project-status', { project: p }) %>
+      · <%= p.apply_by ? `deadline ${showDate(p.apply_by)}` : 'no deadline' %>
       · <%= p.funding_usd == null ? 'funding not set' : `${dollars(p.funding_usd)} funding` %>
     </p>
     <p class="admin-intro"><a class="srca-link" href="/admin/projects/university">All university projects</a></p>

@@ -142,7 +142,7 @@ describeDb('/admin/inquiries', () => {
   // link for the phone card layout, to the same place).
   const names = (html) => [...html.matchAll(/<th scope="row">\s*<a class="srca-link" href="\/admin\/inquiries\/(\d+)"/g)].map((m) => Number(m[1]));
 
-  it('list: in the staff shell, spam hidden by default, needs-reply count and badge', async () => {
+  it('list: in the staff shell, spam hidden by default, overdue shortcut and waiting time', async () => {
     const res = await get('/admin/inquiries');
     expect(res.status).toBe(200);
     expect(res.text).toContain('class="admin-header admin-header--staff"'); // Ash's header (#75)
@@ -152,9 +152,9 @@ describeDb('/admin/inquiries', () => {
     const listed = names(res.text);
     expect(listed).toEqual(expect.arrayContaining([ids.mayaNew, ids.mayaOld, ids.samInq]));
     expect(listed).not.toContain(ids.spamInq);
-    expect(res.text).toMatch(/\d+ inquir(?:y|ies) overdue for a reply/);
-    expect(res.text).toContain('href="/admin/inquiries?needs_reply=1">View overdue inquiries');
-    expect(res.text).toContain('Needs a reply</span>');
+    expect(res.text).toMatch(/href="\/admin\/inquiries\?needs_reply=1">View \d+ overdue inquir(?:y|ies)<\/a>/);
+    expect(res.text).toMatch(/data-label="Waiting">\d+ business days<\/td>/);
+    expect(res.text).not.toContain('Needs a reply</span>');
 
     const withSpam = await get('/admin/inquiries?spam=1');
     expect(names(withSpam.text)).toContain(ids.spamInq);
@@ -166,7 +166,7 @@ describeDb('/admin/inquiries', () => {
     expect(await only('pillar=basic-needs')).toEqual([ids.mayaNew, ids.mayaOld]);
     const overdue = await get('/admin/inquiries?needs_reply=1&q=Crmtest');
     expect(names(overdue.text)).toEqual([ids.mayaNew]);
-    expect(overdue.text).not.toContain('View overdue inquiries');
+    expect(overdue.text).not.toContain('crm-overdue');
     expect(await only('status=new')).toEqual(expect.arrayContaining([ids.mayaNew, ids.samInq]));
     expect(await only('status=closed')).toEqual([]);
     expect(names((await get('/admin/inquiries?q=sam.crm@')).text)).toEqual([ids.samInq]);
