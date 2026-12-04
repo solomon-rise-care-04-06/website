@@ -30,6 +30,7 @@ const {
 } = require('../lib/auth');
 
 const { loadOverview } = require('../lib/overview');
+const { deleteStaff, idsFrom } = require('../lib/staff-delete');
 const { describeKr } = require('../lib/okr');
 
 const router = express.Router();
@@ -485,11 +486,19 @@ router.get('/staff', requirePermission('staff:manage'), async (req, res) => {
       reactivated: 'Staff account reactivated.',
       mfaReset: 'Authenticator reset. Admins, editors and viewers must set it up again before signing in; a field agent can sign in with their password and is asked to set it up again.',
     };
+    // After a delete (lib/staff-delete.js): how many went, how many were kept.
+    const deleted = Math.max(0, Number(req.query.deleted) || 0);
+    const kept = Math.max(0, Number(req.query.kept) || 0);
+    if (req.query.notice === 'deleted') {
+      notices.deleted = `${deleted} ${deleted === 1 ? 'account' : 'accounts'} deleted.`
+        + (kept ? ` ${kept} kept because ${kept === 1 ? 'it has' : 'they have'} recorded work; disable ${kept === 1 ? 'it' : 'them'} instead.` : '');
+    }
     const errors = {
       duplicate: 'An account with that email already exists.',
       invalid: 'Check the email, role, and password, then try again.',
       lastAdmin: 'The last active admin account cannot be demoted or disabled.',
       self: 'You cannot change or disable your own account here.',
+      noneSelected: 'Tick at least one account to delete.',
     };
     renderStaff(res, req, result.rows, {
       notice: notices[req.query.notice] || '',
@@ -504,12 +513,24 @@ router.get('/audit', requirePermission('audit:read'), async (req, res) => {
   try {
     const result = await query(
       `SELECT log.audit_id, log.action AS action_key, log.details, log.created_at,
-              actor.email AS actor_email, subject.email AS subject_email
+              coalesce(actor.email, gone_actor.email || ' (deleted)') AS actor_email,
+              coalesce(subject.email, gone_subject.email || ' (deleted)') AS subject_email
        FROM audit_log log
        LEFT JOIN app_user actor ON actor.user_id = log.user_id
        LEFT JOIN app_user subject ON subject.user_id = CASE
          WHEN log.table_name = 'app_user' AND log.record_id ~ '^[0-9]+$' THEN log.record_id::integer
        END
+       -- A deleted account (lib/staff-delete.js): its 'account_delete' row
+       -- says which email that user number was.
+       LEFT JOIN LATERAL (
+         SELECT d.details->>'email' AS email FROM audit_log d
+         WHERE actor.user_id IS NULL AND d.action = 'account_delete' AND d.record_id = log.user_id::text LIMIT 1
+       ) gone_actor ON true
+       LEFT JOIN LATERAL (
+         SELECT d.details->>'email' AS email FROM audit_log d
+         WHERE subject.user_id IS NULL AND log.table_name = 'app_user'
+           AND d.action = 'account_delete' AND d.record_id = log.record_id LIMIT 1
+       ) gone_subject ON true
        WHERE log.table_name = 'app_user'
        ORDER BY log.created_at DESC, log.audit_id DESC
        LIMIT 100`
@@ -638,6 +659,40 @@ router.post('/staff/:userId/mfa-reset', requirePermission('staff:manage'), requi
     res.redirect('/admin/staff?notice=mfaReset');
   } catch {
     res.status(503).send('MFA access could not be reset. Please try again.');
+  }
+});
+
+// Delete accounts (lib/staff-delete.js). GET shows what will happen, using
+// a rolled-back dry run, so nothing changes until the admin confirms.
+router.get('/staff/delete', requirePermission('staff:manage'), async (req, res) => {
+  const ids = idsFrom(req.query.ids);
+  if (!ids.length) return res.redirect('/admin/staff?error=noneSelected');
+  try {
+    const results = await deleteStaff(ids, { actorId: req.session.user.user_id, dryRun: true });
+    res.set('Cache-Control', 'no-store').render('admin/staff-delete', {
+      title: 'Delete staff accounts',
+      currentUser: req.session.user,
+      roleLabels: ROLE_LABELS,
+      willDelete: results.filter((r) => r.status === 'deleted'),
+      willKeep: results.filter((r) => r.status === 'kept'),
+      includesSelf: results.some((r) => r.status === 'self'),
+      csrfToken: csrfToken(req),
+      stylesheets: ADMIN_STYLESHEETS,
+    });
+  } catch {
+    res.status(503).send('Staff accounts could not be checked. Please try again.');
+  }
+});
+
+router.post('/staff/delete', requirePermission('staff:manage'), requireCsrf, async (req, res) => {
+  const ids = idsFrom(req.body.ids);
+  if (!ids.length) return res.redirect('/admin/staff?error=noneSelected');
+  try {
+    const results = await deleteStaff(ids, { actorId: req.session.user.user_id, ip: req.ip });
+    const count = (status) => results.filter((r) => r.status === status).length;
+    res.redirect(`/admin/staff?notice=deleted&deleted=${count('deleted')}&kept=${count('kept')}`);
+  } catch {
+    res.status(503).send('Staff accounts could not be deleted. Please try again.');
   }
 });
 

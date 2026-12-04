@@ -1,0 +1,49 @@
+<%# /admin/staff/delete: confirm before deleting staff accounts (lib/staff-delete.js).
+    willDelete / willKeep come from a rolled-back dry run, so this page shows
+    exactly what Delete will do. Owner: Michael, Dec 2026. %>
+<%- include('../partials/head', { adminChrome: true }) %>
+<div class="admin-shell srca-typography">
+  <%- include('staff-header', { activePage: 'staff', showFieldLinks: true, canManageStaff: true, canReadAudit: true, showLogout: true }) %>
+
+  <main id="main" class="admin-main">
+    <section class="admin-welcome" aria-labelledby="delete-title">
+      <p class="admin-eyebrow">Staff</p>
+      <h1 id="delete-title" class="srca-heading--hunter">Delete staff accounts</h1>
+      <p><a class="srca-link" href="/admin/staff">Back to staff</a></p>
+    </section>
+
+    <% if (willDelete.length) { %>
+    <section class="admin-section" aria-labelledby="will-delete-title">
+      <div class="admin-section-heading"><h2 id="will-delete-title"><%= willDelete.length %> <%= willDelete.length === 1 ? 'account' : 'accounts' %> will be deleted</h2></div>
+      <ul class="admin-card">
+        <% willDelete.forEach((u) => { %>
+        <li><strong><%= u.full_name %></strong>, <%= u.email %> (<%= roleLabels[u.role] || u.role %>)</li>
+        <% }); %>
+      </ul>
+      <p>They can't sign in again, on the staff site or the field app. This can't be undone. The audit log keeps a record of each account and its past actions.</p>
+      <form method="post" action="/admin/staff/delete" class="admin-inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <% willDelete.forEach((u) => { %><input type="hidden" name="ids" value="<%= u.user_id %>"><% }); %>
+        <button class="srca-button" type="submit">Delete <%= willDelete.length %> <%= willDelete.length === 1 ? 'account' : 'accounts' %></button>
+        <a class="srca-link" href="/admin/staff">Cancel</a>
+      </form>
+    </section>
+    <% } %>
+
+    <% if (willKeep.length) { %>
+    <section class="admin-section" aria-labelledby="will-keep-title">
+      <div class="admin-section-heading"><h2 id="will-keep-title"><%= willKeep.length %> <%= willKeep.length === 1 ? 'account' : 'accounts' %> can't be deleted</h2></div>
+      <p><%= willKeep.length === 1 ? 'It has' : 'They have' %> recorded work, such as field entries, reviews or approvals, which would lose who did it. Disable <%= willKeep.length === 1 ? 'it' : 'them' %> on the Staff page instead.</p>
+      <ul class="admin-card">
+        <% willKeep.forEach((u) => { %>
+        <li><strong><%= u.full_name %></strong>, <%= u.email %> (<%= roleLabels[u.role] || u.role %>)</li>
+        <% }); %>
+      </ul>
+    </section>
+    <% } %>
+
+    <% if (includesSelf) { %><p class="srca-notice" role="status">Your own account isn't included: you can't delete yourself.</p><% } %>
+    <% if (!willDelete.length) { %><p><a class="srca-link" href="/admin/staff">Back to staff</a></p><% } %>
+  </main>
+</div>
+<%- include('../partials/foot', { adminChrome: true }) %>

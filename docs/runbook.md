@@ -548,6 +548,19 @@ unset PGPASSWORD
 
 It is safe to run more than once. It prints `BEGIN`, three `UPDATE` statements, and `COMMIT`.
 
+## Apply migration 011 (delete unused staff accounts) on RDS
+
+Needed before **Delete selected accounts…** on the Staff page works on RDS. It removes the foreign key from `audit_log.user_id` to `app_user` and grants the app role `DELETE` on `app_user` and `field_session`. Old audit rows are not changed: the log stays append-only (the app role keeps only `SELECT` and `INSERT` on it), and each delete adds an `account_delete` row with the account's email, name and role. Every other table that points at `app_user` keeps its foreign key, so accounts with recorded work can't be deleted; disable those instead. In `srca-rds-shell`, get `db/migrations/011_staff_delete.sql` and the `postgres` password from Secrets Manager, then run:
+
+```bash
+export PGPASSWORD='<postgres password>'
+psql "host=<rds endpoint> port=5432 dbname=<db name> user=postgres sslmode=verify-full sslrootcert=global-bundle.pem" \
+     -v ON_ERROR_STOP=1 -f db/migrations/011_staff_delete.sql
+unset PGPASSWORD
+```
+
+It is safe to run more than once. It prints `BEGIN`, `ALTER TABLE`, `DO` and `COMMIT`. Until it runs on RDS, the confirm and Delete steps show "Staff accounts could not be checked/deleted" and nothing is changed (the app role isn't allowed to delete accounts yet); the rest of the Staff page works as before.
+
 ## MFA_ENCRYPTION_KEY
 
 Staff authenticator secrets are stored encrypted with `MFA_ENCRYPTION_KEY`.
