@@ -1267,63 +1267,67 @@ body {
 
 .news-archive { padding-block-start: var(--space-5); }
 
+/* One issue (the latest on /news, or /news/<slug>): cover across the top,
+   then the words in one readable column. Michael, Dec 2026; tokens only. */
 .news-issue-page {
-  max-inline-size: 48rem;
+  max-inline-size: 52rem;
   margin-inline: auto;
 }
 
 .news-issue-page:not(.news-issue-inline) { padding-block: var(--section-spacing); }
-.news-issue-page:has(.news-issue-cover) { max-inline-size: none; }
-.news-issue-inline { margin: var(--space-4) 0 0; }
 .page-content .news-issue-back { margin-block-end: var(--space-4); }
-.news-issue-layout { display: flow-root; }
-.news-issue-copy { min-inline-size: 0; }
+.news-issue-layout { display: grid; gap: var(--photo-text-gap); }
+.news-issue-copy { min-inline-size: 0; max-inline-size: 42rem; inline-size: 100%; margin-inline: auto; }
 .news-issue-cover { margin: 0; }
-.news-issue-page .news-issue-cover { margin-block-end: var(--photo-text-gap); }
-
-@media (min-width: 48rem) {
-  .news-issue-page .news-issue-cover {
-    float: left;
-    inline-size: calc((100% - var(--photo-text-gap)) * 0.4);
-    margin-inline-end: var(--photo-text-gap);
-    margin-block-end: var(--space-2);
-  }
+.news-issue-layout > .news-issue-cover img {
+  inline-size: 100%;
+  aspect-ratio: 16 / 9;
+  max-block-size: 24rem;
+  object-fit: cover;
 }
 
-.page-content .news-issue-inline .news-issue-date { margin-block-end: var(--space-2); }
-.news-issues { max-inline-size: 48rem; margin-block-start: var(--space-5); border-block-start: 1px solid var(--border-subtle); }
-.news-issues > summary {
-  min-block-size: var(--control-height);
-  padding-block: var(--space-2);
-  color: var(--hunter);
-  cursor: pointer;
+/* The latest issue on /news sits in its own card, apart from the archive. */
+.news-issue-inline {
+  margin: var(--space-4) 0 0;
+  max-inline-size: none;
+  padding: clamp(var(--space-3), 3vw, var(--space-6));
+  background: var(--white);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
 }
-.news-issues ul { margin: 0; padding: 0; list-style: none; }
-.news-issues li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--space-3);
-  padding-block: var(--space-2);
-  border-block-start: 1px solid var(--border-subtle);
-  overflow-wrap: anywhere;
+
+.page-content .news-issue-label {
+  display: inline-block;
+  margin-block-end: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--pale-blue);
+  color: var(--navy);
+  font-size: var(--text-small);
+  font-weight: var(--font-weight-heading);
 }
-.news-issues .srca-small { color: var(--placeholder-text); }
 
 .page-content .news-issue-date {
-  margin-block-end: var(--space-3);
+  margin-block-end: var(--space-2);
   color: var(--placeholder-text);
   font-size: var(--text-small);
 }
 
 .news-issue-summary {
   font-size: clamp(1.1rem, 2vw, 1.3rem);
+  text-wrap: pretty;
 }
 
-.news-issue-body { margin-block-start: var(--space-4); }
+.news-issue-body {
+  margin-block-start: var(--space-4);
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--border-subtle);
+}
 .news-issue-body :is(ul, ol, .news-photo) { display: flow-root; }
 .news-issue-body .news-photo { margin: var(--space-4) 0; }
 .news-issue-body > :last-child { margin-block-end: 0; }
+.news-issue-body > :first-child { margin-block-start: 0; }
+.news-issue-page:not(.news-issue-inline) .news-issue-body :is(h2, h3) { margin: var(--space-5) 0 var(--space-2); }
 .news-issue-layout .news-photo img {
   display: block;
   border-radius: var(--radius-card);
@@ -1335,6 +1339,71 @@ body {
   font-size: var(--text-h3);
   font-weight: var(--font-weight-heading);
   line-height: var(--leading-heading);
+}
+
+/* Past issues: always visible, one card per issue, the whole card a link. */
+.news-past { margin-block-start: var(--space-6); }
+.page-content .news-past > h3 { margin-block-end: var(--space-4); }
+.news-past-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.news-past-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--white);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+}
+.news-past-card:hover { border-color: var(--sage); }
+.news-past-card:focus-within { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.news-past-cover {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: var(--card-image-ratio);
+  object-fit: cover;
+}
+.news-past-copy { padding: var(--space-3) var(--space-4) var(--space-4); }
+.page-content .news-past-date {
+  margin-block-end: var(--space-1);
+  color: var(--placeholder-text);
+  font-size: var(--text-small);
+}
+.page-content .news-past-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: var(--font-weight-heading);
+  line-height: var(--leading-heading);
+  overflow-wrap: anywhere;
+}
+.news-past-title a { color: var(--hunter); text-decoration: none; }
+.news-past-title a::after { content: ''; position: absolute; inset: 0; }
+.news-past-title a:focus-visible { outline: none; }
+
+/* Phones: each past issue is a compact row (small photo beside the words),
+   so a long archive stays short to scroll. */
+@media (max-width: 40rem) {
+  .news-past-card { flex-direction: row; align-items: stretch; }
+  .news-past-cover { inline-size: 6.5rem; flex: none; aspect-ratio: 1; block-size: auto; }
+  .news-past-copy { padding: var(--space-3); min-inline-size: 0; }
+  .page-content .news-past-title { font-size: var(--text-body); }
+  .page-content .news-past-summary { -webkit-line-clamp: 2; font-size: var(--text-small); }
+}
+.news-past-card:hover .news-past-title a { text-decoration: underline; }
+.page-content .news-past-summary {
+  margin: var(--space-2) 0 0;
+  text-wrap: pretty;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .newsletter-subscribe,
