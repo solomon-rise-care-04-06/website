@@ -6,10 +6,9 @@
 <% const joined = { inquiry: 'Inquiry form', signup: 'Signed up on the website', staff: 'Added by staff' }; %>
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
-    <p class="admin-eyebrow">Newsletter</p>
-    <h1 id="page-title" class="srca-heading--hunter">Subscribers</h1>
-    <p class="admin-intro"><a class="srca-link" href="/admin/newsletters">All issues</a></p>
-    <p class="admin-intro"><%= counts.active %> subscribed · <%= counts.unsubscribed %> unsubscribed. Approving an issue emails everyone subscribed at that moment. Unsubscribed people are kept on the list so they're never added back by mistake.</p>
+    <h1 id="page-title" class="srca-heading--hunter">Newsletter subscribers</h1>
+    <p class="admin-intro">Manage who receives donor updates and record their consent before adding them.</p>
+    <p class="admin-intro"><a class="srca-link" href="/admin/newsletters">All newsletter issues</a></p>
   </section>
 
   <% if (flash) { %>
@@ -34,8 +33,9 @@
           <input class="srca-control" id="sub-name" name="first_name" value="<%= values.first_name %>" maxlength="60" autocomplete="off">
         </div>
       </div>
-      <div class="srca-field">
-        <label><input type="checkbox" name="asked" value="yes" required> This person asked to receive SR&amp;C updates by email</label>
+      <div class="review-inline-check">
+        <input class="srca-checkbox" id="sub-consent" type="checkbox" name="asked" value="yes" required>
+        <label class="srca-label" for="sub-consent">This person asked to receive SR&amp;C updates by email</label>
       </div>
       <button class="srca-button" type="submit">Add subscriber</button>
     </form>
@@ -44,6 +44,7 @@
 
   <section class="admin-section" aria-labelledby="list-title">
     <div class="admin-section-heading"><h2 id="list-title">Everyone on the list</h2></div>
+    <p class="srca-help"><%= counts.active %> subscribed · <%= counts.unsubscribed %> unsubscribed</p>
     <form method="get" action="/admin/newsletters/subscribers" class="admin-card" role="search">
       <div class="srca-field">
         <label class="srca-label" for="sub-search">Search by email or name</label>
@@ -59,8 +60,8 @@
     <% } else { %>
     <div class="srca-table-wrap">
       <table class="srca-table admin-cards">
-        <caption>Newsletter subscribers, subscribed first</caption>
-        <thead><tr><th scope="col">Email</th><th scope="col">Name</th><th scope="col">Joined through</th><th scope="col">Consent</th><th scope="col">Status</th></tr></thead>
+        <caption class="srca-visually-hidden">Newsletter subscribers, subscribed first</caption>
+        <thead><tr><th scope="col">Email</th><th scope="col">Name</th><th scope="col">Joined through</th><th scope="col">Consent</th><th scope="col">Status</th><% if (canWrite) { %><th scope="col"><span class="srca-visually-hidden">Actions</span></th><% } %></tr></thead>
         <tbody>
           <% for (const s of subscribers) { %>
           <tr>
@@ -68,15 +69,15 @@
             <td data-label="Name"><%= [s.first_name, s.last_name].filter(Boolean).join(' ') || '—' %></td>
             <td data-label="Joined through"><%= joined[s.newsletter_source] || 'Earlier sign-up' %></td>
             <td data-label="Consent"><%= fmtTime(s.consent_at) %></td>
-            <td data-label="Status"><% if (s.unsubscribed_at) { %>Unsubscribed <%= fmtTime(s.unsubscribed_at) %><% } else { %><span class="review-chip review-chip--yellow">Subscribed</span><% } %></td>
+            <td data-label="Status"><% if (s.unsubscribed_at) { %>Unsubscribed <%= fmtTime(s.unsubscribed_at) %><% } else { %><span class="srca-badge srca-badge--complete">Subscribed</span><% } %></td>
             <% if (canWrite && !s.unsubscribed_at) { %>
-            <td class="admin-cards-action">
+            <td>
               <form method="post" action="/admin/newsletters/subscribers/<%= s.contact_id %>/unsubscribe">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <button class="srca-button srca-button--secondary" type="submit">Unsubscribe<span class="srca-visually-hidden"> <%= s.email %></span></button>
               </form>
             </td>
-            <% } %>
+            <% } else if (canWrite) { %><td></td><% } %>
           </tr>
           <% } %>
         </tbody>

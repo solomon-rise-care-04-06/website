@@ -1,4 +1,7 @@
-<%- include('../partials/head', { adminChrome: true }) %>
+<%- include('../partials/head', {
+  adminChrome: true,
+  stylesheets: ['/css/tokens.css', '/css/components.css?v=2', '/css/fonts.css', '/css/admin-auth.css?v=5'],
+}) %>
 <header class="admin-header">
   <%- include('brand', { brandHref: '/home', brandDestination: 'home' }) %>
 </header>

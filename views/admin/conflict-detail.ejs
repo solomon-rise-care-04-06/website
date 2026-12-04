@@ -6,7 +6,6 @@
   const isPair = c.conflict_type === 'same_business_month';
   const isOpen = !c.resolved_at;
   const editable = isOpen && canWrite;
-  const RESOLUTIONS = { kept_server: 'kept A', kept_incoming: 'kept B', merged: 'merged A and B' };
   const letter = { left: 'A', right: 'B' };
   const pre = locals.prefill || null;
   const sugg = locals.suggestion || null;
@@ -26,7 +25,8 @@
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
     <h1 id="page-title" class="srca-heading--hunter"><%= title %></h1>
-    <p class="admin-intro"><a class="srca-link" href="/admin/conflicts">Back to conflicts</a></p>
+    <p class="admin-intro"><%= isOpen ? 'Compare the reports and check the differences before choosing what to keep.' : 'See the original reports and what staff kept when they resolved the conflict.' %></p>
+    <p><a class="srca-link" href="/admin/conflicts">Back to conflicts</a></p>
   </section>
 
   <% if (message) { %>
@@ -43,8 +43,8 @@
   </p>
   <% } else { %>
   <p class="srca-notice">
-    Resolved <%= fmtTime(c.resolved_at) %> by <%= meta.resolved_by_name || 'unknown' %>: <%= RESOLUTIONS[c.resolution] || c.resolution %>.
-    This page shows both copies as they were when the conflict was found.
+    <%- include('field/conflict-outcome', { conflict: { ...c, left_agent: meta.left_agent, right_agent: meta.right_agent } }) %>
+    <span>Resolved <%= fmtTime(c.resolved_at) %><% if (meta.resolved_by_name) { %> by <%= meta.resolved_by_name %><% } %>.</span>
   </p>
   <% } %>
 

@@ -1,4 +1,9 @@
-<%- include('../partials/head', { adminChrome: true }) %>
+<%- include('workspace-head') %>
+<%
+  const auditTimestamp = new Intl.DateTimeFormat('en-AU', {
+    timeZone: 'Pacific/Guadalcanal', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit',
+  });
+%>
 <div class="admin-shell srca-typography">
   <%- include('staff-header', { activePage: 'audit', showFieldLinks: true, canManageStaff: true, canReadAudit: true, showLogout: true }) %>
   <main id="main" class="admin-main">
@@ -7,28 +12,28 @@
       <p class="admin-intro">View up to 100 recent changes to staff accounts, roles, and multifactor authentication.</p>
     </section>
     <section class="admin-section" aria-labelledby="events-title">
-      <h2 id="events-title" class="srca-visually-hidden">Recent events</h2>
+      <div class="admin-section-heading"><h2 id="events-title">Recent events</h2></div>
+      <% if (events.length) { %>
       <div class="srca-table-wrap">
-        <table class="srca-table admin-audit-table">
-          <caption>Recent account access events</caption>
+        <table class="srca-table admin-audit-table admin-cards">
+          <caption class="srca-visually-hidden">Recent staff access events</caption>
           <thead><tr><th scope="col">When</th><th scope="col">Changed by</th><th scope="col">Staff account</th><th scope="col">Action</th><th scope="col">Details</th></tr></thead>
           <tbody>
-            <% if (events.length) { %>
-              <% events.forEach((event) => { %>
-                <tr>
-                  <td><time datetime="<%= event.created_at.toISOString() %>"><%= event.created_at.toLocaleString() %></time></td>
-                  <td><%= event.actor_email %></td>
-                  <td><%= event.subject_email %></td>
-                  <td><%= event.action_key %></td>
-                  <td><%= Object.entries(event.details || {}).map(([key, value]) => `${key}: ${value}`).join(', ') || '—' %></td>
-                </tr>
-              <% }); %>
-            <% } else { %>
-              <tr><td colspan="5">No staff security events yet.</td></tr>
-            <% } %>
+            <% events.forEach((event) => { %>
+              <tr>
+                <th scope="row"><time datetime="<%= event.created_at.toISOString() %>"><%= auditTimestamp.format(event.created_at) %></time></th>
+                <td data-label="Changed by"><%= event.actor_email %></td>
+                <td data-label="Staff account"><%= event.subject_email %></td>
+                <td data-label="Action"><%= event.action_key.replaceAll('_', ' ').replace(/^./, (letter) => letter.toUpperCase()) %></td>
+                <td data-label="Details"><%= Object.entries(event.details || {}).map(([key, value]) => `${key}: ${value}`).join(', ') || '—' %></td>
+              </tr>
+            <% }); %>
           </tbody>
         </table>
       </div>
+      <% } else { %>
+      <p class="srca-help">No staff security events yet.</p>
+      <% } %>
     </section>
   </main>
 </div>

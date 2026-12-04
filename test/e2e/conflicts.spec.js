@@ -62,7 +62,7 @@ test('an editor asks for a merge suggestion, uses it, resolves, and the list emp
   // ---------- 3. list -> detail ----------
   await page.goto('/admin/conflicts');
   await expect(page.getByRole('heading', { level: 2, name: 'Open conflicts (1)' })).toBeVisible();
-  await page.getByRole('table').first().getByRole('link', { name: 'Test School Literacy' }).click();
+  await page.getByRole('link', { name: 'Review conflict: Test School Literacy' }).click();
   await expect(page.getByText('2 fields differ: People served (8 vs 9) and Note.')).toBeVisible();
   await expect(page.getByText('the server copy (A) stays in place')).toBeVisible();
   const row = (label) => page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: label }) });
@@ -91,7 +91,8 @@ test('an editor asks for a merge suggestion, uses it, resolves, and the list emp
 
   // ---------- back on the list, nothing open ----------
   await expect(page).toHaveURL(/\/admin\/conflicts$/);
-  await expect(page.getByRole('status')).toContainText('Conflict resolved: merged A and B');
+  await expect(page.getByRole('status')).toContainText('Conflict resolved.');
+  await expect(page.getByRole('list', { name: /Recently resolved/ }).getByText('Copies merged')).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Open conflicts' })).toBeVisible();
   await expect(page.getByText('No open conflicts.')).toBeVisible();
 
@@ -105,7 +106,10 @@ test('an editor asks for a merge suggestion, uses it, resolves, and the list emp
   // ---------- 6. now it can be approved, from the browser too ----------
   // (A real browser form POST through the same-origin check: the vitest
   // tests set the Origin header by hand, so only this proves it works.)
-  await page.goto(`/admin/review/${entryId}`);
+  await page.goto('/admin/review?status=pending');
+  await page.locator(`.review-list-action a[href="/admin/review/${entryId}"]`).click();
+  await page.getByRole('link', { name: 'Go to decision' }).click();
+  await expect(page.getByRole('heading', { name: 'Decision' })).toBeFocused();
   await page.getByRole('button', { name: 'Approve' }).click();
   await expect(page).toHaveURL(/\/admin\/review$/);
   await expect(page.getByRole('status')).toContainText('Approved');

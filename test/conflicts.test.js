@@ -165,12 +165,12 @@ describeDb('/admin/conflicts', () => {
 
     const list = await get('/admin/conflicts');
     expect(list.status).toBe(200);
-    expect(list.text).toContain(`class="srca-heading--sage-large">Open conflicts (${before + 2})</h2>`);
+    expect(list.text).toContain(`<h2 id="h-open">Open conflicts (${before + 2})</h2>`);
     expect(list.text).toContain(`/admin/conflicts/${se.conflictId}`);
     expect(list.text).toContain(`/admin/conflicts/${pair.conflictId}`);
-    expect(list.text).toContain('Same entry, two versions');
-    expect(list.text).toContain('Same business and month');
-    const pairRow = list.text.split('<tr>').find((r) => r.includes(`/admin/conflicts/${pair.conflictId}"`));
+    expect(list.text).toContain('Two versions of the same entry');
+    expect(list.text).toContain('Two reports for the same business and month');
+    const pairRow = list.text.split('<li>').find((r) => r.includes(`/admin/conflicts/${pair.conflictId}"`));
     expect(pairRow).toContain('Test Conflict Shop (Test Conflict Village)');
     expect(pairRow).toContain('Test Field Agent');
     expect(pairRow).toContain('Test Agent B');
