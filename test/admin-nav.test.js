@@ -39,14 +39,16 @@ describe('buildNav: who sees what', () => {
 
   it('top level is Ash\'s structure plus Goals (admin)', () => {
     expect(buildNav({ role: 'admin' }).map((i) => i.label))
-      .toEqual(['Overview', 'Goals', 'Field work', 'Communications', 'Open projects', 'Site content', 'Administration']);
-    // Communications holds the inquiries, the newsletter and #73's
-    // subscribers; every role that reads issues also reads subscribers.
+      .toEqual(['Overview', 'Goals', 'Inquiries', 'Field work', 'Communications', 'Open projects', 'Site content', 'Administration']);
+    // Inquiries is its own top-level link; Communications holds the
+    // newsletter and #73's subscribers (every role that reads issues also
+    // reads subscribers).
     for (const role of ['admin', 'editor', 'viewer']) {
       const c = buildNav({ role }).find((i) => i.label === 'Communications');
       expect(c.type).toBe('group');
+      expect(buildNav({ role }).find((i) => i.label === 'Inquiries')).toMatchObject({ type: 'link', href: '/admin/inquiries' });
       expect(c.links.map((l) => [l.label, l.href])).toEqual([
-        ['Contact inquiries', '/admin/inquiries'], ['Newsletter', '/admin/newsletters'],
+        ['Newsletter', '/admin/newsletters'],
         ['Newsletter subscribers', '/admin/newsletters/subscribers']]);
     }
     const onSubs = buildNav({ role: 'viewer', activePage: 'newsletter-subscribers' }).find((i) => i.label === 'Communications');
@@ -101,7 +103,8 @@ describe('navigation.ejs draws buildNav', () => {
     expect(html.match(/<details class="admin-nav-group" name="admin-desktop-navigation">/g)).toHaveLength(3); // Field work, Communications, Administration
     expect(html).toMatch(/href="\/admin\/inquiries"[^>]*aria-current="page"/);
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
-    expect(html).toMatch(/<summary class="admin-nav-control admin-nav-current"[^>]*>Communications<\/summary>/);
+    // On /admin/inquiries (a top-level link) no group is marked current.
+    expect(html).not.toContain('admin-nav-current');
     expect(html).toContain('<script src="/js/admin-nav.js" defer></script>');
   });
 

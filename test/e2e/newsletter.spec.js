@@ -72,8 +72,8 @@ test('choose a cover, edit a draft, add a source, publish to /news, then hide it
 
   // ---------- New draft, from the link in the staff navigation ----------
   // The staff navigation still fits on one row at 1280 px (#32), checked as
-  // an Admin, who sees the most: since the grouped nav (Dec 2026) that is 7
-  // top-level items in Ash's header (#75): Overview, Goals, Uni projects and
+  // an Admin, who sees the most: since the grouped nav (Dec 2026) that is 8
+  // top-level items in Ash's header (#75): Overview, Goals, Inquiries, Uni projects and
   // Site content links and the Field work, Communications and
   // Administration menus. Newsletter is under Communications.
   const { rows: [adminUser] } = await db.query(
@@ -84,7 +84,7 @@ test('choose a cover, edit a draft, add a source, publish to /news, then hide it
   const adminPage = await adminContext.newPage();
   await adminPage.goto('/admin/newsletters');
   const navTop = adminPage.getByRole('navigation', { name: 'Staff navigation' }).locator(':scope > a, :scope > details > summary');
-  await expect(navTop).toHaveCount(7);
+  await expect(navTop).toHaveCount(8);
   await expect(adminPage.getByRole('navigation', { name: 'Staff navigation' }).locator(':scope > details > summary', { hasText: 'Communications' })).toBeVisible();
   const navTops = await navTop.evaluateAll((items) => [...new Set(items.map((a) => Math.round(a.getBoundingClientRect().top)))]);
   expect(navTops).toHaveLength(1);
