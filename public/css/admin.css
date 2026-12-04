@@ -91,6 +91,28 @@
 .admin-inline-form .srca-button { margin: 0; font-size: var(--text-small); }
 .admin-inline-form .srca-button:disabled, .admin-inline-form .srca-control:disabled { opacity: .6; cursor: not-allowed; }
 .admin-staff-table { min-width: 42rem; }
+.admin-staff-access-cell { inline-size: 14rem; }
+.admin-staff-access > summary::-webkit-details-marker { display: none; }
+.admin-staff-access > summary::after {
+  content: '';
+  inline-size: .35rem;
+  block-size: .35rem;
+  margin-inline-start: var(--space-2);
+  border-inline-end: 1.5px solid currentColor;
+  border-block-end: 1.5px solid currentColor;
+  transform: translateY(-25%) rotate(45deg);
+}
+.admin-staff-access[open] > summary::after { transform: translateY(25%) rotate(225deg); }
+.admin-staff-access-panel { display: grid; gap: var(--space-3); max-inline-size: 19rem; margin-block-start: var(--space-3); }
+.admin-staff-access-panel .srca-field { margin-block-end: var(--space-2); }
+.admin-staff-access-panel :is(.admin-inline-form, .srca-button) { margin: 0; }
+.admin-staff-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  border-block-start: 1px solid var(--border-subtle);
+  padding-block-start: var(--space-3);
+}
 .admin-permissions-table { min-width: 27rem; }
 
 .admin-form-field label, .admin-status, .admin-note-mark {
