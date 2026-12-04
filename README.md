@@ -5,9 +5,9 @@ One Node/Express app that serves three audiences from one deploy on AWS Elastic 
 | Path | Who uses it | Owner (backup) |
 |---|---|---|
 | `/` | Donors, funders, partners, universities | Whole team |
-| `/admin` | SRCA staff (login + MFA, CRM, review queue, dashboard) | Heidi (Frankie) |
+| `/admin` | SRCA staff (login + MFA, CRM, review queue, dashboard) | Heidi |
 | `/field` | Field staff in the Solomon Islands (offline PWA + AI mentor chat) | Michael (Ash) |
-| `db/`, `infra/`, AWS | Database and infrastructure | Frankie (Heidi) |
+| `db/`, `infra/`, AWS | Database and infrastructure | Frankie (Michael) |
 
 ## Branding
 
