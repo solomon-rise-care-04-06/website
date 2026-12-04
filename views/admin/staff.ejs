@@ -5,7 +5,7 @@
   <main id="main" class="admin-main">
     <section class="admin-welcome" aria-labelledby="staff-title">
       <h1 id="staff-title" class="srca-heading--hunter">Staff</h1>
-      <p class="admin-intro">Create staff accounts, assign a role, and disable access when someone leaves the team.</p>
+      <p class="admin-intro">Create staff accounts, assign a role, and disable access when someone leaves the team. Delete test accounts that were never used for real work.</p>
     </section>
 
     <% if (notice) { %><p class="srca-notice" role="status"><%= notice %></p><% } %>
@@ -16,7 +16,7 @@
       <div class="srca-table-wrap">
         <table class="srca-table admin-staff-table">
           <caption>Staff accounts and current MFA status</caption>
-          <thead><tr><th scope="col">Staff member</th><th scope="col">Role</th><th scope="col">MFA</th><th scope="col">Account</th><th scope="col">Update access</th></tr></thead>
+          <thead><tr><th scope="col">Staff member</th><th scope="col">Role</th><th scope="col">MFA</th><th scope="col">Account</th><th scope="col">Update access</th><th scope="col">Delete</th></tr></thead>
           <tbody>
             <% staff.forEach((member) => { %>
               <tr>
@@ -45,11 +45,22 @@
                     </form>
                   <% } %>
                 </td>
+                <td>
+                  <% if (member.user_id !== currentUser.user_id) { %>
+                  <input class="srca-checkbox" type="checkbox" form="staff-delete" name="ids" value="<%= member.user_id %>" aria-label="Select <%= member.email %> to delete">
+                  <% } %>
+                </td>
               </tr>
             <% }); %>
           </tbody>
         </table>
       </div>
+      <%# Ticked boxes in the Delete column belong to this form (form="staff-delete").
+          It opens a confirm page; nothing is deleted until that page is submitted. %>
+      <form id="staff-delete" method="get" action="/admin/staff/delete" class="admin-inline-form">
+        <button class="srca-button srca-button--secondary" type="submit">Delete selected accounts…</button>
+      </form>
+      <p class="srca-help">For clearing out test accounts. Accounts with recorded work (field entries, reviews, approvals) are kept; disable those instead.</p>
     </section>
 
     <section class="admin-section" aria-labelledby="create-staff-title">
