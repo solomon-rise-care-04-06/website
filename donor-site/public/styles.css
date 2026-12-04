@@ -1371,6 +1371,10 @@ body {
   object-fit: cover;
 }
 .news-past-copy { padding: var(--space-3) var(--space-4) var(--space-4); }
+/* An issue with no usable photo: no empty image box, just a sage accent
+   along the top so the card still reads as finished. */
+.news-past-card--text { border-block-start: var(--space-1) solid var(--sage); }
+.news-past-card--text .news-past-copy { padding-block-start: var(--space-4); }
 .page-content .news-past-date {
   margin-block-end: var(--space-1);
   color: var(--placeholder-text);
@@ -1395,6 +1399,7 @@ body {
   .news-past-copy { padding: var(--space-3); min-inline-size: 0; }
   .page-content .news-past-title { font-size: var(--text-body); }
   .page-content .news-past-summary { -webkit-line-clamp: 2; font-size: var(--text-small); }
+  .news-past-card--text .news-past-copy { padding: var(--space-3) var(--space-4); }
 }
 .news-past-card:hover .news-past-title a { text-decoration: underline; }
 .page-content .news-past-summary {
