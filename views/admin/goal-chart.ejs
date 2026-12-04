@@ -1,18 +1,13 @@
 
 <%# The donor funding chart's row layout, used on the Goals page. %>
 <%# IS 403 (meaningful metric): the detailed view behind the Overview goals.
-    Each row shows the raw "X of Y" next to the percent, and the "as of" date
+    The measurement details show the raw "X of Y" and the "as of" date, which
     shows once when every figure shares it, so staff can check where a figure
     came from and how fresh it is. %>
-<%
-  const datedResults = results.filter((kr) => kr.asOf).map((kr) => ({ title: kr.title, day: showDay(kr.asOf) }));
-  const asOf = datedResults[0]?.day;
-  const sharedDate = datedResults.every(({ day }) => day === asOf);
-%>
 <div class="okr-chart-rows">
   <% for (const kr of results) { %>
   <div class="okr-chart-row okr-chart-row--<%= kr.key %>">
-    <span class="okr-chart-label"><%= kr.displayLabel || kr.title %></span>
+    <span class="okr-chart-label"><%= kr.title %></span>
     <%- include('../partials/okr-bar', { kr, label: describeKr(kr) }) %>
     <div class="okr-chart-value">
       <strong><%= kr.pct == null ? 'Not enough data yet' : `${kr.pct}%` %></strong>
@@ -20,23 +15,5 @@
     </div>
   </div>
   <% } %>
-  <div class="okr-chart-row" aria-hidden="true">
-    <div class="okr-chart-scale"><span>0%</span><span>100%</span></div>
-  </div>
 </div>
-<div class="okr-chart-footer">
-  <details class="okr-chart-calculation">
-    <summary class="srca-link">How we measure this</summary>
-    <dl>
-      <% for (const kr of results) { %>
-      <div>
-        <dt class="okr-chart-label"><%= kr.title %></dt>
-        <dd><%= kr.numerator %> of <%= kr.denominator %> <%= kr.unit %>. <%= kr.text %></dd>
-      </div>
-      <% } %>
-    </dl>
-  </details>
-  <% if (asOf) { %>
-  <p class="okr-chart-date"><%= sharedDate ? `As of ${asOf}` : datedResults.map(({ title, day }) => `${title} as of ${day}`).join(' · ') %></p>
-  <% } %>
-</div>
+<%- include('goal-measurement-details', { results }) %>

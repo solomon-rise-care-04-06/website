@@ -7,16 +7,16 @@
      team: 'People shown on the About page (board and leadership) and, if they’re a named contact, on the Contact page.',
      partners: 'Organizations listed as partners on the About page. They come from the contact list, so they can be hidden but not deleted.',
      documents: 'PDFs listed under “Reports and documents” on the Accountability page.',
-   }[kind]; %>
+   }[kind];
+   const listHeading = { team: 'People', partners: 'Organizations', documents: 'Files' }[kind]; %>
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
-    <p class="admin-eyebrow">Public site</p>
     <h1 id="page-title" class="srca-heading--hunter"><%= K.title %></h1>
     <p class="admin-intro"><%= intro %> New items start hidden: nothing appears on the public site until someone ticks “Show”.</p>
     <p class="admin-intro"><a class="srca-link" href="/admin/content">Site content</a>
       <% for (const [k, v] of Object.entries(site.KINDS)) { if (k !== kind) { %> · <a class="srca-link" href="/admin/site/<%= k %>"><%= v.title %></a><% } } %></p>
     <% if (canEditSite) { %>
-    <div class="crm-filter-actions"><a class="srca-button" href="/admin/site/<%= kind %>/new">Add a <%= K.label %></a></div>
+    <div class="admin-button-row"><a class="srca-button" href="/admin/site/<%= kind %>/new">Add a <%= K.label %></a></div>
     <% } %>
   </section>
 
@@ -25,7 +25,7 @@
   <% } %>
 
   <section class="admin-section" aria-labelledby="list-title">
-    <div class="admin-section-heading"><h2 id="list-title"><%= K.title %> (<%= rows.length %>)</h2></div>
+    <div class="admin-section-heading"><h2 id="list-title"><%= listHeading %><% if (rows.length) { %> (<%= rows.length %>)<% } %></h2></div>
     <% if (!rows.length) { %>
     <p>None yet.</p>
     <% } else { %>

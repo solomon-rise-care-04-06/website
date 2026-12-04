@@ -1,4 +1,4 @@
-<%- include('../partials/head', { adminChrome: true }) %>
+<%- include('workspace-head') %>
 <div class="admin-shell srca-typography">
   <%- include('staff-header', { activePage: 'staff', showFieldLinks: true, canManageStaff: true, canReadAudit: true, showLogout: true }) %>
 
@@ -14,16 +14,16 @@
     <section class="admin-section" aria-labelledby="accounts-title">
       <div class="admin-section-heading"><h2 id="accounts-title">Staff access</h2></div>
       <div class="srca-table-wrap">
-        <table class="srca-table admin-staff-table">
-          <caption>Staff accounts and current MFA status</caption>
+        <table class="srca-table admin-staff-table admin-cards">
+          <caption class="srca-visually-hidden">Staff accounts and current MFA status</caption>
           <thead><tr><th scope="col">Staff member</th><th scope="col">Role</th><th scope="col">MFA</th><th scope="col">Account</th><th scope="col">Update access</th><th scope="col">Delete</th></tr></thead>
           <tbody>
             <% staff.forEach((member) => { %>
               <tr>
                 <th scope="row"><span><%= member.full_name %></span><br><span class="admin-staff-email"><%= member.email %></span></th>
-                <td><%= roleLabels[member.role] || member.role %></td>
-                <td><%= member.mfa_enabled ? 'On' : member.role === 'field' ? 'Not set up (optional)' : 'Not set up' %></td>
-                <td><%= member.is_active ? 'Active' : 'Disabled' %></td>
+                <td data-label="Role"><%= roleLabels[member.role] || member.role %></td>
+                <td data-label="MFA"><%= member.mfa_enabled ? 'On' : member.role === 'field' ? 'Not set up (optional)' : 'Not set up' %></td>
+                <td data-label="Account"><% if (member.is_active) { %><span class="srca-badge srca-badge--complete">Active</span><% } else { %>Disabled<% } %></td>
                 <td class="admin-staff-actions">
                   <form method="post" action="/admin/staff/<%= member.user_id %>/role" class="admin-inline-form">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -45,7 +45,7 @@
                     </form>
                   <% } %>
                 </td>
-                <td>
+                <td data-label="Delete">
                   <% if (member.user_id !== currentUser.user_id) { %>
                   <input class="srca-checkbox" type="checkbox" form="staff-delete" name="ids" value="<%= member.user_id %>" aria-label="Select <%= member.email %> to delete">
                   <% } %>
@@ -80,7 +80,7 @@
       <div class="admin-section-heading"><h2 id="permissions-title">What each role can do</h2></div>
       <div class="srca-table-wrap">
         <table class="srca-table admin-permissions-table">
-          <caption>Permission policy for current and planned admin workflows</caption>
+          <caption class="srca-visually-hidden">Permissions by staff role</caption>
           <thead><tr><th scope="col">Capability</th><th scope="col">Admin</th><th scope="col">Editor</th><th scope="col">Viewer</th></tr></thead>
           <tbody>
             <% permissionRows.forEach((row) => { %><tr><th scope="row"><%= row.label %></th><% ['admin', 'editor', 'viewer'].forEach((role) => { %><td><%= row.roles.includes(role) ? 'Allowed' : 'No access' %></td><% }); %></tr><% }); %>

@@ -6,9 +6,14 @@
 %>
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
-    <p class="admin-eyebrow">Field review</p>
     <h1 id="page-title" class="srca-heading--hunter"><%= e.place %>: <%= entryTypes[e.entry_type] || e.entry_type %></h1>
-    <p class="admin-intro"><a class="srca-link" href="/admin/review?status=<%= e.review_status %>">Back to <%= e.review_status %> entries</a></p>
+    <p class="admin-intro"><%= canWrite && e.review_status === 'pending' ? 'Check the report and its photos, then approve it or send it back to the field agent.' : 'See the report, its photos, and its review status.' %></p>
+    <div class="admin-button-row">
+      <a class="srca-link" href="/admin/review?status=<%= e.review_status %>">Back to <%= e.review_status %> entries</a>
+      <% if (canWrite && e.review_status === 'pending') { %>
+      <a class="srca-button srca-button--secondary" href="#h-actions">Go to decision</a>
+      <% } %>
+    </div>
   </section>
 
   <% if (message) { %>
@@ -31,7 +36,7 @@
       <dt>Place</dt><dd><%= e.place %></dd>
       <dt>Agent</dt><dd><%= e.agent %></dd>
       <dt>Entry date</dt><dd><%= e.entry_date %></dd>
-      <dt>Recorded</dt><dd><%= fmtTime(e.recorded_at) %> (phone clock, Honiara time)</dd>
+      <dt>Recorded</dt><dd><%= fmtTime(e.recorded_at) %></dd>
       <dt>Synced</dt><dd><%= fmtTime(e.synced_at) %></dd>
       <dt>People served</dt><dd><%= fmtNum(e.people_served) %></dd>
       <dt>Location</dt>
@@ -144,7 +149,7 @@
   <p class="srca-notice">You have read-only access, so there are no review actions here.</p>
   <% } else if (e.review_status === 'pending') { %>
   <section class="admin-section" aria-labelledby="h-actions">
-    <div class="admin-section-heading"><h2 id="h-actions">Decision</h2></div>
+    <div class="admin-section-heading"><h2 id="h-actions" tabindex="-1">Decision</h2></div>
     <div class="review-actions">
       <form class="admin-card" method="post" action="/admin/review/<%= e.entry_id %>/approve" aria-labelledby="h-approve">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">

@@ -3,7 +3,7 @@
     counts, and progress toward team goals. Each section is a separate partial
     so one failed query hides one section, not the whole page.
     Sections depend on the role, which lib/overview.js decides. %>
-<%- include('../partials/head', { adminChrome: true }) %>
+<%- include('workspace-head', { extraStylesheets: ['/css/admin-goals.css?v=20'] }) %>
 
 <div class="admin-shell srca-typography">
   <%- include('staff-header', { activePage: 'overview', showFieldLinks: !user.localPreview, canManageStaff, canReadAudit, showLogout: true }) %>

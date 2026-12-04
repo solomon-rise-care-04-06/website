@@ -7,7 +7,6 @@
 
 /* Long emails, URLs and slugs wrap instead of pushing the page wide. */
 .review-facts dd, .newsletter-preview { overflow-wrap: anywhere; }
-.admin-cards :is(th, td) { overflow-wrap: break-word; }
 
 /* Red/yellow flags. Red uses the error pair, yellow the "in progress" pair;
    both meet 4.5:1. The words carry the meaning, not just the colour. */
@@ -32,11 +31,12 @@
 .crm-focus-settings > summary { padding-block: 0.6875rem; margin-block: -0.6875rem; }
 .review-pager { display: flex; flex-wrap: wrap; gap: var(--space-5); margin-block: var(--space-5); }
 
-.review-timezone { margin: 0 0 var(--space-2); color: var(--placeholder-text); text-align: end; font-size: var(--text-small); }
+.review-queue-hint { margin: 0 0 var(--space-3); }
 .review-list-table { min-width: 0; font-size: 1rem; }
 .review-list-table :is(th, td) { padding: var(--space-2) clamp(var(--space-2), 1.25vw, var(--space-3)); }
 .review-list-table tbody :is(th, td) { overflow-wrap: anywhere; }
 .review-list-table tbody th { font-weight: var(--font-weight-body); }
+.review-list-table .review-list-action a { white-space: nowrap; }
 .review-timestamp { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .review-list-meta { display: block; color: var(--placeholder-text); font-size: var(--text-small); font-weight: var(--font-weight-body); }
 
@@ -74,6 +74,21 @@
 .review-chip--kept { background: var(--success-bg); color: var(--hunter); box-shadow: inset 0 0 0 1px var(--hunter); }
 .conflicts-queue .admin-section-heading { margin-block-end: var(--space-3); }
 .conflict-clear { inline-size: fit-content; margin: 0; padding: var(--space-3) var(--space-4); border: 0; border-radius: var(--radius-card); }
+.conflict-history { margin: 0; padding: 0; list-style: none; }
+.conflict-history > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-3) var(--space-4);
+}
+.conflict-history > li + li { border-block-start: 1px solid var(--border-subtle); }
+.conflict-history h3 { margin: 0 0 var(--space-1); overflow-wrap: anywhere; }
+.conflict-history .srca-help, .conflict-history p { margin: 0; }
+.conflict-history .srca-badge { margin-block-start: var(--space-2); }
+.conflict-outcome-note { margin-inline-start: var(--space-1); color: var(--placeholder-text); font-size: var(--text-small); }
+.conflict-history .srca-button { justify-self: start; }
+.conflict-history .review-facts { gap: var(--space-1) var(--space-3); font-size: var(--text-small); }
 .conflict-summary { margin-block: var(--space-4); }
 .conflict-hints { margin-block-start: 0; }
 .conflict-suggestion form { margin-block-start: var(--space-4); }
@@ -133,7 +148,6 @@
 .crm-focus-table thead th:first-child { border-start-start-radius: var(--radius-field); border-end-start-radius: var(--radius-field); }
 .crm-focus-table thead th:last-child { border-start-end-radius: var(--radius-field); border-end-end-radius: var(--radius-field); }
 .crm-focus-table tbody th { font-weight: var(--font-weight-body); overflow-wrap: anywhere; }
-.crm-focus-table th:not(:first-child), .crm-focus-table td { text-align: center; }
 .crm-focus-table td { padding-block: 0; }
 .crm-focus-table tbody tr:last-child :is(th, td) { border-bottom: 1px solid var(--border-subtle); }
 .crm-focus-toggle {
@@ -145,14 +159,14 @@
   cursor: pointer;
 }
 .crm-ai-summary, .crm-focus-settings { margin-block-start: var(--space-5); }
-:is(.crm-ai-summary, .crm-focus-settings) > summary { color: var(--hunter); cursor: pointer; }
+:is(.crm-ai-summary, .crm-focus-settings) > summary { min-block-size: var(--control-height); padding-block: var(--space-2); color: var(--hunter); cursor: pointer; }
 :is(.crm-ai-summary, .crm-focus-settings) > p { margin-block: var(--space-2) 0; }
 .crm-table th[scope="row"] { font-weight: var(--font-weight-body); }
 .crm-table .review-chip { white-space: nowrap; }
 .crm-record { display: grid; gap: var(--space-5); grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr); align-items: start; margin-block-start: var(--space-5); }
 .crm-side { display: grid; gap: var(--space-4); }
-.crm-card-title { margin-block: 0 var(--space-3); font-size: var(--text-h3); font-weight: var(--font-weight-heading); }
-.crm-subtitle { margin-block: var(--space-4) var(--space-2); padding: 0; font-size: var(--text-body); font-weight: var(--font-weight-heading); }
+.srca-typography .crm-card-title { margin-block: 0 var(--space-3); color: var(--sage); }
+.crm-subtitle { margin-block: var(--space-4) var(--space-2); padding: 0; }
 .crm-message, .crm-quote { white-space: pre-wrap; overflow-wrap: anywhere; }
 .crm-quote { margin-block: var(--space-1); }
 .crm-timeline { margin: 0; padding: 0; list-style: none; border-inline-start: 2px solid var(--border-subtle); }
@@ -182,11 +196,14 @@
   .crm-record { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* The card's own action link: only on a phone (on a desktop the row's
-   first cell is the link). */
-.admin-cards .admin-cards-action { display: none; }
+@media (max-width: 48rem) {
+  .conflict-history > li { grid-template-columns: 1fr; }
+}
 
 @media (max-width: 40rem) {
+  .conflict-history .review-facts { grid-template-columns: max-content minmax(0, 1fr); }
+  .conflict-history .review-facts dd { margin: 0; }
+  .review-list-table .review-list-action { padding-block-start: var(--space-2); }
   .review-facts { grid-template-columns: 1fr; gap: var(--space-1); }
   .review-facts dd { margin-block-end: var(--space-3); }
   /* Phone: A above B, each value under its own small label. */
@@ -198,27 +215,9 @@
   .conflict-table td { border-bottom: 0; }
   .conflict-table tr { border-bottom: 1px solid var(--border-subtle); }
   .conflict-table td[data-label]::before { content: attr(data-label); display: block; font-size: var(--text-small); color: var(--disabled-text); }
-  /* List tables (.admin-cards) on a phone: one card per row. The row's
-     place or name is the card title, then "Label: value" lines, then the
-     action link. The header row stays in the markup for screen readers. */
-  .srca-table-wrap:has(> .admin-cards) { border: 0; border-radius: 0; }
-  .admin-cards { min-width: 0; background: transparent; }
-  .admin-cards caption { padding-inline: 0; }
-  .admin-cards thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .admin-cards tbody { display: grid; gap: var(--space-3); }
-  .admin-cards tbody tr { display: flex; flex-direction: column; padding: var(--space-3) var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-card); }
-  .admin-cards tbody :is(th, td), .admin-cards tbody tr:last-child :is(th, td) { display: block; padding: var(--space-1) 0; border: 0; text-align: left; }
-  .admin-cards tbody th { order: -1; font-size: var(--text-h3); font-weight: var(--font-weight-heading); }
-  .admin-cards tbody th a { display: inline-flex; align-items: center; min-block-size: var(--space-7); }
-  .admin-cards td:empty { display: none; }
-  .admin-cards .srca-numeric { text-align: left; }
-  .admin-cards :is(th, td) { overflow-wrap: anywhere; }
-  .admin-cards td[data-label]::before { content: attr(data-label) ": "; font-size: var(--text-small); color: var(--disabled-text); }
   .review-list-table td[data-label].review-timestamp-cell { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: var(--space-2); }
   .admin-cards .review-chips, .admin-cards td > form { display: inline-flex; }
   .admin-cards .review-people { padding-inline-start: var(--space-5); }
-  .admin-cards .admin-cards-action { display: block; order: 1; padding-block-start: var(--space-2); }
-  .admin-cards .admin-cards-action a { display: flex; align-items: center; min-block-size: var(--space-7); }
 }
 
 /* Newsletter preview (/admin/newsletters/:id): the issue's own headings sit

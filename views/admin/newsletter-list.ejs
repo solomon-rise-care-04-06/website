@@ -3,9 +3,9 @@
 <%- include('field/shell-head') %>
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
-    <p class="admin-eyebrow">Donor updates</p>
     <h1 id="page-title" class="srca-heading--hunter">Newsletter</h1>
-    <p class="admin-intro">Turn approved field entries and stories into a donor update. Every figure comes from the database and links back to its entries. Nothing reaches the public until an Admin or Editor approves it.</p>
+    <p class="admin-intro">Draft donor updates from approved field work, review the figures, and publish when the issue is ready.</p>
+    <p class="admin-button-row"><a class="srca-button srca-button--secondary" href="/admin/newsletters/subscribers">Newsletter subscribers</a></p>
   </section>
 
   <% if (flash) { %>
@@ -43,7 +43,7 @@
     <% } else { %>
     <div class="srca-table-wrap">
       <table class="srca-table admin-cards">
-        <caption>Newsletter issues, newest period first</caption>
+        <caption class="srca-visually-hidden">Newsletter issues, newest period first</caption>
         <thead><tr><th scope="col">Period</th><th scope="col">Subject</th><th scope="col">Status</th><th scope="col">Written by</th></tr></thead>
         <tbody>
           <% for (const n of issues) { %>
@@ -61,6 +61,5 @@
     <% } %>
   </section>
 
-  <p class="admin-section">Approving an issue also emails it to every subscriber. <a class="srca-link" href="/admin/newsletters/subscribers">See and manage newsletter subscribers</a>.</p>
 </main>
 <%- include('field/shell-foot') %>
