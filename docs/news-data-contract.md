@@ -17,7 +17,7 @@ Issues can be published without a photo. The cover is the first photo placeholde
 
 Use `cover.url` for the image source, `cover.alt` for alternative text, and `cover.width` and `cover.height` for the web image dimensions. Published issue covers have a same-origin URL that works on the News list and issue pages. The image request checks that the issue is still public and its cover is still allowed.
 
-On wide screens, place the cover on the left and let the story flow beside it and continue across the full width below it. Center the subscribe button in the available space immediately after the story. Stack the cover above the story on narrow screens and use a single text column when there is no approved cover.
+On wide screens, place the cover on the left and let the story flow beside it and continue across the full width below it. Place the subscribe button on a left-aligned row below the cover and story. Stack the cover above the story on narrow screens and use a single text column when there is no approved cover.
 
 ```json
 {

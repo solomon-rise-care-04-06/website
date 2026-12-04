@@ -183,6 +183,7 @@ if (section) {
         const heading = document.createElement('h3');
         heading.textContent = name;
         const popup = document.createElement('div');
+        popup.className = 'impact-map-popup';
         popup.append(heading);
         for (const detail of item.querySelectorAll('p:not([data-location-start])')) {
           popup.append(detail.cloneNode(true));

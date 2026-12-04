@@ -118,6 +118,8 @@
 .crm-filters { display: grid; gap: var(--space-3); }
 .crm-filter-grid { display: grid; gap: var(--space-3) var(--space-4); grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
 .crm-filter-grid .srca-field, .crm-filter-checks .review-inline-check { margin: 0; }
+/* Safari lightens the native placeholder date separately from the input text. */
+.crm-filters input.srca-control[type="date"] { -webkit-text-fill-color: var(--navy); }
 .crm-select { position: relative; display: grid; align-items: center; min-inline-size: 0; }
 .crm-select select { appearance: none; padding-inline-end: var(--control-height); }
 .crm-select::after {
@@ -132,6 +134,7 @@
   pointer-events: none;
 }
 @media (forced-colors: active) {
+  .crm-filters input.srca-control[type="date"] { -webkit-text-fill-color: currentColor; }
   .crm-select select { appearance: auto; padding-inline-end: var(--space-4); }
   .crm-select::after { display: none; }
 }
