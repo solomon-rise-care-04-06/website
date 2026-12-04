@@ -12,15 +12,15 @@
   <% for (const item of items) { %>
     <% if (item.type === 'group') { %>
       <details class="admin-nav-group" name="<%= navName %>">
-        <summary class="admin-nav-control<%= item.current ? ' admin-nav-current' : '' %>"><%= item.label %></summary>
+        <summary class="admin-nav-control<%= item.current ? ' admin-nav-current' : '' %>" aria-label="<%= item.label %>"><%= item.label %></summary>
         <ul class="admin-nav-dropdown">
           <% for (const link of item.links) { %>
-            <li><a class="admin-nav-control" href="<%= link.href %>"<% if (link.current) { %> aria-current="page"<% } %>><%= link.label %></a></li>
+            <li><a class="admin-nav-control" href="<%= link.href %>" aria-label="<%= link.label %>"<% if (link.current) { %> aria-current="page"<% } %>><%= link.label %></a></li>
           <% } %>
         </ul>
       </details>
     <% } else { %>
-      <a class="admin-nav-control" href="<%= item.href %>"<% if (item.current) { %> aria-current="page"<% } %>><%= item.label %></a>
+      <a class="admin-nav-control" href="<%= item.href %>" aria-label="<%= item.label %>"<% if (item.current) { %> aria-current="page"<% } %>><%= item.label %></a>
     <% } %>
   <% } %>
 </nav>
