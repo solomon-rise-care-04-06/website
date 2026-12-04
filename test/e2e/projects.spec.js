@@ -59,7 +59,7 @@ test('an editor scores, approves and pays a university application through the r
   await expect(page.getByRole('heading', { level: 1, name: 'Open projects' })).toBeVisible();
   await page.getByRole('link', { name: `Fridge monitor ${STAMP}` }).click();
   const row = page.getByRole('row', { name: /Lani E2euni/ });
-  await expect(row).toContainText('To review');
+  await expect(row).toContainText('Submitted');   // lib/status-labels.js
   await expect(row).toContainText('Not scored');
   await row.getByRole('link', { name: 'Lani E2euni' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'University application' })).toBeVisible();

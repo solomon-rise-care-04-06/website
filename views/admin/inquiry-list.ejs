@@ -107,7 +107,7 @@
           <td data-label="Organization"><%= r.organization || '' %></td>
           <td data-label="Type"><%= TYPES[r.inquiry_type] %></td>
           <td data-label="Pillars"><%= r.pillars.join(', ') %></td>
-          <td data-label="Status"><%= STATUSES[r.status] %></td>
+          <td data-label="Status"><%= statusLabel(r.status) %></td>
           <td data-label="Owner"><%= r.owner_name || 'No owner' %></td>
           <td data-label="Received"><%= displayDate(r.submitted_at) %></td>
           <td data-label="Waiting"><%= waiting(r) %></td>
