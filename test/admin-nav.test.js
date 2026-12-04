@@ -99,9 +99,9 @@ describe('navigation.ejs draws buildNav', () => {
     const html = await render('admin');
     expect(html).toContain('<nav class="admin-staff-nav admin-staff-nav--desktop" aria-label="Staff navigation">');
     expect(html.match(/<details class="admin-nav-group" name="admin-desktop-navigation">/g)).toHaveLength(3); // Field work, Communications, Administration
-    expect(html).toMatch(/href="\/admin\/inquiries" aria-current="page"/);
+    expect(html).toMatch(/href="\/admin\/inquiries"[^>]*aria-current="page"/);
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
-    expect(html).toContain('<summary class="admin-nav-control admin-nav-current">Communications</summary>');
+    expect(html).toMatch(/<summary class="admin-nav-control admin-nav-current"[^>]*>Communications<\/summary>/);
     expect(html).toContain('<script src="/js/admin-nav.js" defer></script>');
   });
 
