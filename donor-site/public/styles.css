@@ -1308,7 +1308,7 @@ body {
   border-block-start: 1px solid var(--border-subtle);
   overflow-wrap: anywhere;
 }
-.news-issues li .srca-small { color: var(--placeholder-text); }
+.news-issues .srca-small { color: var(--placeholder-text); }
 
 .page-content .news-issue-date {
   margin-block-end: var(--space-3);
