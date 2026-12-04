@@ -1341,6 +1341,44 @@ body {
   line-height: var(--leading-heading);
 }
 
+/* Wide screens: the latest issue uses the card's full width in two columns
+   instead of one narrow centred column with blank space either side.
+   With a cover: photo left (stays in view while reading), words right.
+   Without one: title, date and summary left, the newsletter text right. */
+@media (min-width: 64rem) {
+  .news-issue-inline .news-issue-layout:has(> .news-issue-cover) {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: start;
+  }
+  .news-issue-inline .news-issue-layout > .news-issue-cover {
+    position: sticky;
+    inset-block-start: var(--space-5);
+  }
+  .news-issue-inline .news-issue-layout > .news-issue-cover img {
+    aspect-ratio: var(--card-image-ratio);
+    max-block-size: none;
+  }
+  .news-issue-inline .news-issue-copy { max-inline-size: none; margin: 0; }
+  .news-issue-inline .news-issue-layout:not(:has(> .news-issue-cover)) .news-issue-copy {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    column-gap: var(--photo-text-gap);
+    align-items: start;
+  }
+  .news-issue-inline .news-issue-layout:not(:has(> .news-issue-cover)) .news-issue-copy > header {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    position: sticky;
+    inset-block-start: var(--space-5);
+  }
+  .news-issue-inline .news-issue-layout:not(:has(> .news-issue-cover)) .news-issue-copy > :not(header) { grid-column: 2; }
+  .news-issue-inline .news-issue-layout:not(:has(> .news-issue-cover)) .news-issue-body {
+    margin-block-start: 0;
+    padding-block-start: 0;
+    border-block-start: 0;
+  }
+}
+
 /* Past issues: always visible, one card per issue, the whole card a link. */
 .news-past { margin-block-start: var(--space-6); }
 .page-content .news-past > h3 { margin-block-end: var(--space-4); }
