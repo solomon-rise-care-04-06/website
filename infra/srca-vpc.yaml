@@ -1,0 +1,358 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'SRCA foundational IPv4 network: two public and two private subnets,
+  internet gateway, private S3 routes, and workload security groups.'
+Parameters:
+  S3PrefixListId:
+    Type: String
+    Description: AWS-managed S3 prefix list ID in the deployment region. Used for
+      admin HTTPS egress.
+    AllowedPattern: pl-[a-f0-9]+
+  AllowAdminDatabaseAccess:
+    Type: String
+    Default: 'false'
+    AllowedValues:
+    - 'false'
+    - 'true'
+    Description: Enable only during database administration to reproduce the project
+      admin path.
+Conditions:
+  AdminAccess:
+    Fn::Equals:
+    - Ref: AllowAdminDatabaseAccess
+    - 'true'
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.20.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-vpc
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-igw
+  AttachGateway:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId:
+        Ref: Vpc
+      InternetGatewayId:
+        Ref: InternetGateway
+  PublicRoutes:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId:
+        Ref: Vpc
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-Public-routes
+  PrivateARoutes:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId:
+        Ref: Vpc
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-PrivateA-routes
+  PrivateBRoutes:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId:
+        Ref: Vpc
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-PrivateB-routes
+  InternetRoute:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId:
+        Ref: PublicRoutes
+      GatewayId:
+        Ref: InternetGateway
+      DestinationCidrBlock: 0.0.0.0/0
+    DependsOn: AttachGateway
+  PublicA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId:
+        Ref: Vpc
+      AvailabilityZone:
+        Fn::Select:
+        - 0
+        - Fn::GetAZs: ''
+      CidrBlock: 10.20.1.0/24
+      MapPublicIpOnLaunch: true
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-PublicA
+  PublicAAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId:
+        Ref: PublicA
+      RouteTableId:
+        Ref: PublicRoutes
+  PublicB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId:
+        Ref: Vpc
+      AvailabilityZone:
+        Fn::Select:
+        - 1
+        - Fn::GetAZs: ''
+      CidrBlock: 10.20.2.0/24
+      MapPublicIpOnLaunch: true
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-PublicB
+  PublicBAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId:
+        Ref: PublicB
+      RouteTableId:
+        Ref: PublicRoutes
+  PrivateA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId:
+        Ref: Vpc
+      AvailabilityZone:
+        Fn::Select:
+        - 0
+        - Fn::GetAZs: ''
+      CidrBlock: 10.20.11.0/24
+      MapPublicIpOnLaunch: false
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-PrivateA
+  PrivateAAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId:
+        Ref: PrivateA
+      RouteTableId:
+        Ref: PrivateARoutes
+  PrivateB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId:
+        Ref: Vpc
+      AvailabilityZone:
+        Fn::Select:
+        - 1
+        - Fn::GetAZs: ''
+      CidrBlock: 10.20.12.0/24
+      MapPublicIpOnLaunch: false
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-PrivateB
+  PrivateBAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId:
+        Ref: PrivateB
+      RouteTableId:
+        Ref: PrivateBRoutes
+  S3Endpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId:
+        Ref: Vpc
+      VpcEndpointType: Gateway
+      ServiceName:
+        Fn::Sub: com.amazonaws.${AWS::Region}.s3
+      RouteTableIds:
+      - Ref: PrivateARoutes
+      - Ref: PrivateBRoutes
+  AlbGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId:
+        Ref: Vpc
+      GroupDescription: SRCA Alb
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-Alb
+      SecurityGroupEgress:
+      - IpProtocol: tcp
+        FromPort: 1
+        ToPort: 1
+        CidrIp: 127.0.0.1/32
+        Description: Suppress default unrestricted egress
+      SecurityGroupIngress:
+      - IpProtocol: tcp
+        FromPort: 80
+        ToPort: 80
+        CidrIp: 0.0.0.0/0
+      - IpProtocol: tcp
+        FromPort: 443
+        ToPort: 443
+        CidrIp: 0.0.0.0/0
+  AppGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId:
+        Ref: Vpc
+      GroupDescription: SRCA App
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-App
+      SecurityGroupEgress:
+      - IpProtocol: tcp
+        FromPort: 1
+        ToPort: 1
+        CidrIp: 127.0.0.1/32
+        Description: Suppress default unrestricted egress
+  DatabaseGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId:
+        Ref: Vpc
+      GroupDescription: SRCA Database
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-Database
+      SecurityGroupEgress:
+      - IpProtocol: tcp
+        FromPort: 1
+        ToPort: 1
+        CidrIp: 127.0.0.1/32
+        Description: Suppress default unrestricted egress
+  AdminGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId:
+        Ref: Vpc
+      GroupDescription: SRCA Admin
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-Admin
+      SecurityGroupEgress:
+      - IpProtocol: tcp
+        FromPort: 1
+        ToPort: 1
+        CidrIp: 127.0.0.1/32
+        Description: Suppress default unrestricted egress
+  AppHttp:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId:
+        Ref: AppGroup
+      SourceSecurityGroupId:
+        Ref: AlbGroup
+      IpProtocol: tcp
+      FromPort: 80
+      ToPort: 80
+  AlbToApp:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId:
+        Ref: AlbGroup
+      DestinationSecurityGroupId:
+        Ref: AppGroup
+      IpProtocol: tcp
+      FromPort: 80
+      ToPort: 80
+  AppPostgres:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId:
+        Ref: DatabaseGroup
+      SourceSecurityGroupId:
+        Ref: AppGroup
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+  AppToDatabase:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId:
+        Ref: AppGroup
+      DestinationSecurityGroupId:
+        Ref: DatabaseGroup
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+  AdminPostgres:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId:
+        Ref: DatabaseGroup
+      SourceSecurityGroupId:
+        Ref: AdminGroup
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+    Condition: AdminAccess
+  AdminToDatabase:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId:
+        Ref: AdminGroup
+      DestinationSecurityGroupId:
+        Ref: DatabaseGroup
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+    Condition: AdminAccess
+  AdminS3:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId:
+        Ref: AdminGroup
+      DestinationPrefixListId:
+        Ref: S3PrefixListId
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+Outputs:
+  VpcId:
+    Value:
+      Ref: Vpc
+  PublicAId:
+    Value:
+      Ref: PublicA
+  PublicBId:
+    Value:
+      Ref: PublicB
+  PrivateAId:
+    Value:
+      Ref: PrivateA
+  PrivateBId:
+    Value:
+      Ref: PrivateB
+  AlbGroupId:
+    Value:
+      Ref: AlbGroup
+  AppGroupId:
+    Value:
+      Ref: AppGroup
+  DatabaseGroupId:
+    Value:
+      Ref: DatabaseGroup
+  AdminGroupId:
+    Value:
+      Ref: AdminGroup
+  S3EndpointId:
+    Value:
+      Ref: S3Endpoint

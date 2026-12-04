@@ -57,7 +57,7 @@ curl -s  https://www.solomonrisecare.com/healthz/db      # expect: {"db":"ok"}
 
 ## Restore the database from a backup
 
-The database is **`srca-db-4-06`** (PostgreSQL 18.3, `db.t4g.micro`, Single-AZ, `ap-southeast-2`). RDS keeps automatic backups for the retention period set on the instance (RDS → `srca-db-4-06` → **Maintenance & backups**), and can restore to any second in that window. A restore always makes a **new** instance; it never overwrites the old one. Run the commands from `srca-rds-shell`.
+The database is **`srca-db-4-06`** (PostgreSQL 18.3, `db.t4g.micro`, Single-AZ, `ap-southeast-2`). RDS keeps automatic backups for the retention period set on the instance: **7 days** (raised from 1 on December 3, 2026; RDS → `srca-db-4-06` → **Maintenance & backups**), and can restore to any second in that window. A restore always makes a **new** instance; it never overwrites the old one. Run the commands from `srca-rds-shell`.
 
 **1. Restore to a new instance.** Use a time just before the problem (UTC), or `--use-latest-restorable-time` for a test:
 
