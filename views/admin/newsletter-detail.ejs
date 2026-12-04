@@ -70,7 +70,7 @@
   <% if (canWrite && isDraft) { %>
   <section class="admin-section" aria-labelledby="cover-title">
     <div class="admin-section-heading"><h2 id="cover-title">Cover photo</h2></div>
-    <p>A cover photo is optional. To add one, choose a photo with newsletter consent from a linked source.</p>
+    <p>Choose a photo with newsletter consent from a linked source. If a linked source has one, the issue needs a cover before it can be published. Without one, it appears on /news as text only.</p>
     <% if (coverChoices.length) { %>
     <form method="post" action="/admin/newsletters/<%= n.newsletter_id %>/cover" class="admin-card">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">

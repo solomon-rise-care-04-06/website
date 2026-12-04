@@ -194,12 +194,21 @@ it('renders the full latest issue in its own card, then past issues as cards', (
   expect(html).not.toContain('Archived text.');
   // No older issues: no empty archive section.
   expect(newsletter.renderNewsList([latest])).not.toContain('news-past');
-  // An older issue without a photo still gets a cover, so the cards line up.
-  expect(newsletter.renderNewsList([latest, { ...older, cover: null }])).toContain('<img class="news-past-cover" src="/donor-assets/photos/impact-map-water-tank.webp" alt=""');
+  // No usable cover: a text-only card, never a stand-in photo.
+  const textOnly = newsletter.renderNewsList([latest, { ...older, cover: null }]);
+  expect(textOnly).toContain('<li class="news-past-card news-past-card--text">');
+  expect(textOnly).not.toContain('news-past-cover');
+  expect(textOnly).not.toContain('impact-map-water-tank');
   expect(newsletter.renderNewsList([])).toContain('Newsletter issues will appear here');
+  // No usable cover: no image at all; the text starts the issue.
   const withoutCover = newsletter.renderNewsIssue({ ...latest, cover: null });
   expect(withoutCover).toContain('>Latest &amp; greatest</h1>');
-  expect(withoutCover).toContain('class="news-photo news-issue-cover"><img src="/donor-assets/photos/impact-map-water-tank.webp" alt=""');
+  expect(withoutCover).not.toContain('<figure');
+  expect(withoutCover).not.toContain('<img');
+  expect(withoutCover).toMatch(/<div class="news-issue-layout">\s*<div class="news-issue-copy">/);
+  const latestWithoutCover = newsletter.renderNewsList([{ ...latest, cover: null }]);
+  expect(latestWithoutCover).not.toContain('<img');
+  expect(latestWithoutCover).toMatch(/<div class="news-issue-layout">\s*<div class="news-issue-copy">\s*<header>\s*<p class="news-issue-label">Latest issue<\/p>/);
 });
 
 // ---------------------------------------------------------------------------
@@ -396,24 +405,50 @@ describeDb('newsletter', () => {
     expect(await audits('newsletter_publish', id)).toHaveLength(0);
   });
 
+  // Sources whose photos can't be used (none at all, or no newsletter
+  // consent): Publish is allowed, and /news shows the issue with no image.
   it.each([
-    ['no photo', '<p>Read on.</p>'],
-    ['only ineligible photos', `<p>Read on.</p><p>{photo:${P.notForNewsletter}}</p><p>{photo:${P.pendingEntry}}</p>`],
-  ])('publishes with %s and displays the fallback cover', async (_, body) => {
+    ['no photo in its sources', () => [E.bakeryFeb], '<p>Read on.</p>'],
+    ['only ineligible photos', () => [E.schoolServed], `<p>Read on.</p><p>{photo:${P.notForNewsletter}}</p><p>{photo:${P.pendingEntry}}</p>`],
+  ])('publishes with %s and shows no cover image', async (_, sources, body) => {
     const { id } = await newsletter.createDraft({ start: START, end: END, userId: ids.editor, makeAi: recorder().makeAi });
+    await query('DELETE FROM newsletter_source WHERE newsletter_id = $1', [id]);
+    await query('INSERT INTO newsletter_source (newsletter_id, entry_id) SELECT $1, unnest($2::uuid[])', [id, sources()]);
     const url = `/admin/newsletters/${id}`;
     expect((await post(url, { subject: 'Library update', summary: 'New books arrived.', body_html: body })).status).toBe(303);
     const page = await get(url);
     expect(page.text.match(/<button[^>]*>Approve and publish to \/news<\/button>/)?.[0]).toMatch(/<button(?![^>]*disabled)/);
+    expect(page.text).not.toContain('A cover photo (a linked source has a usable photo)');
     expect((await post(`${url}/publish`)).status).toBe(303);
     const published = await newsletter.getPublished(SLUG);
     expect(await newsletter.getNewsletterCover(published)).toBeNull();
     const publicPage = await pub(`/news/${SLUG}`);
     expect(publicPage.status).toBe(200);
     expect(publicPage.text).toContain('Read on.');
-    expect(publicPage.text).toContain('src="/donor-assets/photos/impact-map-water-tank.webp" alt=""');
+    expect(publicPage.text).not.toContain('news-issue-cover');
+    expect(publicPage.text).not.toContain('impact-map-water-tank');
     expect(publicPage.text).not.toContain('/admin/newsletters/public-cover/');
     expect(publicPage.text).not.toContain('{photo:');
+  });
+
+  it('refuses Publish with "Choose a cover photo first" while a source has a usable photo and none is chosen', async () => {
+    const { id } = await newsletter.createDraft({ start: START, end: END, userId: ids.editor, makeAi: recorder().makeAi });
+    const url = `/admin/newsletters/${id}`;
+    // The draft's sources include P.plain (usable); this body shows no photo.
+    expect((await post(url, { subject: 'Library update', summary: 'New books arrived.', body_html: '<p>Read on.</p>' })).status).toBe(303);
+    const page = await get(url);
+    const form = page.text.match(new RegExp(`<form[^>]*action="${url}/publish"[^>]*>([\\s\\S]*?)</form>`))[1];
+    expect(form).toMatch(/<button[^>]*disabled/);
+    expect(form.match(/<li>[^<]+<strong>· Needed<\/strong><\/li>/g)).toEqual([expect.stringContaining('A cover photo')]);
+    const refused = await post(`${url}/publish`);
+    expect(refused.status).toBe(422);
+    expect(refused.text).toContain('Choose a cover photo first.');
+    expect((await query('SELECT status FROM newsletter WHERE newsletter_id = $1', [id])).rows[0].status).toBe('draft');
+    expect(await audits('newsletter_publish', id)).toHaveLength(0);
+    // Choosing a cover clears it.
+    expect((await post(`${url}/cover`, { photo_id: P.plain })).status).toBe(303);
+    expect((await post(`${url}/publish`)).status).toBe(303);
+    expect((await query('SELECT status FROM newsletter WHERE newsletter_id = $1', [id])).rows[0].status).toBe('approved');
   });
 
   it('rejects an overlong summary and accepts 300 characters', async () => {
