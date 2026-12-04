@@ -185,7 +185,7 @@ describeDb('/admin/okrs', () => {
     expect(res.text.match(/<p class="okr-chart-date">/g)).toHaveLength(2);
     expect(res.text).toMatch(/(?:<strong>\d+ places?<\/strong> (?:is|are) missing|Every place has) an approved field report from the last 30 days\./);
     expect(res.text.match(/class="okr-bar-svg"[^>]*role="img"/g)).toHaveLength(2);
-    expect(res.text).toMatch(/href="\/admin\/okrs" aria-current="page">Goals</);
+    expect(res.text).toMatch(/href="\/admin\/okrs"[^>]*aria-current="page">Goals</);
     // Read-only: no forms in the page body (the header's Log out is the shell's).
     expect(res.text.match(/<main[\s\S]*<\/main>/)[0]).not.toMatch(/<form/);
   });

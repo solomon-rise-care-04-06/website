@@ -1831,3 +1831,13 @@ body {
 .inquiry-success p { margin: 0 0 0.75rem; }
 .inquiry-success p:last-child { margin-bottom: 0; }
 .inquiry-success:focus { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+
+/* Screen-reader-only copy of an animated impact number (impact-count.js). */
+.impact-count-sr {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* Leaflet's attribution links sit inside text, so they need more than colour
+   to stand out (WCAG 1.4.1, axe link-in-text-block). */
+.leaflet-container .leaflet-control-attribution a { text-decoration: underline; }

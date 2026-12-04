@@ -8,12 +8,16 @@ if (!reduceMotion.matches && 'IntersectionObserver' in window) {
     const value = Number(finalText.replaceAll(',', ''));
     if (!Number.isFinite(value) || value <= 0) return;
 
-    // Expose the final number to assistive technology without announcing each frame.
-    number.setAttribute('aria-label', finalText);
+    // Expose the final number to assistive technology without announcing each
+    // frame. A visually hidden copy, not aria-label: aria-label isn't allowed
+    // on a <dd> (axe aria-prohibited-attr).
+    const spoken = document.createElement('span');
+    spoken.className = 'impact-count-sr';
+    spoken.textContent = finalText;
     const animated = document.createElement('span');
     animated.setAttribute('aria-hidden', 'true');
     animated.textContent = '0';
-    number.replaceChildren(animated);
+    number.replaceChildren(spoken, animated);
     const start = performance.now();
     const duration = 1350;
     function count(now) {

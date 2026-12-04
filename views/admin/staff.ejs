@@ -115,7 +115,8 @@
 
     <section class="admin-section" aria-labelledby="permissions-title">
       <div class="admin-section-heading"><h2 id="permissions-title">What each role can do</h2></div>
-      <div class="srca-table-wrap">
+      <%# tabindex: this wide table scrolls sideways on a phone, so keyboard users must be able to focus it to scroll (axe scrollable-region-focusable). %>
+      <div class="srca-table-wrap" role="region" aria-labelledby="permissions-title" tabindex="0">
         <table class="srca-table admin-permissions-table">
           <caption class="srca-visually-hidden">Permissions by staff role</caption>
           <thead><tr><th scope="col">Capability</th><th scope="col">Admin</th><th scope="col">Editor</th><th scope="col">Viewer</th></tr></thead>
