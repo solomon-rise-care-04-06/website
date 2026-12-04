@@ -31,7 +31,7 @@ const STAFF_ROLES = Object.keys(ROLE_LABELS);
 const AUTH_STYLESHEETS = ['/css/tokens.css', '/css/components.css?v=2', '/css/fonts.css', '/css/admin-auth.css?v=4'];
 // admin-goals.css (Overview strip and action list) is Michael's, Dec 2026,
 // kept out of admin.css. The nav is styled by admin-chrome.css (#75).
-const ADMIN_STYLESHEETS = ['/css/tokens.css', '/css/components.css?v=2', '/css/fonts.css', '/css/admin.css?v=7', '/css/admin-goals.css?v=11'];
+const ADMIN_STYLESHEETS = ['/css/tokens.css', '/css/components.css?v=2', '/css/fonts.css', '/css/admin.css?v=7', '/css/admin-goals.css?v=13'];
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,

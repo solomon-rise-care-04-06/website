@@ -5,15 +5,12 @@
     <h1 id="page-title" class="srca-heading--hunter">Contact inquiries</h1>
   </header>
 
-  <% if (flash) { %>
+  <% if (flash && !flash.staffFocusSaved) { %>
   <p class="srca-notice<%= flash.type === 'error' ? ' srca-notice--error' : '' %>" role="status"><%= flash.text %></p>
   <% } %>
 
   <% if (needsReplyCount && !filters.needs_reply) { %>
-  <p class="crm-overdue">
-    <span class="review-chip review-chip--red"><%= needsReplyCount %> <%= needsReplyCount === 1 ? 'inquiry' : 'inquiries' %> overdue for a reply</span>
-    <a class="srca-link" href="/admin/inquiries?needs_reply=1">View overdue inquiries</a>
-  </p>
+  <a class="srca-button srca-button--secondary crm-overdue" href="/admin/inquiries?needs_reply=1">View <%= needsReplyCount %> overdue <%= needsReplyCount === 1 ? 'inquiry' : 'inquiries' %></a>
   <% } %>
 
   <form class="crm-filters" method="get" action="/admin/inquiries" role="search" aria-label="Filter inquiries">
@@ -96,7 +93,7 @@
       <thead>
         <tr>
           <th scope="col">Name</th><th scope="col">Organization</th><th scope="col">Type</th><th scope="col">Pillars</th>
-          <th scope="col">Status</th><th scope="col">Owner</th><th scope="col">Received <span class="srca-small">(Honiara time)</span></th><th scope="col">Waiting</th>
+          <th scope="col">Status</th><th scope="col">Owner</th><th scope="col">Received</th><th scope="col">Waiting</th>
         </tr>
       </thead>
       <tbody>
@@ -111,11 +108,8 @@
           <td data-label="Pillars"><%= r.pillars.join(', ') %></td>
           <td data-label="Status"><%= STATUSES[r.status] %></td>
           <td data-label="Owner"><%= r.owner_name || 'No owner' %></td>
-          <td data-label="Received (Honiara time)"><%= displayDate(r.submitted_at) %></td>
-          <td data-label="Waiting">
-            <%= waiting(r) %>
-            <% if (r.needs_reply) { %><br><span class="review-chip review-chip--red">Needs a reply</span><% } %>
-          </td>
+          <td data-label="Received"><%= displayDate(r.submitted_at) %></td>
+          <td data-label="Waiting"><%= waiting(r) %></td>
           <td class="admin-cards-action"><a class="srca-link" href="/admin/inquiries/<%= r.inquiry_id %>">Open inquiry<span class="srca-visually-hidden">: <%= contactName(r) %></span></a></td>
         </tr>
         <% } %>
@@ -135,9 +129,12 @@
   <% } %>
 
   <% if (canSetFocus && focus) { %>
-  <section class="admin-section" aria-labelledby="focus-title">
-    <div class="admin-section-heading"><h2 id="focus-title">Pillar focus for AI triage</h2></div>
-    <p class="srca-help">Which pillars each person looks after. The AI sees each person's role and these pillars (never their name or email) when it suggests an owner.</p>
+  <details class="crm-focus-settings" id="focus-title"<%= flash?.staffFocusSaved ? ' open' : '' %>>
+    <summary>AI owner suggestion settings</summary>
+    <% if (flash?.staffFocusSaved) { %>
+    <p class="srca-notice" role="status"><%= flash.text %></p>
+    <% } %>
+    <p class="srca-help">Select the pillars each person handles so AI can suggest who should reply. Staff confirm or change the suggestion on each inquiry.</p>
     <form method="post" action="/admin/inquiries/staff-focus" class="crm-focus-form">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="srca-table-wrap crm-focus-table-wrap">
@@ -162,7 +159,7 @@
       </div>
       <button class="srca-button srca-button--secondary" type="submit">Save pillar focus</button>
     </form>
-  </section>
+  </details>
   <% } %>
 
   <% if (aiRate.decided) { %>

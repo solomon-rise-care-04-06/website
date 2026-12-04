@@ -95,7 +95,7 @@ router.post('/projects', ...canEdit, ...guardPost, privatePage, async (req, res,
   try {
     const out = await uni.saveProject({ values: req.body || {}, userId: req.session.user.id, ip: req.ip });
     if (!out.ok) return renderList(req, res, { status: 400, message: { type: 'error', text: out.error }, values: { ...req.body, errors: out.errors || {} } });
-    req.session.projectFlash = { type: 'success', text: 'Project added. It’s open for applications.' };
+    req.session.projectFlash = { type: 'success', text: 'Project added.' };
     await saveSession(req);
     res.redirect(303, `/admin/projects/${out.uprojectId}`);
   } catch (error) { next(error); }
@@ -139,7 +139,7 @@ router.post('/projects/:uprojectId/status', ...canEdit, ...guardPost, privatePag
     const out = await uni.setProjectStatus({ uprojectId: id, status: req.body?.status, userId: req.session.user.id, ip: req.ip });
     if (out.notFound) return notFound(res);
     req.session.projectFlash = out.ok
-      ? { type: 'success', text: out.unchanged ? 'Nothing changed.' : `Project is now ${STATUS_LABELS[out.status].toLowerCase()}.` }
+      ? { type: 'success', text: out.unchanged ? 'Nothing changed.' : 'Project status saved.' }
       : { type: 'error', text: out.error };
     await saveSession(req);
     res.redirect(303, `/admin/projects/${id}`);

@@ -490,10 +490,15 @@ describeDb('/admin/review', () => {
 
     const res = await get('/admin/review');
     expect(res.status).toBe(200);
+    expect(res.text).toMatch(/class="srca-button" href="\/admin\/review\?status=pending" aria-current="page">Pending/);
+    expect(res.text).toContain('class="srca-button srca-button--secondary" href="/admin/review?status=approved"');
+    expect(res.text).toContain('id="review-timezone">Honiara time</p>');
     const rowFor = (id) => res.text.split('<tr>').find((r) => r.includes(`/admin/review/${id}`));
     const bizRow = rowFor(biz.entry_id);
     expect(bizRow).toContain('Test Bakery (Test Market Vendors)');
+    expect(bizRow).toContain('<span class="review-list-meta">Visit</span>');
     expect(bizRow).toContain('Test Field Agent');
+    expect(bizRow).toMatch(/datetime="2020-01-01T00:00:00\.000Z">\s*<span>1 Jan 2020<\/span>\s*<span class="review-list-meta">11:00\s+am<\/span>/i);
     expect(bizRow).toMatch(/2<br><span class="srca-small">1 still uploading/);
     // One chip per row: red, because photo_missing_consent is serious
     // (entry_gps_far, ~7.7 km from the bakery, is the yellow one).
