@@ -1,0 +1,11 @@
+<%
+  const isPair = conflict.conflict_type === 'same_business_month';
+  const labels = {
+    kept_server: isPair ? 'Report kept' : 'Saved copy kept',
+    kept_incoming: isPair ? 'Report kept' : 'Phone copy kept',
+    merged: isPair ? 'Reports combined' : 'Copies merged',
+  };
+  const keptAgent = isPair && ({ kept_server: conflict.left_agent, kept_incoming: conflict.right_agent }[conflict.resolution]);
+%>
+<span class="srca-badge srca-badge--<%= conflict.resolution === 'merged' ? 'started' : 'complete' %>"><%= labels[conflict.resolution] || 'Resolved' %></span>
+<% if (keptAgent) { %><span class="conflict-outcome-note">Report from <%= keptAgent %></span><% } %>

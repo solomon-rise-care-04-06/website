@@ -7,9 +7,9 @@
 <% const base = `/admin/${segment}/${item.id}`; %>
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
-    <p class="admin-eyebrow"><%= item.kindLabel %></p>
     <h1 id="page-title" class="srca-heading--hunter"><%= item.name %></h1>
-    <p class="admin-intro"><a class="srca-link" href="/admin/content">All site content</a></p>
+    <p class="admin-intro"><%= canEditContent ? 'Review the live text, edit a draft, or restore an earlier version.' : 'Read the public text and its version history.' %></p>
+    <p><a class="srca-link" href="/admin/content">All site content</a></p>
   </section>
 
   <% if (message) { %>

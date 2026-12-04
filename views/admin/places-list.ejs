@@ -4,11 +4,10 @@
 <%- include('field/shell-head') %>
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
-    <p class="admin-eyebrow">Field work</p>
     <h1 id="page-title" class="srca-heading--hunter">Projects &amp; businesses</h1>
     <p class="admin-intro">The places field staff report on. Phones get changes at their next sync. Closed places stay on old entries and in reports, but can’t be picked for new entries.</p>
     <% if (canEditPlaces) { %>
-    <p class="crm-filter-actions">
+    <p class="admin-button-row">
       <a class="srca-button" href="/admin/places/new?kind=project">Add a project</a>
       <a class="srca-button srca-button--secondary" href="/admin/places/new?kind=business">Add a business</a>
     </p>

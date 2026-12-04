@@ -10,9 +10,9 @@
    const errText = (k) => (e[k] ? `<p id="${k}-error" class="srca-error">${e[k].replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))}</p>` : ''); %>
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
-    <p class="admin-eyebrow"><%= isBiz ? 'Business' : 'Project' %></p>
     <h1 id="page-title" class="srca-heading--hunter"><%= isNew ? `Add a ${isBiz ? 'business' : 'project'}` : place.name %></h1>
-    <p class="admin-intro"><a class="srca-link" href="/admin/places">All projects &amp; businesses</a></p>
+    <p class="admin-intro"><%= isNew ? 'Set up a place that field staff can report on.' : canEditPlaces ? 'Update the details field staff see and choose whether this place appears on the public site.' : 'See where this place is, what field staff can report on, and whether it appears on the public site.' %></p>
+    <p><a class="srca-link" href="/admin/places">All projects &amp; businesses</a></p>
   </section>
 
   <% if (message) { %>

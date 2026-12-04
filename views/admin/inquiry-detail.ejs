@@ -29,7 +29,6 @@
 %>
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
-    <p class="admin-eyebrow">Contact inquiry</p>
     <h1 id="page-title" class="srca-heading--hunter"><%= contactName(i) %></h1>
     <p class="admin-intro">
       <%= TYPES[i.inquiry_type] %> · received <%= displayDate(i.submitted_at) %> · <%= STATUSES[i.status] %>
@@ -100,8 +99,8 @@
 
       <% if (canEdit) { %>
       <section class="admin-card admin-section" aria-labelledby="write-reply-title">
-        <h2 id="write-reply-title" class="crm-card-title">Reply to <%= i.email %></h2>
-        <p class="srca-help">Nothing is sent until you choose <strong>Send</strong>. The AI only writes a first draft: check every sentence before you send it.</p>
+        <h2 id="write-reply-title" class="crm-card-title">Write a reply</h2>
+        <p class="srca-help">Reply to <%= i.email %>. Review the draft before you choose <strong>Send</strong>.</p>
         <form method="post" action="/admin/inquiries/<%= i.inquiry_id %>/reply/draft">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <button class="srca-button srca-button--secondary" type="submit"><%= draft ? 'Draft a new reply (replaces the text below)' : 'Draft a reply' %></button>

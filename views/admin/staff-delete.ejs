@@ -1,7 +1,7 @@
 <%# /admin/staff/delete: confirm before deleting staff accounts (lib/staff-delete.js).
     willDelete / willKeep come from a rolled-back dry run, so this page shows
     exactly what Delete will do. Owner: Michael, Dec 2026. %>
-<%- include('../partials/head', { adminChrome: true }) %>
+<%- include('workspace-head') %>
 <div class="admin-shell srca-typography">
   <%- include('staff-header', { activePage: 'staff', showFieldLinks: true, canManageStaff: true, canReadAudit: true, showLogout: true }) %>
 

@@ -1,5 +1,5 @@
-<%# The Goals page shows key results, results freshness and the supporter pipeline. %>
-<%- include('field/shell-head', { extraStylesheets: ['/css/admin-goals.css?v=16'] }) %>
+<%# The Goals page shows key results, recent field reports and the supporter pipeline. %>
+<%- include('field/shell-head', { extraStylesheets: ['/css/admin-goals.css?v=20'] }) %>
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
     <h1 id="page-title" class="srca-heading--hunter">Goals</h1>
@@ -11,7 +11,7 @@
   <% } else { %>
 
   <section class="admin-section" aria-labelledby="krs-title">
-    <div class="srca-card okr-chart">
+    <div class="srca-card okr-card okr-chart">
       <h2 id="krs-title" class="srca-heading--sage-large">Key results</h2>
       <% if (!goals.krs.ok) { %>
       <p class="srca-notice srca-notice--error" role="status">Could not load the key results. Try refreshing the page.</p>
@@ -22,23 +22,30 @@
   </section>
 
   <section class="admin-section" aria-labelledby="fresh-title">
-    <div class="srca-card okr-chart">
-      <h2 id="fresh-title" class="srca-heading--sage-large">Results freshness</h2>
+    <div class="srca-card okr-card">
+      <h2 id="fresh-title" class="srca-heading--sage-large">Recent field reports</h2>
       <% if (!goals.freshness.ok) { %>
-      <p class="srca-notice srca-notice--error" role="status">Could not load results freshness. Try refreshing the page.</p>
+      <p class="srca-notice srca-notice--error" role="status">Could not load recent field reporting totals. Try refreshing the page.</p>
       <% } else {
-        const freshness = {
-          ...goals.freshness.value,
-          displayLabel: `Places reported on in the last ${targets.retentionWindowDays} days`
-        };
+        const freshness = goals.freshness.value;
+        const missing = freshness.denominator - freshness.numerator;
       %>
-      <%- include('goal-chart', { results: [freshness] }) %>
+      <p class="okr-report-summary">
+        <% if (!freshness.denominator) { %>
+        There are no active projects or operating businesses to track.
+        <% } else if (missing) { %>
+        <strong><%= missing %> <%= missing === 1 ? 'place' : 'places' %></strong> <%= missing === 1 ? 'is' : 'are' %> missing an approved field report from the last <%= targets.retentionWindowDays %> days.
+        <% } else { %>
+        Every place has an approved field report from the last <%= targets.retentionWindowDays %> days.
+        <% } %>
+      </p>
+      <%- include('goal-measurement-details', { results: [freshness] }) %>
       <% } %>
     </div>
   </section>
 
   <section class="admin-section" aria-labelledby="pipeline-title">
-    <div class="srca-card okr-chart">
+    <div class="srca-card okr-card okr-chart">
       <h2 id="pipeline-title" class="srca-heading--sage-large">Supporter pipeline</h2>
       <% if (!goals.pipeline.ok) { %>
       <p class="srca-notice srca-notice--error" role="status">Could not load the supporter pipeline. Try refreshing the page.</p>
@@ -46,7 +53,7 @@
       <p class="okr-chart-meta">Contacts by CRM status</p>
       <ul class="okr-chart-rows">
         <% for (const s of p.statuses) { %>
-        <li class="okr-chart-row">
+        <li class="okr-chart-row" data-status="<%= s.key %>">
           <span class="okr-chart-label"><%= s.label %></span>
           <svg class="okr-bar-svg" aria-hidden="true" focusable="false">
             <rect class="okr-bar-track" width="100%" height="100%" rx="4"></rect>
