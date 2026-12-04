@@ -1,14 +1,40 @@
 # AI disclosure statement
 
-This covers two things: how the team used AI tools to **build** the site, and the AI features **inside** the product. The field-only features (the Coach and the conflict merge suggestion) have full sheets in [field-app-handoff.md](field-app-handoff.md#ai-disclosure-the-coach).
+This covers two things: how the team used AI tools to **build** the site, and the AI features **inside** the product. The submitted two-page version is [INTEX-Team-4-06-AI-Disclosure.pdf](INTEX-Team-4-06-AI-Disclosure.pdf). The field-only features (the Coach and the conflict merge suggestion) have full sheets in [field-app-handoff.md](field-app-handoff.md#ai-disclosure-the-coach).
 
 Commit facts come from `git log` on `main` on 3 December 2026. A "Co-Authored-By: Claude" line shows that Claude Code helped write *that* commit. A commit without one doesn't show either way whether AI was used, so this document doesn't infer anyone's AI use from its absence.
 
 ## Building the site
 
-**What AI was used for:** Claude Code (Claude Opus 5.5) wrote code, tests and documentation from written specs, gave design help (layout, accessibility fixes), and ran the test suites, axe scans and Lighthouse.
+Our team used AI throughout INTEX: to write and test code, set up AWS, design the brand and donor site, and draft plans, documents and slides. AI also runs four features inside the app. In every case a team member set the requirements, made the design decisions, and reviewed and approved the result.
 
-**What the team did themselves:** wrote the requirements and acceptance criteria; made the design and security decisions; reviewed every pull request and merged it by hand; tested the result; did all the AWS setup (VPC, RDS, Elastic Beanstalk, SES, Secrets Manager); and made every client-facing choice (page copy, photos, branding, what the public site shows).
+### Tools we used
+
+| Tool | Used by | What for |
+|---|---|---|
+| Claude Code (Claude Opus 5.5) | Michael, Frankie | Writing, debugging and testing the field app, staff site and newsletter email; drafting technical documents |
+| Claude (chat and shared project) | Michael, Frankie | Planning, team briefs, the sprint backlog draft, diagrams and written answers |
+| OpenAI Codex | Ashlynne, Heidi | Donor website code and CSS, page copy, logo variants, brand guide, slides, speaker notes and Trello cards; admin portal code and debugging |
+| OpenAI ChatGPT | Frankie | AWS, domain and email setup, SQL troubleshooting, Scrum artifacts |
+| Claude Haiku 5.5 (Anthropic API) | The app itself | Inquiry triage and replies, newsletter drafts, the field Coach, conflict-merge suggestions |
+
+### What AI helped build
+
+- **Field app and staff site (Michael, Heidi).** Claude Code wrote most of the code and tests for the offline field app, sync and conflict handling, the review queue, CRM pages and newsletter builder. Heidi used Codex on the admin portal (dashboard, field-agent accounts, MFA enrollment with QR codes, content drafts and version history) and to track down bugs.
+- **Donor website and brand (Ashlynne).** Ashlynne drew the wireframe and set the palette, type and button styles. Codex generated much of the site code, CSS and copy from those decisions, and helped produce the logo variants and brand guide.
+- **Cloud, domain and email (Frankie).** ChatGPT walked through IAM, VPC, private RDS access, Secrets Manager and Beanstalk, and, with Frankie's authorization, configured Namecheap DNS, the HTTPS certificate and Amazon SES. Claude Code built the newsletter email feature and the AWS handoff document.
+- **Database (Frankie, Michael).** AI helped combine and troubleshoot the SQL script, correct the ERD, update the normalization workbook and write database migrations.
+- **Planning, documents and presentation (everyone).** AI drafted the backlog, Trello cards, plans, the runbook, handoff and admin guides, slides and speaker notes, which we then edited.
+
+### What we did ourselves
+
+- Wrote the requirements and acceptance criteria, and decided when each piece was good enough.
+- Made the design decisions: offline-first sync, what the AI may see, optional MFA for field agents, the brand and site layout.
+- Signed in to every account ourselves and approved each AWS, DNS and email change.
+- Reviewed and merged every pull request, and ran the deployment, database migrations and secrets.
+- Planned the presentation and chose what to demo.
+
+## Each person's work
 
 ### Michael Bertoldo (field app, staff review pages, CRM, newsletter, AI features)
 
@@ -28,21 +54,25 @@ He also set the scope of every change, including which files belong to teammates
 
 **Commit facts:** 38 commits (not counting merges) as "Ashlynne Hawkins" and "ash-hawk", 1 to 3 December 2026. None has a "Co-Authored-By: Claude" line. Areas: the public site (`donor-site/pages`, `donor-site/public`: pages, photos, styles), the branding hub (`docs/INTEX-BRANDING/`), shared CSS (`public/css`) and the admin page styling (`views/admin`).
 
-**Her own work, as the repository shows it:** the public site's pages, layout, photos and styles, and the brand guide, logos and colour tokens the rest of the site uses.
+**What AI tools were used for:** OpenAI Codex generated much of the public site's code, CSS and page copy from Ashlynne's design decisions, and helped produce the logo variants, brand guide, slides, speaker notes and Trello cards. She did not use Claude or regular ChatGPT chat.
+
+**What Ashlynne did herself:** drew the wireframe; set the palette, type and button styles; chose the photos and layout; and reviewed what Codex produced before committing it.
 
 ### Frankie Cappello (public site data, inquiry form, infrastructure)
 
 **Commit facts:** 9 commits (not counting merges) as "Frankie Cappello" and his GitHub account `fmciv`, 1 to 3 December 2026. 6 of them have a "Co-Authored-By: Claude" line. Areas: the public inquiry form, its thank-you panel and browser titles (`donor-site/inquiry-form.js`, `donor-site/db`, `donor-site/pages`), newsletter email through SES (#73), and the README stack and handoff docs. Owner of `infra/`.
 
-**What AI tools were used for:** in those 6 commits, Claude Code helped write the inquiry form changes, the SES newsletter email and the docs.
+**What AI tools were used for:** in those 6 commits, Claude Code helped write the inquiry form changes, the SES newsletter email and the docs. Outside the repo, ChatGPT walked Frankie through IAM, VPC, private RDS access, Secrets Manager and Beanstalk, and, with his authorization, configured Namecheap DNS, the HTTPS certificate and Amazon SES. It also helped with SQL troubleshooting and Scrum artifacts. Claude (chat) helped with planning, the IS 404 handoff, the AI disclosure and the database script.
 
-**His own work, as the repository shows it:** the inquiry form's fields and conditional rules, newsletter email through SES, and 9 pull request merges. The commits in `infra/` and `docs/is404/` were made by Michael and by Claude Code, not by Frankie.
+**What Frankie did himself:** the inquiry form's fields and conditional rules; signing in to and approving every AWS, DNS and email change; testing the live setup (HTTPS redirect, Beanstalk health, database queries, test emails); and 9 pull request merges. The commits in `infra/` and `docs/is404/` were made by Michael and by Claude Code, not by Frankie.
 
 ### Heidi Barlow (staff sign-in, roles, staff and audit pages, admin shell)
 
 **Commit facts:** 7 commits (not counting merges), 1 to 3 December 2026. None has a "Co-Authored-By: Claude" line. Areas: the staff site's shell, sign-in and MFA, staff and audit pages (`views/admin`, `routes/admin.js`), sign-in and permission code (`lib/auth.js`, `middleware/`), six database migrations (`db/migrations/001` to `004`, `007`, `009`), `public/css` and setup scripts.
 
-**Her own work, as the repository shows it:** staff access: the admin, editor and viewer roles and what each may do (`middleware/permissions.js`), staff sign-in with MFA, CSRF protection, the audit log page, and the admin shell.
+**What AI tools were used for:** OpenAI Codex helped write and debug the admin portal: the dashboard, field-agent accounts, MFA enrollment with QR codes, content drafts and version history. She did not use Claude.
+
+**What Heidi did herself:** designed staff access: the admin, editor and viewer roles and what each may do (`middleware/permissions.js`), staff sign-in with MFA, CSRF protection, the audit log page and the admin shell; approved optional MFA for field agents; and reviewed what Codex produced before committing it.
 
 ### Commits made directly by Claude Code
 
@@ -52,11 +82,12 @@ Two commits on `main` have "Claude" as the author: `f711ee8` (IS 404 CloudFormat
 
 - **Tests:** `npx vitest run` (unit and database tests against a separate test database) and Playwright browser tests. AI-written changes were merged only with the tests passing, and each pull request records the results.
 - **Review:** every change went through a pull request that a person reviewed before merging. Each person kept to the files they own, and changes to a teammate's files were called out for that person.
+- **Live checks:** we tested the live setup ourselves: the HTTPS redirect, Beanstalk health, database queries, and newsletter email through SES (SPF, DKIM and DMARC all pass in Gmail).
 - **Accessibility and performance:** axe scans (WCAG 2.2 AA, results in [quality/axe.json](quality/axe.json)) and Lighthouse on the field app ([field-app-handoff.md](field-app-handoff.md#quality-checks)).
 
 ## AI features in the product
 
-All three run on the **Anthropic API** through `lib/ai.js`, with US-only inference. Production uses **`claude-haiku-5-5`**, set by `ANTHROPIC_MODEL`. The `claude-opus-5-5` default in the code is only a fallback for when the variable isn't set. Every call is logged in `ai_call_log` with its tokens and cost.
+Two more AI features, the field **Coach** and **conflict-merge suggestions**, are covered in [field-app-handoff.md](field-app-handoff.md#ai-disclosure-the-coach). The three below all run on the **Anthropic API** through `lib/ai.js`, with US-only inference. Production uses **`claude-haiku-5-5`**, set by `ANTHROPIC_MODEL`. The `claude-opus-5-5` default in the code is only a fallback for when the variable isn't set. Every call is logged in `ai_call_log` with its tokens and cost.
 
 | Feature | What's sent | When the API is down |
 |---|---|---|
@@ -98,4 +129,4 @@ Staff review every AI output before anything leaves SRCA:
 
 - **Triage** changes nothing until staff press Accept or Change on each field. Every change is logged in `ai_override`.
 - **Reply drafts** are never sent automatically. They go out only when a staff member presses Send, or copies the draft and sends it themselves.
-- **Newsletters** reach `/news` only after an Admin or Editor approves the issue. Email sending is switched off (`NEWSLETTER_SEND_ENABLED`).
+- **Newsletters** reach `/news` only after an Admin or Editor approves the issue. Email goes out only when `NEWSLETTER_SEND_ENABLED` is `true`; with it off, approved issues queue and nothing is sent.
