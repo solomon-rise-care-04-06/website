@@ -160,6 +160,43 @@ test('choose a cover, edit a draft, add a source, publish to /news, then hide it
   await expect(listCover).toHaveAttribute('src', `/admin/newsletters/public-cover/${SLUG}/${ids.photo}`);
   await listCover.scrollIntoViewIfNeeded();
   await expect.poll(() => listCover.evaluate((el) => el.complete && el.naturalWidth)).toBeGreaterThan(0);
+
+  const subscribe = inline.getByRole('link', { name: 'Subscribe to Newsletter' });
+  const signup = pub.getByRole('dialog', { name: 'Subscribe to Newsletter' });
+  const pastIssues = pub.getByText('Past issues', { exact: true });
+  const pastIssuesPosition = () => pastIssues.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+  const pastIssuesTop = await pastIssuesPosition();
+  await expect(subscribe).toHaveCSS('padding-inline-start', '12px');
+  await subscribe.click();
+  await expect(pub).toHaveURL('/news');
+  await expect(signup).toBeVisible();
+  await expect.poll(() => signup.evaluate((el) => el.matches(':modal'))).toBe(true);
+  await expect(signup.getByRole('button', { name: 'Sign up' })).toHaveCSS('min-block-size', '44px');
+  await expect(signup.getByRole('textbox', { name: 'Email' })).toBeFocused();
+  await expect(signup.getByRole('checkbox', { name: 'I agree to receive newsletter emails.' })).toBeVisible();
+  expect(await pastIssuesPosition()).toBeCloseTo(pastIssuesTop);
+  await pub.keyboard.press('Escape');
+  await expect(signup).toBeHidden();
+  await expect(subscribe).toBeFocused();
+
+  await pub.goto('/home');
+  await pub.getByRole('link', { name: 'Subscribe to Newsletter' }).click();
+  await expect(pub).toHaveURL('/news?subscribe=1#newsletter-signup');
+  await expect(signup).toBeVisible();
+  await signup.getByRole('button', { name: 'Close' }).click();
+  await expect(signup).toBeHidden();
+
+  const noScript = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+  const fallback = await noScript.newPage();
+  await fallback.goto('/news');
+  await fallback.locator('main').getByRole('link', { name: 'Subscribe to Newsletter' }).click();
+  const fallbackDialog = fallback.getByRole('dialog', { name: 'Subscribe to Newsletter' });
+  await expect(fallbackDialog).toBeVisible();
+  await expect(fallbackDialog).toHaveCSS('position', 'fixed');
+  const fallbackBounds = await fallbackDialog.boundingBox();
+  expect(fallbackBounds.y + fallbackBounds.height / 2).toBeCloseTo(844 / 2, 0);
+  await noScript.close();
+
   await pub.goto(`/news/${SLUG}`);
   await expect(pub.getByRole('heading', { level: 1, name: 'April at the school library' })).toBeVisible();
   await expect(pub.locator('.news-issue-summary')).toHaveText('Reading every afternoon, and new books on the shelves.');
