@@ -181,7 +181,7 @@ test.describe('keyboard and axe (1280px)', () => {
     expect(found).toEqual([]);
   });
 
-  test('Overview links to the Goals page and the Goals page has its three bars', async ({ page, context }) => {
+  test('Overview links to the Goals page with its key results and field reporting summary', async ({ page, context }) => {
     await signIn(context);
     await page.goto('/admin');
     await expect(page.getByRole('heading', { level: 2, name: 'Needs action today' })).toBeVisible();
@@ -189,7 +189,9 @@ test.describe('keyboard and axe (1280px)', () => {
     await expect(page).toHaveURL(/\/admin\/okrs$/);
     await expect(page.getByRole('img', { name: /^Activation: / })).toBeVisible();
     await expect(page.getByRole('img', { name: /^Retention: / })).toBeVisible();
-    await expect(page.getByRole('img', { name: /^Results freshness: / })).toBeVisible();
+    const reporting = page.getByRole('region', { name: 'Recent field reports' });
+    await expect(reporting.getByText(/approved field report from the last 30 days/i)).toBeVisible();
+    await expect(reporting.getByRole('img')).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: 'Staff navigation' }).getByRole('link', { name: 'Goals' })).toHaveAttribute('aria-current', 'page');
   });
 });

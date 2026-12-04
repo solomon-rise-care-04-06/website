@@ -6,8 +6,21 @@
 .admin-welcome h1 { margin: 0; font-size: var(--text-h1); overflow-wrap: anywhere; }
 .admin-intro { margin: var(--space-3) 0 0; }
 .admin-section { margin-block-start: var(--space-7); }
-.admin-section-heading { display: flex; align-items: end; justify-content: space-between; gap: var(--space-4); margin-block-end: var(--space-5); }
-.admin-section-heading h2 { margin: 0; font-size: var(--text-h2); }
+.admin-section-heading { display: flex; align-items: end; justify-content: space-between; gap: var(--space-4); margin-block-end: var(--space-4); }
+.srca-typography .admin-section-heading h2 { margin: 0; color: var(--sage); font-size: var(--text-h2); }
+.admin-main .srca-button { min-block-size: var(--control-height); padding: var(--space-1) var(--space-3); }
+.admin-button-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-block: var(--space-3) 0; }
+.admin-button-row .srca-button { padding-inline: var(--space-3); }
+.admin-button-row > .srca-link { display: inline-flex; align-items: center; min-block-size: var(--control-height); }
+.admin-main .srca-table { font-size: 1rem; }
+.admin-main .srca-table :is(th, td) { text-align: start; }
+.admin-main .srca-table thead th {
+  padding-block: var(--space-2);
+  background: var(--success-bg);
+  color: var(--hunter);
+  font-weight: 650;
+}
+.admin-main .srca-table caption:not(.srca-visually-hidden) { padding: var(--space-2) var(--space-3); color: var(--placeholder-text); font-size: var(--text-small); }
 .admin-updated { max-width: 24rem; margin: 0 0 .25rem; color: #536476; font-size: var(--text-small); text-align: right; }
 .admin-metrics {
   display: grid;
@@ -38,6 +51,7 @@
 }
 .admin-metric-note { margin: var(--space-2) 0 0; max-inline-size: 30ch; font-size: var(--text-small); }
 .admin-card { min-width: 0; padding: var(--space-5); border: 1px solid var(--border-subtle); border-radius: var(--radius-card); background: var(--white); box-shadow: 0 5px 20px rgb(16 42 67 / 4%); }
+.admin-main .admin-card h3 { color: var(--hunter); }
 .admin-status { color: #536476; font-size: .75rem; }
 .admin-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); }
 .admin-tool-card {
@@ -71,13 +85,13 @@
 .admin-form-field label { margin: 0; color: var(--navy); font-weight: 700; }
 .admin-password-field { grid-column: 1 / -1; }
 .admin-staff-create > .srca-button { justify-self: start; margin: 0; }
-.admin-inline-form { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.admin-inline-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; }
 .admin-inline-form + .admin-inline-form { margin-block-start: var(--space-2); }
-.admin-inline-form .srca-control { min-width: 7.5rem; min-height: 2.5rem; padding-block: .35rem; }
-.admin-inline-form .srca-button { min-height: 2.5rem; margin: 0; padding: .35rem .7rem; font-size: .82rem; white-space: nowrap; }
+.admin-inline-form .srca-control { inline-size: auto; max-inline-size: 100%; min-block-size: var(--control-height); padding-block: var(--space-1); }
+.admin-inline-form .srca-button { margin: 0; font-size: var(--text-small); }
 .admin-inline-form .srca-button:disabled, .admin-inline-form .srca-control:disabled { opacity: .6; cursor: not-allowed; }
-.admin-staff-table { min-width: 64rem; }
-.admin-permissions-table { min-width: 42rem; }
+.admin-staff-table { min-width: 42rem; }
+.admin-permissions-table { min-width: 27rem; }
 
 .admin-form-field label, .admin-status, .admin-note-mark {
   font-weight: var(--font-weight-body);
@@ -90,8 +104,29 @@
 }
 .admin-card { box-shadow: 0 5px 20px rgb(16 42 67 / 5%); }
 .admin-note { background: var(--success-bg); }
-.admin-audit-table { min-width: 52rem; }
+.admin-audit-table { min-width: 42rem; }
 .admin-staff-email { color: var(--navy); font-size: var(--text-small); font-weight: var(--font-weight-body); }
+
+.admin-cards :is(th, td) { overflow-wrap: anywhere; }
+.admin-cards .admin-cards-action { display: none; }
+
+@media (max-width: 40rem) {
+  /* List rows become cards while column headings stay in the table markup. */
+  .srca-table-wrap:has(> .admin-cards) { border: 0; border-radius: 0; }
+  .admin-cards { min-width: 0; background: transparent; }
+  .admin-main .admin-cards caption:not(.srca-visually-hidden) { padding-inline: 0; }
+  .admin-cards thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .admin-cards tbody { display: grid; gap: var(--space-3); }
+  .admin-cards tbody tr { display: flex; flex-direction: column; padding: var(--space-3) var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-card); }
+  .admin-cards tbody :is(th, td), .admin-cards tbody tr:last-child :is(th, td) { display: block; padding: var(--space-1) 0; border: 0; text-align: left; }
+  .admin-cards tbody th { order: -1; font-size: var(--text-h3); font-weight: var(--font-weight-heading); }
+  .admin-cards td:empty { display: none; }
+  .admin-cards .srca-numeric { text-align: left; }
+  .admin-cards tbody th a { display: inline-flex; align-items: center; min-block-size: var(--space-7); }
+  .admin-cards td[data-label]::before { content: attr(data-label) ": "; font-size: var(--text-small); color: var(--disabled-text); }
+  .admin-cards .admin-cards-action { display: block; order: 1; padding-block-start: var(--space-2); }
+  .admin-cards .admin-cards-action a { display: flex; align-items: center; min-block-size: var(--space-7); }
+}
 
 @media (max-width: 42rem) {
   .admin-metrics { grid-template-columns: 1fr; }

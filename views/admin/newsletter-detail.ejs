@@ -5,9 +5,9 @@
 <% const n = newsletter; const isDraft = n.status === 'draft'; const onWeb = n.web_published_at && !n.web_hidden_at; %>
 <main id="main" class="admin-main">
   <section class="admin-welcome" aria-labelledby="page-title">
-    <p class="admin-eyebrow">Newsletter</p>
     <h1 id="page-title" class="srca-heading--hunter"><%= isDraft ? 'Draft' : 'Issue' %>: <%= n.periodLabel %></h1>
-    <p class="admin-intro"><a class="srca-link" href="/admin/newsletters">All issues</a></p>
+    <p class="admin-intro"><%= isDraft ? 'Preview the donor update and check its figures against the approved field reports.' : 'See the approved donor update, the field reports behind it, and when it was published.' %></p>
+    <p><a class="srca-link" href="/admin/newsletters">All newsletter issues</a></p>
   </section>
 
   <% if (flash) { %>
@@ -144,12 +144,14 @@
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="srca-field">
         <label class="srca-label" for="source-entry">Add a source</label>
-        <select class="srca-control" id="source-entry" name="entry_id" required>
-          <option value="">Choose an approved entry</option>
-          <% for (const source of sourceChoices) { %>
-          <option value="<%= source.entry_id %>"><%= source.place_name %>, <%= source.entry_date %> · <%= source.entry_type.replace(/_/g, ' ') %></option>
-          <% } %>
-        </select>
+        <div class="crm-select">
+          <select class="srca-control" id="source-entry" name="entry_id" required>
+            <option value="">Choose an approved entry</option>
+            <% for (const source of sourceChoices) { %>
+            <option value="<%= source.entry_id %>"><%= source.place_name %>, <%= source.entry_date %> · <%= source.entry_type.replace(/_/g, ' ') %></option>
+            <% } %>
+          </select>
+        </div>
       </div>
       <button class="srca-button srca-button--secondary" type="submit">Add source</button>
     </form>

@@ -492,9 +492,10 @@ describeDb('/admin/review', () => {
     expect(res.status).toBe(200);
     expect(res.text).toMatch(/class="srca-button" href="\/admin\/review\?status=pending" aria-current="page">Pending/);
     expect(res.text).toContain('class="srca-button srca-button--secondary" href="/admin/review?status=approved"');
-    expect(res.text).toContain('id="review-timezone">Honiara time</p>');
+    expect(res.text).toContain('Open a pending entry to approve it or send it back to the field agent.');
     const rowFor = (id) => res.text.split('<tr>').find((r) => r.includes(`/admin/review/${id}`));
     const bizRow = rowFor(biz.entry_id);
+    expect(bizRow).toContain('>Review entry<span');
     expect(bizRow).toContain('Test Bakery (Test Market Vendors)');
     expect(bizRow).toContain('<span class="review-list-meta">Visit</span>');
     expect(bizRow).toContain('Test Field Agent');

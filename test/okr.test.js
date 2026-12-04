@@ -175,7 +175,7 @@ describeDb('/admin/okrs', () => {
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
     expect(res.text).toContain('<h1 id="page-title" class="srca-heading--hunter">Goals</h1>');
-    for (const heading of ['Key results', 'Results freshness', 'Supporter pipeline']) {
+    for (const heading of ['Key results', 'Recent field reports', 'Supporter pipeline']) {
       expect(res.text).toContain(`class="srca-heading--sage-large">${heading}</h2>`);
     }
     for (const text of ['Activation', 'Retention', 'Partner/Donor', 'Target']) {
@@ -183,7 +183,8 @@ describeDb('/admin/okrs', () => {
     }
     expect(res.text.match(/<details class="okr-chart-calculation">\s*<summary class="srca-link">How we measure this<\/summary>/g)).toHaveLength(2);
     expect(res.text.match(/<p class="okr-chart-date">/g)).toHaveLength(2);
-    expect(res.text.match(/class="okr-bar-svg"[^>]*role="img"/g)).toHaveLength(3);
+    expect(res.text).toMatch(/(?:<strong>\d+ places?<\/strong> (?:is|are) missing|Every place has) an approved field report from the last 30 days\./);
+    expect(res.text.match(/class="okr-bar-svg"[^>]*role="img"/g)).toHaveLength(2);
     expect(res.text).toMatch(/href="\/admin\/okrs" aria-current="page">Goals</);
     // Read-only: no forms in the page body (the header's Log out is the shell's).
     expect(res.text.match(/<main[\s\S]*<\/main>/)[0]).not.toMatch(/<form/);

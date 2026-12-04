@@ -357,10 +357,9 @@ router.post('/conflicts/:conflictId/resolve', canWrite, requireSameOrigin, requi
     if (out.result === 'invalid') {
       return renderConflict(req, res, conflictId, { status: 400, message: { type: 'error', text: out.error } });
     }
-    const words = { kept_server: 'kept A', kept_incoming: 'kept B', merged: 'merged A and B' };
     req.session.reviewFlash = {
       type: 'success',
-      text: `Conflict resolved: ${words[out.resolution]}. The entry is back in the review queue as version ${out.version}.`,
+      text: 'Conflict resolved.',
     };
     res.redirect(303, '/admin/conflicts');
   } catch (err) {

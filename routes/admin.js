@@ -35,10 +35,6 @@ const { describeKr } = require('../lib/okr');
 
 const router = express.Router();
 const STAFF_ROLES = Object.keys(ROLE_LABELS);
-const AUTH_STYLESHEETS = ['/css/tokens.css', '/css/components.css?v=2', '/css/fonts.css', '/css/admin-auth.css?v=4'];
-// admin-goals.css (Overview strip and action list) is Michael's, Dec 2026,
-// kept out of admin.css. The nav is styled by admin-chrome.css (#75).
-const ADMIN_STYLESHEETS = ['/css/tokens.css', '/css/components.css?v=2', '/css/fonts.css', '/css/admin.css?v=8', '/css/admin-goals.css?v=13'];
 // 10 failed tries per 15 minutes slows password and code guessing.
 // skipSuccessfulRequests: staff who type their password right aren't counted.
 // The Postgres store shares the count across every Beanstalk instance;
@@ -91,7 +87,6 @@ function renderLogin(req, res, { error = '', status = 200, next = '/admin' } = {
     csrfToken: csrfToken(req),
     next: safeNext(next),
     error,
-    stylesheets: AUTH_STYLESHEETS,
   });
 }
 
@@ -131,7 +126,6 @@ async function completeLogin(req, res, user, { withAuthenticator = true } = {}) 
     return res.set('Cache-Control', 'no-store').render('admin/field-ready', {
       title: 'Field app setup complete',
       withAuthenticator,
-      stylesheets: AUTH_STYLESHEETS,
     });
   }
   req.session.user = {
@@ -150,7 +144,7 @@ function renderMfa(req, res, { error = '', status = 200 } = {}) {
   res.set('Cache-Control', 'no-store');
   res.status(status).render('admin/mfa', {
     title: 'Verify sign in', error,
-    csrfToken: csrfToken(req), stylesheets: AUTH_STYLESHEETS,
+    csrfToken: csrfToken(req),
   });
 }
 
@@ -188,7 +182,7 @@ async function renderEnrollment(req, res, { email, secret = '', error = '', stat
   res.set('Cache-Control', 'no-store');
   res.status(status).render('admin/enroll-mfa', {
     title: optional ? 'Set up an authenticator (recommended)' : 'Set up MFA', secret, error, optional, qrCode, qrError,
-    csrfToken: csrfToken(req), stylesheets: AUTH_STYLESHEETS,
+    csrfToken: csrfToken(req),
   });
 }
 
@@ -214,7 +208,6 @@ function renderStaff(res, req, staff, { notice = '', error = '', status = 200 } 
     csrfToken: csrfToken(req),
     notice,
     error,
-    stylesheets: ADMIN_STYLESHEETS,
   });
 }
 
@@ -467,7 +460,6 @@ router.get('/', requirePermission('dashboard:view'), async (req, res) => {
     ...overview,
     describeKr,
     csrfToken: csrfToken(req),
-    stylesheets: ADMIN_STYLESHEETS,
   });
 });
 
@@ -540,7 +532,6 @@ router.get('/audit', requirePermission('audit:read'), async (req, res) => {
       currentUser: req.session.user,
       events: result.rows,
       csrfToken: csrfToken(req),
-      stylesheets: ADMIN_STYLESHEETS,
     });
   } catch {
     res.status(503).send('The admin audit log is temporarily unavailable.');
@@ -677,7 +668,6 @@ router.get('/staff/delete', requirePermission('staff:manage'), async (req, res) 
       willKeep: results.filter((r) => r.status === 'kept'),
       includesSelf: results.some((r) => r.status === 'self'),
       csrfToken: csrfToken(req),
-      stylesheets: ADMIN_STYLESHEETS,
     });
   } catch {
     res.status(503).send('Staff accounts could not be checked. Please try again.');

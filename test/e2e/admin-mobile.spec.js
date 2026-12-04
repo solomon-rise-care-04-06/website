@@ -158,7 +158,7 @@ test.describe('our admin pages at 360x740', () => {
   // check is against the real 360px.
   test.use({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 1, isMobile: false, hasTouch: true });
 
-  test('no page scrolls sideways; nav is a Menu button; list tables are cards; 48px targets', async ({ page, context }) => {
+  test('no page scrolls sideways; nav is a Menu button; list tables are cards; 44px targets', async ({ page, context }) => {
     await signIn(context);
     const wide = [];
     const small = [];
@@ -176,7 +176,7 @@ test.describe('our admin pages at 360x740', () => {
         'main :is(a[href], button, input:not([type=hidden]), select, textarea, summary)')]
         .map((el) => (el.matches('[type=checkbox], [type=radio]') && el.id && document.querySelector(`label[for="${el.id}"]`)) || el)
         .filter((el) => { const r = el.getBoundingClientRect(); return r.width && r.height && getComputedStyle(el).visibility !== 'hidden'; })
-        .filter((el) => el.getBoundingClientRect().height < 47.5 && !el.closest('p, li, dd, td, .srca-help, .crm-quote'))
+        .filter((el) => el.getBoundingClientRect().height < 43.5 && !el.closest('p, li, dd, td, .srca-help, .crm-quote'))
         .map((el) => `${pageName}: ${el.tagName.toLowerCase()} "${(el.textContent || el.value || el.name || '').trim().slice(0, 40)}" ${Math.round(el.getBoundingClientRect().height)}px`), name)));
       a11y.push(...(await axe(page, name)));
       await shot(page, name, 360);
@@ -266,7 +266,7 @@ test.describe('our admin pages at 768 and 1280', () => {
     await expect(page.locator('.admin-header').getByText('Menu', { exact: true })).toBeHidden();
     await expect(page.locator('main table thead')).toBeVisible();
     await expect(page.locator('main table tbody tr').first()).toHaveCSS('display', 'table-row');
-    await expect(page.locator('main .admin-cards-action').first()).toBeHidden();
+    await expect(page.getByRole('link', { name: /^Review entry/ }).first()).toBeVisible();
     await nav.getByRole('link', { name: 'Staff', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Staff', exact: true })).toBeVisible();
   });

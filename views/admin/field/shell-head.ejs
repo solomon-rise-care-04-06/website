@@ -1,19 +1,6 @@
-<%# Our admin pages (/admin/review, /admin/conflicts, /admin/field-devices,
-    /admin/playbook and the confirm pages) inside Heidi's shell: her
-    partials/head + foot, her stylesheet set (admin.css), and the same
-    admin-shell / admin-header markup as views/admin/dashboard.ejs. Pages
-    then open <main id="main" class="admin-main"> and end with shell-foot.
-    admin-field.css only adds what her CSS has no class for (status chips,
-    the fact list, photo grid, confirm actions), from tokens.
-    Staff navigation uses the shared header partial. %>
-<%- include('../../partials/head', {
+<%- include('../workspace-head', {
   title: `${title} · SRCA staff`,
-  // #68's admin frame (admin-chrome.css via adminChrome, which also styles
-  // the staff nav since #75), plus #67's extraStylesheets: a page's own
-  // sheet, e.g. /css/admin-goals.css on
-  // /admin/okrs, so this list doesn't grow for one page.
-  adminChrome: true,
-  stylesheets: ['/css/tokens.css', '/css/components.css?v=2', '/css/fonts.css', '/css/admin.css?v=8', '/css/admin-field.css?v=8', ...(locals.extraStylesheets || [])],
+  extraStylesheets: ['/css/admin-field.css?v=12', ...(locals.extraStylesheets || [])],
 }) %>
 <div class="admin-shell srca-typography">
   <%- include('../staff-header', {
