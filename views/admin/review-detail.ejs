@@ -15,6 +15,8 @@
   <p class="srca-notice<%= message.type === 'error' ? ' srca-notice--error' : '' %>" role="<%= message.type === 'error' ? 'alert' : 'status' %>"><%= message.text %></p>
   <% } %>
 
+  <% if (e.flags.level) { %><%- include('field/flag-reasons', { flags: e.flags, conflictId: e.open_conflict_id }) %><% } %>
+
   <section class="admin-section" aria-labelledby="h-entry">
     <div class="admin-section-heading"><h2 id="h-entry">Entry</h2></div>
     <dl class="review-facts admin-card">
@@ -25,7 +27,7 @@
         <% if (e.review_status === 'approved' && e.feature_in_newsletter) { %>· featured in newsletter<% } %>
       </dd>
       <% if (e.review_note) { %><dt>Review note</dt><dd><%= e.review_note %></dd><% } %>
-      <dt>Flags</dt><dd><%- include('field/chips', { alerts: e.alerts, hasOpenConflict: e.has_open_conflict }) %></dd>
+      <dt>Flags</dt><dd><% if (e.flags.level) { %><a class="srca-link" href="#flags"><%= e.flags.label.replace('Flagged: ', '') %></a><% } else { %>None<% } %></dd>
       <dt>Place</dt><dd><%= e.place %></dd>
       <dt>Agent</dt><dd><%= e.agent %></dd>
       <dt>Entry date</dt><dd><%= e.entry_date %></dd>

@@ -1,0 +1,9 @@
+<%# The review list's one chip per entry (lib/alert-labels.js flagSummary).
+    Red if anything is serious or a conflict is open, else yellow. The
+    visible word stays short so the chip fits the column at 360 px; the
+    count and seriousness are for screen readers, the messages for hover. %>
+<% if (flags.level) { %>
+<span class="review-chip review-chip--<%= flags.level %> review-flag" title="<%= flags.tooltip %>"><span aria-hidden="true">Flagged</span><span class="srca-visually-hidden"><%= flags.label %></span></span>
+<% } else { %>
+<span class="srca-small">None</span>
+<% } %>

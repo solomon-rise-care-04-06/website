@@ -329,7 +329,10 @@ describeDb('/admin/review', () => {
 
     for (const e of [a, b, first]) {
       const page = await get(`/admin/review/${e.entry_id}`);
-      expect(page.text).toContain('Conflict open');
+      // The entry page says why, in plain words, and links to the conflict.
+      expect(page.text).toContain('Why this entry is flagged');
+      expect(page.text).toContain('Two versions of this entry');
+      expect(page.text).toMatch(/href="\/admin\/conflicts\/\d+">Open the conflict<\/a>/);
       expect(page.text).toMatch(/<button class="srca-button" type="submit" disabled aria-describedby="approve-blocked">Approve<\/button>/);
       const res = await approve(e.entry_id);
       expect(res.status).toBe(409);
@@ -492,15 +495,36 @@ describeDb('/admin/review', () => {
     expect(bizRow).toContain('Test Bakery (Test Market Vendors)');
     expect(bizRow).toContain('Test Field Agent');
     expect(bizRow).toMatch(/2<br><span class="srca-small">1 still uploading/);
-    expect(bizRow).toContain('review-chip--red');
-    expect(bizRow).toContain('photo missing consent');
-    expect(bizRow).toContain('review-chip--yellow');      // entry_gps_far: ~7.7 km from the bakery
+    // One chip per row: red, because photo_missing_consent is serious
+    // (entry_gps_far, ~7.7 km from the bakery, is the yellow one).
+    expect(bizRow.match(/class="review-chip /g)).toHaveLength(1);
+    expect(bizRow).toContain('review-chip--red review-flag');
+    expect(bizRow).toContain('<span class="srca-visually-hidden">Flagged: 2 checks, 1 serious</span>');
+    expect(bizRow).toMatch(/title="[^"]*Photo shows people but has no consent attached\.[^"]*"/);
+    expect(bizRow).toMatch(/title="[^"]*Entry GPS is 7\.\d km from/);
+    expect(rowFor(noGps.entry_id)).toContain('<span class="srca-small">None</span>');
     expect(bizRow).toMatch(/7\.\d km/);
     expect(rowFor(noGps.entry_id)).toContain('no GPS');
     // Oldest recorded_at first.
     expect(res.text.indexOf(biz.entry_id)).toBeLessThan(res.text.indexOf(noGps.entry_id));
 
     const detail = await get(`/admin/review/${biz.entry_id}`);
+    // Every alert in plain words, with its marker and what to do.
+    expect(detail.text).toContain('Why this entry is flagged');
+    expect(detail.text).toContain('<span class="review-chip review-chip--red">Serious</span>');
+    expect(detail.text).toContain('<strong>Photo of people without consent</strong>');
+    expect(detail.text).toContain('Photo shows people but has no consent attached.');
+    expect(detail.text).toContain('<span class="review-chip review-chip--yellow">Check</span>');
+    expect(detail.text).toContain('<strong>Location far from the place</strong>');
+    expect(detail.text).toMatch(/Entry GPS is 7\.\d km from/);
+    expect(detail.text).toContain('check the location, or ask the field agent'.replace('check', 'Check'));
+    // No raw rule_key on either page (as text or the old underscore-less form).
+    for (const key of ['entry_gps_far', 'revenue_spike', 'duplicate_photo', 'photo_missing_consent', 'unresolved_conflict', 'review_queue_stale']) {
+      for (const [name, html] of [['list', res.text], ['entry', detail.text]]) {
+        expect(html, `${key} on ${name}`).not.toContain(key);
+        expect(html, `${key} on ${name}`).not.toContain(key.replace(/_/g, ' '));
+      }
+    }
     expect(detail.text).toContain('No consent: will stay hidden from the public site');
     expect(detail.text).toContain('Still uploading from the phone');
   });

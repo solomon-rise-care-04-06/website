@@ -13,7 +13,13 @@
    both meet 4.5:1. The words carry the meaning, not just the colour. */
 .review-chips { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
 .review-chip { display: inline-flex; padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); font-size: var(--text-small); }
-.review-chip--red { background: var(--error-bg); color: var(--error); box-shadow: inset 0 0 0 1px var(--error); }
+.review-chip--red { background: var(--error-bg); color: var(--error); }
+/* The review list's one chip: never wraps, so it stays one pill at 360 px. */
+.review-flag { white-space: nowrap; }
+/* "Why this entry is flagged": one reason per item, marker then title. */
+.review-reasons { display: grid; gap: var(--space-3); margin: 0; list-style: none; }
+.review-reasons > li { display: grid; gap: var(--space-1); justify-items: start; }
+.review-reasons p { margin: 0; }
 .review-chip--yellow { background: var(--status-progress-bg); color: var(--status-progress-text); }
 
 /* Pending / Approved / Rejected links, and Previous / Next. */

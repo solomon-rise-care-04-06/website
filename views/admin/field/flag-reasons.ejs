@@ -1,0 +1,17 @@
+<%# "Why this entry is flagged" on the entry page: each reason in plain
+    words with a red/yellow marker and what to do (lib/alert-labels.js).
+    An open conflict links to the conflict. %>
+<section class="admin-section" aria-labelledby="h-flags" id="flags">
+  <div class="admin-section-heading"><h2 id="h-flags">Why this entry is flagged</h2></div>
+  <ul class="review-reasons admin-card">
+    <% for (const r of flags.reasons) { %>
+    <li>
+      <span class="review-chip review-chip--<%= r.severity %>"><%= r.severity === 'red' ? 'Serious' : 'Check' %></span>
+      <strong><%= r.title %></strong>
+      <% if (r.message) { %><p><%= r.message %></p><% } %>
+      <% if (r.action) { %><p class="srca-small"><%= r.action %></p><% } %>
+      <% if (r.conflict && conflictId) { %><p><a class="srca-link" href="/admin/conflicts/<%= conflictId %>">Open the conflict</a></p><% } %>
+    </li>
+    <% } %>
+  </ul>
+</section>
