@@ -21,9 +21,6 @@ const ROLE_PERMISSIONS = Object.freeze({
     'supporter-drafts:read', 'digest:read', 'crm:read',
     'projects:read', 'content:read',
   ]),
-  field: Object.freeze([
-    'content:read', 'content:edit',
-  ]),
 });
 
 const ROLE_LABELS = Object.freeze({ admin: 'Admin', editor: 'Editor', viewer: 'Viewer', field: 'Field agent' });

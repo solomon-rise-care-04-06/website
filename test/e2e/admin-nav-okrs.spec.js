@@ -23,6 +23,7 @@ const GROUPS = { 'Field work': 'Field review', Communications: 'Contact inquirie
 
 let db;
 let adminId;
+let contactId;
 const email = `nav-okrs-admin-${Date.now()}@example.org`;
 
 test.beforeAll(async () => {
@@ -32,10 +33,22 @@ test.beforeAll(async () => {
   const { rows: [u] } = await db.query(
     `INSERT INTO app_user (email, full_name, role) VALUES ($1, 'Nav Admin', 'admin') RETURNING user_id`, [email]);
   adminId = u.user_id;
+  // lib/overview.js hides "Needs action today" from staff who see the field
+  // metrics when the field queues are the only open work, which is what the
+  // other specs leave behind in a full run. An inquiry with no reply after
+  // 12 days is open work of another kind, so the section always shows here.
+  contactId = (await db.query(
+    `INSERT INTO contact (email, first_name) VALUES ($1, 'Nav') RETURNING contact_id`,
+    [email.replace('admin', 'contact')])).rows[0].contact_id;
+  await db.query(
+    `INSERT INTO inquiry (contact_id, inquiry_type, message, source_page, submitted_at)
+     VALUES ($1, 'donor', 'Nav test inquiry', '/give', now() - interval '12 days')`, [contactId]);
 });
 test.afterAll(async () => {
   await db.query(`DELETE FROM "session" WHERE sess->'user'->>'email' = $1`, [email]);
   await db.query(`DELETE FROM app_user WHERE user_id = $1`, [adminId]);
+  await db.query(`DELETE FROM inquiry WHERE contact_id = $1`, [contactId]);
+  await db.query(`DELETE FROM contact WHERE contact_id = $1`, [contactId]);
   await db.end();
 });
 

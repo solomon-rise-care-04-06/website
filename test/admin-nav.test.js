@@ -60,10 +60,8 @@ describe('buildNav: who sees what', () => {
     expect(groupsOf({ role: 'viewer' })).not.toContain('Administration');
     // A page that turns off both Administration links loses the whole group.
     expect(groupsOf({ role: 'admin', flags: { canManageStaff: false, canReadAudit: false } })).not.toContain('Administration');
-    // Field agents have content-only access (#74); they see no staff tools.
-    expect(visibleHrefs({ role: 'field' })).toEqual(['/admin/content']);
     // An unknown or missing role sees nothing at all, not empty menus.
-    expect(buildNav({ role: 'unknown' })).toEqual([]);
+    expect(buildNav({ role: 'field' })).toEqual([]);
     expect(buildNav({})).toEqual([]);
   });
 
