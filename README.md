@@ -9,6 +9,35 @@ One Node/Express app that serves three audiences from one deploy on AWS Elastic 
 | `/field` | Field staff in the Solomon Islands (offline PWA + AI mentor chat) | Michael (Ash) |
 | `db/`, `infra/`, AWS | Database and infrastructure | Frankie (Michael) |
 
+## Use the live app
+
+Visit the [public website](https://www.solomonrisecare.com) to explore projects, read impact stories, or submit an inquiry. Authorized users can open the [staff portal](https://www.solomonrisecare.com/admin) or the [field app](https://www.solomonrisecare.com/field).
+
+## Tech stack
+
+| Layer | Technology | How SRCA uses it |
+|---|---|---|
+| Application | Node.js 20+, Express, EJS, JavaScript, HTML and CSS | One deployment serves the donor site, staff workflows and field app. Leaflet powers the public impact map. |
+| Offline fieldwork | Progressive Web App, service worker, IndexedDB (`idb`) | Staff can record a visit without connectivity and sync it when they reconnect. |
+| Data and files | PostgreSQL on Amazon RDS, `pg`, Amazon S3 | PostgreSQL stores inquiries, visits and review decisions. Field photos upload to private object storage using short-lived presigned requests. |
+| Hosting and access | AWS Elastic Beanstalk, Application Load Balancer, ACM, VPC, Secrets Manager | The load balancer serves the custom domain over HTTPS. The app connects to private RDS and uses its IAM role to read database credentials. |
+| Communications and AI | Amazon SES, Anthropic SDK | SES delivers inquiry notifications and approved newsletters. The field Coach uses playbook content offline and can request Claude answers when connected and configured. |
+| Verification | Vitest, Supertest, Playwright, axe-core | Unit and API tests exercise application behavior. Browser and accessibility checks cover user-facing workflows. |
+
+## Data flow and handoff
+
+An inquiry submitted on the public site becomes a CRM record in PostgreSQL. Staff can review it in the admin portal, and SES handles email notifications. A field visit follows a different path: the phone saves it locally, syncs it to the server, and staff review the submitted entry before its results appear publicly.
+
+| Reader task | Where to start |
+|---|---|
+| Understand the data model and recreate the network | [Database schema](db/srca-website-schema.sql) · [Infrastructure templates](infra/) |
+| Publish a content update, approve a field entry, or export the CRM | [Content publishing guide](docs/admin-guide-content.md) · [Staff guide](docs/admin-guide-field.md) |
+| Assess costs, account ownership, security, and build-versus-buy decisions | [Customer handoff](docs/handoff.md) |
+| Deploy, check health, restore a backup, or troubleshoot field sync | [Operations runbook](docs/runbook.md) |
+| Review known limitations, AI usage, and triage accuracy | [Quality and known issues](docs/field-app-handoff.md) · [AI disclosure](docs/ai-disclosure.md) · [Accuracy evaluation](docs/ai-accuracy.md) |
+
+The [INTEX project brief](https://intex.schuetzler.net/projects/intex-f26) calls for a staff member to publish an update, approve a field entry, and export the CRM without developer help. Use the staff guides above to walk through those acceptance checks with an authorized test account.
+
 ## Branding
 
 Find the logo files, visual guides, and website CSS in the [SR&C branding hub](docs/INTEX-BRANDING/README.md).
@@ -128,7 +157,7 @@ Docs:
 
 ### Never run `npm run db:init` against RDS
 
-`db:init` applies `db/srca-website-schema.sql` and Frankie's **demo** data (`db/seed.sql`). On the production database that would clash with or overwrite real records. On RDS, run only the two scripts that are safe to repeat, as `postgres` from `srca-rds-shell`: `db/admin_auth_migration.sql` and `db/seed/playbook_cards.sql`. Exact steps are in the [runbook](docs/runbook.md#run-the-admin-auth-migration-and-playbook-cards-on-rds).
+`db:init` applies `db/srca-website-schema.sql` and Frankie's **demo** data (`db/seed.sql`). On the production database that would clash with or overwrite real records. For existing RDS databases, apply the migrations required by the release in the order documented in the [runbook](docs/runbook.md).
 
 ### Updating the phone app
 
