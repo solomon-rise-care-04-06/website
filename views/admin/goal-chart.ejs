@@ -1,4 +1,7 @@
 <%# The donor funding chart's row layout, used on the Goals page. %>
+<%# IS 403 (meaningful metric): the detailed view behind the Overview goals.
+    Each row shows the raw "X of Y" and the "as of" date next to the percent,
+    so staff can check where a figure came from and how fresh it is. %>
 <div class="okr-chart-rows">
   <% for (const kr of results) { %>
   <div class="okr-chart-row okr-chart-row--<%= kr.key %>">

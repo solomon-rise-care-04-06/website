@@ -1,3 +1,7 @@
+<%# IS 403 (meaningful metric): three counts from lib/overview.js. Each one
+    answers "is there work waiting, and is the field team active?" and links to
+    the page where staff act on it, so a number is never a dead end.
+    Only shown to roles that can review entries and resolve conflicts. %>
 <section class="admin-section" aria-labelledby="field-activity-title">
   <div class="admin-section-heading">
     <h2 id="field-activity-title" class="srca-heading--sage-large">Field activity</h2>
@@ -22,6 +26,7 @@
     </div>
   </dl>
   <% } else { %>
+  <%# Say the totals failed instead of showing 0, which would wrongly mean "nothing to review". %>
   <p class="srca-notice srca-notice--error" role="status">Could not load dashboard totals. Try refreshing the page.</p>
   <% } %>
 </section>
