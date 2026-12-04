@@ -13,6 +13,19 @@ One Node/Express app that serves three audiences from one deploy on AWS Elastic 
 
 Visit the [public website](https://www.solomonrisecare.com) to explore projects, read impact stories, or submit an inquiry. Authorized users can open the [staff portal](https://www.solomonrisecare.com/admin) or the [field app](https://www.solomonrisecare.com/field).
 
+## Live environment
+
+| What | Where |
+|---|---|
+| Public site | https://www.solomonrisecare.com (HTTP redirects to HTTPS) |
+| Staff portal / field app | `/admin` · `/field` |
+| Hosting | Elastic Beanstalk application `srca`, environment `Srca-prod`, Region `ap-southeast-2` (Sydney) |
+| Database | RDS PostgreSQL `srca-db-4-06`, private subnets only, automated backups kept 7 days |
+| Email | Amazon SES, domain `solomonrisecare.com` verified (SPF, DKIM and DMARC pass), sends from `notifications@solomonrisecare.com` |
+| Health checks | `/healthz` (app is up; used by the load balancer) · `/healthz/db` (database answers) |
+
+The [IS 404 handoff](docs/is404/) has the network diagram, security groups and the full Beanstalk configuration.
+
 ## Tech stack
 
 | Layer | Technology | How SRCA uses it |
@@ -21,7 +34,8 @@ Visit the [public website](https://www.solomonrisecare.com) to explore projects,
 | Offline fieldwork | Progressive Web App, service worker, IndexedDB (`idb`) | Staff can record a visit without connectivity and sync it when they reconnect. |
 | Data and files | PostgreSQL on Amazon RDS, `pg`, Amazon S3 | PostgreSQL stores inquiries, visits and review decisions. Field photos upload to private object storage using short-lived presigned requests. |
 | Hosting and access | AWS Elastic Beanstalk, Application Load Balancer, ACM, VPC, Secrets Manager | The load balancer serves the custom domain over HTTPS. The app connects to private RDS and uses its IAM role to read database credentials. |
-| Communications and AI | Amazon SES, Anthropic SDK | SES delivers inquiry notifications and approved newsletters. The field Coach uses playbook content offline and can request Claude answers when connected and configured. |
+| Communications and AI | Amazon SES, Anthropic SDK | SES delivers inquiry notifications and approved newsletters. Claude Haiku 5.5 suggests inquiry triage and reply drafts, drafts newsletters, answers the field Coach when connected, and suggests sync-conflict merges. Staff approve every AI suggestion. |
+| Maps | Leaflet, OpenStreetMap and EOX Sentinel-2 tiles | The public impact map. Public pages send no referrer, so the OSM tile layer sets its own `referrerPolicy` (OSM blocks tile requests without one). |
 | Verification | Vitest, Supertest, Playwright, axe-core | Unit and API tests exercise application behavior. Browser and accessibility checks cover user-facing workflows. |
 
 ## Data flow and handoff
@@ -120,7 +134,7 @@ Docs:
 - [Handoff: the whole site](docs/handoff.md): why SRCA can trust it, threat model, build vs buy, running costs and the accounts SRCA must own
 - [Staff sign-off checklist](docs/staff-sign-off.md): publish an update, approve a field entry and export the CRM with no developer help, and record the result
 - [IS 404 infrastructure handoff](docs/is404/): the AWS network, Beanstalk configuration, architecture diagram and CloudFormation template
-- [AI disclosure statement](docs/ai-disclosure.md): how the team used AI tools to build this (teammates' sections are drafts for them to confirm)
+- [AI disclosure statement](docs/ai-disclosure.md): how each team member used AI tools to build this, and the AI features in the product (the submitted PDF is linked from it)
 - [Staff guide: reviewing field entries](docs/admin-guide-field.md) (for SRCA staff)
 - [Staff guide: university projects](docs/admin-guide-projects.md) (for SRCA staff): scoring, approving and paying university applications
 - [Runbook](docs/runbook.md): sync stuck, photo uploads, Coach, keys, lost phones, RDS scripts
@@ -147,11 +161,21 @@ Docs:
 |---|---|
 | `AI_DRIVER` | `fake` (default: canned answers, no network, used by every test) or `anthropic` (real Coach answers) |
 | `ANTHROPIC_API_KEY` | The Anthropic key, needed only with `AI_DRIVER=anthropic`. Locally in `.env`; on Beanstalk an environment secret from Secrets Manager. Never in code or git. |
-| `ANTHROPIC_MODEL` | Default `claude-opus-5-5`. Keep `AI_PRICE_INPUT_PER_MTOK` / `AI_PRICE_OUTPUT_PER_MTOK` matched to it so logged costs are right. |
+| `ANTHROPIC_MODEL` | Production uses `claude-haiku-5-5`; the code falls back to `claude-opus-5-5` if it isn't set. Keep `AI_PRICE_INPUT_PER_MTOK` / `AI_PRICE_OUTPUT_PER_MTOK` matched to it so logged costs are right. |
 | `STORAGE_DRIVER` | `local` (photos on disk under `UPLOAD_DIR`, for development and tests) or `s3` |
 | `S3_BUCKET`, `AWS_REGION` | The private photo bucket and its Region, with `STORAGE_DRIVER=s3`. The phone uploads straight to S3 with a short-lived presigned POST. |
 | `MFA_ENCRYPTION_KEY` | 64 hex characters. Encrypts staff authenticator secrets (Heidi's login). On AWS it lives in Secrets Manager as `srca/mfa-encryption-key`. Changing or losing it means resetting every staff authenticator. |
 | `FIELD_STUB_PASSWORD` | **Development and tests only.** Lets any field user sign in with this password (and code `000000` where a code is required). The app ignores it unless `NODE_ENV` is `development` or `test`, so it can't work in production. |
+
+### Newsletter email settings
+
+| Variable | What it does |
+|---|---|
+| `NEWSLETTER_SEND_ENABLED` | The master switch. Email goes out only when this is exactly `true`. Otherwise approving an issue still publishes it to `/news` and queues one email per subscriber, but sends nothing. Turning it on does **not** send the queue: an Admin or Editor presses **Resume sending** on the issue. |
+| `NEWSLETTER_FROM_EMAIL` | The sender, `notifications@solomonrisecare.com`. The app's IAM policy only allows SES to send from this address. |
+| `INQUIRY_REPLY_TO_EMAIL` | Reply-To on newsletters and inquiry replies, so answers reach a person. |
+
+A subscriber gets each issue at most once, and only if they were subscribed when it was approved. A sent email can't be recalled. Set these in Beanstalk → `Srca-prod` → Configuration → Environment properties, or with `aws elasticbeanstalk update-environment` (see the [runbook](docs/runbook.md#newsletter-issues)).
 
 ### Requirement changes
 
@@ -168,15 +192,20 @@ The service worker keeps the app on the phone. After changing any file under `pu
 ## Project layout
 
 ```
-app.js              Express setup, security headers, sessions, route mounting
-routes/             public.js, admin.js, field.js
-middleware/         requireHttps.js, requireLogin.js
+app.js              Express setup, security headers (helmet, CSP), sessions, route mounting, /healthz
+routes/             public.js, field.js, field-api.js, site-media.js, admin*.js (one file per staff area:
+                    content, field review, inquiries, newsletter, OKRs, places, projects, public site)
+lib/                business logic: auth, sync, review, conflicts, CRM, newsletter (+ email), AI calls
+                    (ai.js, coach.js, crm-ai.js, prompts/), scrub.js (removes names before AI), storage
+middleware/         requireHttps, requireLogin, permissions (roles), csrf, Postgres rate-limit store
 views/              EJS templates, one folder per audience
 public/             static files; public/field/ holds the PWA (service worker, manifest)
-db/                 pool.js, srca-website-schema.sql, seed.sql (IS 402)
+donor-site/         the public donor pages, impact map and inquiry form
+db/                 pool.js, srca-website-schema.sql, seed.sql (IS 402 demo data), migrations/001-011
 infra/              CloudFormation VPC template (IS 404 extra credit)
+test/               Vitest unit/API tests; test/e2e/ holds the Playwright browser tests
 .ebextensions/      Beanstalk config (health check path)
-docs/               admin guide, runbook, AI disclosure, handoff notes
+docs/               staff guides, runbook, handoff, AI disclosure, IS 404 deliverables, quality/ (axe, Lighthouse, screenshots)
 ```
 
 ## How we work
@@ -189,4 +218,21 @@ docs/               admin guide, runbook, AI disclosure, handoff notes
 
 ## Deploy
 
-Beanstalk (Node.js platform) runs `npm start` and sends traffic to port 8080. The load balancer handles HTTPS; `middleware/requireHttps.js` redirects HTTP to HTTPS using the `X-Forwarded-Proto` header. See `docs/runbook.md` for deploy and troubleshooting steps.
+Beanstalk (Node.js platform) runs `npm start` and sends traffic to port 8080. The load balancer handles HTTPS; `middleware/requireHttps.js` redirects HTTP to HTTPS using the `X-Forwarded-Proto` header.
+
+```sh
+git checkout main && git pull
+npx vitest run                      # must pass
+eb deploy Srca-prod --label "$(git rev-parse --short HEAD)"
+curl -s https://www.solomonrisecare.com/healthz/db   # expect 200
+```
+
+Apply any database migration the release needs **before** deploying (runbook order). If a deploy goes wrong, redeploy the previous application version from the console. Full steps, health checks and rollback: [runbook](docs/runbook.md#deploy-a-new-version).
+
+## Backups and restore
+
+RDS keeps automated backups for 7 days. A restore creates a **new** database from a point in time; the app is then pointed at it. Step-by-step: [Restore the database from a backup](docs/runbook.md#restore-the-database-from-a-backup).
+
+## Accessibility and quality
+
+Every page we built was scanned with axe against WCAG 2.2 AA ([results](docs/quality/axe.json)), and the field app was checked with Lighthouse on a slow 3G profile ([field-app-handoff.md](docs/field-app-handoff.md#quality-checks)). Screenshots at 360 px and 1280 px are in [docs/quality](docs/quality/).
