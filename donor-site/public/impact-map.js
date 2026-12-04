@@ -166,6 +166,10 @@ if (section) {
       map = leaflet.map(mapElement, { scrollWheelZoom: false, attributionControl: true });
       const streetMap = leaflet.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
+        // The public pages send Referrer-Policy: no-referrer, and OSM's tile
+        // servers block requests with no Referer ("Access blocked"). Send our
+        // origin (no path) with these tile requests only, as OSM's policy asks.
+        referrerPolicy: 'strict-origin-when-cross-origin',
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
       });
       const satellite = leaflet.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg', {
