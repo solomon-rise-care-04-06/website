@@ -19,7 +19,7 @@ const { createStaffSession } = require('../helpers/staff-session');
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const SHOT_DIR = process.env.SHOT_DIR;
-const GROUPS = { 'Field work': 'Field review', Communications: 'Contact inquiries', Administration: 'Staff' };
+const GROUPS = { 'Field work': 'Field review', Communications: 'Newsletter', Administration: 'Staff' };
 
 let db;
 let adminId;

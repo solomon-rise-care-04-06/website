@@ -192,7 +192,7 @@ test.describe('our admin pages at 360x740', () => {
     // Ash's admin-chrome.css (#75): nav controls are 2.75rem = 44px.
     expect((await menu.boundingBox()).height).toBeGreaterThanOrEqual(44);
     const nav = page.getByRole('navigation', { name: 'Staff navigation' });
-    await expect(nav.getByRole('link', { name: 'Contact inquiries' })).toBeHidden();
+    await expect(nav.getByRole('link', { name: 'Inquiries', exact: true })).toBeHidden();
     const header = await page.locator('.admin-header').boundingBox();
     expect(header.height).toBeLessThan(160);
     await menu.focus();
@@ -205,7 +205,7 @@ test.describe('our admin pages at 360x740', () => {
     await expect(nav.getByRole('link', { name: 'Field review' })).toHaveAttribute('aria-current', 'page');
     await nav.locator('summary', { hasText: 'Communications' }).focus();
     await page.keyboard.press('Enter');
-    await expect(nav.getByRole('link', { name: 'Contact inquiries' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Newsletter', exact: true })).toBeVisible();
     for (const link of await nav.getByRole('link').all()) expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44);
     for (const summary of await nav.locator('summary').all()) expect((await summary.boundingBox()).height).toBeGreaterThanOrEqual(44);
     // With the menu open, scan the header only: the page under it was
@@ -257,8 +257,8 @@ test.describe('our admin pages at 768 and 1280', () => {
     const nav = page.getByRole('navigation', { name: 'Staff navigation' });
     // Grouped nav (Dec 2026): top-level links and the five group buttons are
     // all visible; each group's links show when it opens.
-    for (const name of ['Overview', 'Goals', 'Open projects', 'Site content']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
-    const groups = { 'Field work': ['Field review', 'Sync conflicts', 'Projects & businesses', 'Field phones', 'Playbook'], Communications: ['Contact inquiries', 'Newsletter', 'Newsletter subscribers'], Administration: ['Staff', 'Audit log'] };
+    for (const name of ['Overview', 'Goals', 'Inquiries', 'Open projects', 'Site content']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
+    const groups = { 'Field work': ['Field review', 'Sync conflicts', 'Projects & businesses', 'Field phones', 'Playbook'], Communications: ['Newsletter', 'Newsletter subscribers'], Administration: ['Staff', 'Audit log'] };
     for (const [group, links] of Object.entries(groups)) {
       await nav.locator('summary', { hasText: group }).click();
       for (const name of links) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
