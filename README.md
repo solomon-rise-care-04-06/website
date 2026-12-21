@@ -26,6 +26,25 @@ Visit the [public website](https://www.solomonrisecare.com) to explore projects,
 
 The [IS 404 handoff](docs/is404/) has the network diagram, security groups and the full Beanstalk configuration.
 
+### Hosting after the semester (December 2026)
+
+The table above is the **original INTEX architecture**, and it is still the reference design (see the [IS 404 handoff](docs/is404/)). After grading, the AWS course credits ran low, so on 20 December 2026 the live site moved to cheaper hosting. **The application code did not change**; only where it runs did.
+
+| What | Original (INTEX) | Now |
+|---|---|---|
+| App | Elastic Beanstalk `Srca-prod` behind an ALB | [Render](https://render.com) web service `srca` (Singapore), deployed from `main`; settings in [`render.yaml`](render.yaml) |
+| Database | RDS PostgreSQL 18, private subnets | [Neon](https://neon.tech) Postgres 18 (`ap-southeast-1`), TLS required; restored from a `pg_dump` of RDS with every row count matching |
+| Secrets | AWS Secrets Manager | Render environment variables (same values, so sessions and staff MFA keep working) |
+| Photos | S3 `srca-media-257851647898` | **Unchanged** (S3) |
+| Email | SES | **Unchanged** (SES, SPF/DKIM/DMARC) |
+| AWS access | Beanstalk instance role | IAM user `srca-render`, limited to the photo bucket and sending from `notifications@` and `inquiries@` |
+| Domain | Namecheap → Beanstalk | Namecheap → Render (`www` CNAME to `srca.onrender.com`, root A record to Render) |
+
+Notes for whoever runs it next:
+- **Render's free plan sleeps after about 15 minutes idle**, so the first visit can take up to a minute. The Starter plan ($7/month) keeps it awake.
+- Newsletter email is **off** (`NEWSLETTER_SEND_ENABLED=false`); set it to `true` in Render when SRCA is ready to send.
+- To go back to the original architecture, redeploy with the [VPC template](infra/srca-vpc.yaml), the [runbook](docs/runbook.md) and the Beanstalk settings in [`docs/is404/`](docs/is404/), then move the data back from Neon with `pg_dump`/`pg_restore`.
+
 ## Tech stack
 
 | Layer | Technology | How SRCA uses it |
