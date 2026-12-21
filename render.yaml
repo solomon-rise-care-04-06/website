@@ -8,7 +8,7 @@ services:
     plan: free            # change to "starter" ($7/mo) to stop the cold-start delay
     region: singapore     # closest Render region to the Solomon Islands
     buildCommand: npm ci
-    startCommand: npm start
+    startCommand: npm run start
     healthCheckPath: /healthz
     autoDeploy: true
     envVars:
@@ -36,12 +36,12 @@ services:
         value: staff@solomonrisecare.com
       - key: NEWSLETTER_FROM_EMAIL
         value: notifications@solomonrisecare.com
-      - key: NEWSLETTER_SEND_ENABLED
-        value: "true"
+      - key: NEWSLETTER_SEND_ENABLED   # "true" lets approved issues email subscribers
+        value: "false"
       - key: INQUIRY_PROXY_HOPS
         value: "1"
       # Secrets: paste these in the Render dashboard.
-      - key: DATABASE_URL            # Neon connection string, ends in ?sslmode=require
+      - key: DATABASE_URL            # Neon pooled string ending in ?sslmode=require (drop &channel_binding=require)
         sync: false
       - key: INQUIRY_DATABASE_URL    # same Neon connection string
         sync: false
