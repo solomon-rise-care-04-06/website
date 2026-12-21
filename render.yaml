@@ -1,0 +1,57 @@
+# Render Blueprint for the SR&C site (replaces Elastic Beanstalk).
+# New > Blueprint in Render, pick this repo, and fill in the values marked
+# "sync: false" (secrets are never stored in the repo).
+services:
+  - type: web
+    name: srca
+    runtime: node
+    plan: free            # change to "starter" ($7/mo) to stop the cold-start delay
+    region: singapore     # closest Render region to the Solomon Islands
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "20"
+      - key: AWS_REGION
+        value: ap-southeast-2
+      - key: S3_BUCKET
+        value: srca-media-257851647898
+      - key: STORAGE_DRIVER
+        value: s3
+      - key: AI_DRIVER
+        value: anthropic
+      - key: ANTHROPIC_MODEL
+        value: claude-haiku-5-5
+      - key: ADMIN_BASE_URL
+        value: https://www.solomonrisecare.com
+      - key: INQUIRY_FROM_EMAIL
+        value: inquiries@solomonrisecare.com
+      - key: INQUIRY_REPLY_TO_EMAIL
+        value: staff@solomonrisecare.com
+      - key: INQUIRY_STAFF_EMAIL
+        value: staff@solomonrisecare.com
+      - key: NEWSLETTER_FROM_EMAIL
+        value: notifications@solomonrisecare.com
+      - key: NEWSLETTER_SEND_ENABLED
+        value: "true"
+      - key: INQUIRY_PROXY_HOPS
+        value: "1"
+      # Secrets: paste these in the Render dashboard.
+      - key: DATABASE_URL            # Neon connection string, ends in ?sslmode=require
+        sync: false
+      - key: INQUIRY_DATABASE_URL    # same Neon connection string
+        sync: false
+      - key: SESSION_SECRET          # copy EXACTLY from Secrets Manager srca/session-secret
+        sync: false
+      - key: MFA_ENCRYPTION_KEY      # copy EXACTLY from srca/mfa-encryption-key, or staff MFA breaks
+        sync: false
+      - key: ANTHROPIC_API_KEY       # from srca/anthropic-key
+        sync: false
+      - key: AWS_ACCESS_KEY_ID       # srca-render IAM user (S3 photos + SES only)
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
